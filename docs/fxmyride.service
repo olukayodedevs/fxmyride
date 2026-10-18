@@ -1,0 +1,19 @@
+[Unit]
+Description=FxMyRide mobile auto service website
+After=network.target
+
+[Service]
+Type=simple
+User=fxmyride
+WorkingDirectory=/opt/fxmyride
+ExecStart=/usr/bin/node --env-file=/opt/fxmyride/.env /opt/fxmyride/server.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/fxmyride/data /opt/fxmyride/backups
+
+[Install]
+WantedBy=multi-user.target

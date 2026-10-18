@@ -1,0 +1,6 @@
+fxmyride.ca {
+    reverse_proxy app:3000
+}
+www.fxmyride.ca {
+    redir https://fxmyride.ca{uri} permanent
+}

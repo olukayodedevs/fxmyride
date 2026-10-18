@@ -1,0 +1,89 @@
+[
+  {
+    "slug": "mobile-oil-change",
+    "name": "Oil Change",
+    "form": "Oil Change",
+    "tag": "Routine care, at your place",
+    "title": "Mobile Oil Change in Kitchener, Waterloo & Cambridge",
+    "description": "Arrange a mobile oil change at home in Kitchener, Waterloo or Cambridge. FxMyRide confirms vehicle requirements, pricing and availability by phone.",
+    "intro": "Make routine maintenance easier to arrange. Request an oil change at your location and we\u2019ll call to confirm your vehicle\u2019s oil specification, filter and service requirements.",
+    "details": [
+      "Vehicle-specific requirements: oil grade and manufacturer specifications matter, so we confirm your vehicle details first.",
+      "Clear scope: discuss the oil, filter and any service requirements before agreeing to a quote.",
+      "Location check: we confirm safe access and an appropriate working area before an appointment.",
+      "Service record: ask what details you should keep for your vehicle\u2019s maintenance history."
+    ],
+    "questions": [
+      [
+        "Do you use the same oil for every vehicle?",
+        "No. Oil must meet the specification for the particular engine. We confirm requirements before arranging your service."
+      ],
+      [
+        "How often should I change my oil?",
+        "Follow your owner\u2019s manual and maintenance schedule. Driving conditions and manufacturer requirements vary."
+      ],
+      [
+        "Can you service every vehicle?",
+        "Compatibility and access vary. We confirm whether we can service your vehicle before booking."
+      ]
+    ]
+  },
+  {
+    "slug": "mobile-tire-service",
+    "name": "Tire",
+    "form": "Tire",
+    "tag": "Seasonal swaps & tire care",
+    "title": "Mobile Tire Service in Kitchener, Waterloo & Cambridge",
+    "description": "Request mobile tire service or a seasonal tire change at home in Kitchener, Waterloo and Cambridge. Get a callback and discuss a quote with FxMyRide.",
+    "intro": "Get your tire service arranged without planning a trip to a shop. We come to your location across KWC, with the work and quote confirmed before your appointment.",
+    "details": [
+      "Seasonal tire changes: tell us whether your summer or winter tires are already mounted on separate wheels.",
+      "Other tire requests: describe what you need so we can confirm whether the equipment and service are available.",
+      "Vehicle fit: have your year, make, model and tire size ready when we call.",
+      "Safe working space: a level, accessible parking area helps us assess whether service can be completed at your location."
+    ],
+    "questions": [
+      [
+        "Do my tires need to be on rims?",
+        "Tell us whether they are mounted on wheels. On-rim swaps and off-rim mounting require different equipment; we confirm the work we can provide before booking."
+      ],
+      [
+        "Can I get a price before booking?",
+        "Yes. We discuss your vehicle, tire setup, location and requested work before confirming a quote."
+      ],
+      [
+        "Do you provide tire storage or sell tires?",
+        "Ask when we call. Availability must be confirmed; these services are not automatically included in a tire change."
+      ]
+    ]
+  },
+  {
+    "slug": "roadside-battery-assistance",
+    "name": "Battery",
+    "form": "Battery",
+    "tag": "When your car won\u2019t start",
+    "title": "Roadside Battery Assistance in Kitchener, Waterloo & Cambridge",
+    "description": "Request roadside battery help in Kitchener, Waterloo or Cambridge. FxMyRide calls to discuss your location, symptoms and assistance availability.",
+    "intro": "A car that won\u2019t start can interrupt your day. Leave your details and we\u2019ll call to discuss your situation, your location, and whether battery assistance is available.",
+    "details": [
+      "Describe the symptoms: clicking, slow cranking, or no response can have different causes.",
+      "Share your exact location and whether the vehicle is safely accessible.",
+      "Tell us if the vehicle is hybrid or electric, and have the make and model ready.",
+      "A request does not dispatch a technician. We confirm availability and the next step by phone."
+    ],
+    "questions": [
+      [
+        "Is this an emergency dispatch service?",
+        "No. This form requests a callback. It does not guarantee immediate assistance or dispatch a technician."
+      ],
+      [
+        "Does a no-start always mean a flat battery?",
+        "No. Several vehicle systems can cause a no-start. Tell us the symptoms so the appropriate next step can be discussed."
+      ],
+      [
+        "Do you replace batteries?",
+        "Describe your needs when we call. Battery replacement, parts and vehicle compatibility must be confirmed separately."
+      ]
+    ]
+  }
+]
