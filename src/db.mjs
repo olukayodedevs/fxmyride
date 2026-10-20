@@ -5,7 +5,7 @@ if(!db.prepare('SELECT name FROM migrations WHERE name=?').get('initial-content-
 
 // Additive migrations preserve v2 leads and edited articles.
 const add=(table,name,type)=>{if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name===name))db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+type);};
-add('leads','details',"TEXT NOT NULL DEFAULT '{}'");add('leads','follow_up_at','INTEGER');
+add('leads','email',"TEXT NOT NULL DEFAULT ''");add('leads','details',"TEXT NOT NULL DEFAULT '{}'");add('leads','follow_up_at','INTEGER');
 for(const [n,t] of [['author_id',"TEXT NOT NULL DEFAULT 'owner'"],['author_name',"TEXT NOT NULL DEFAULT 'FxMyRide'"],['category',"TEXT NOT NULL DEFAULT 'Car Care'"],['format',"TEXT NOT NULL DEFAULT 'text'"],['cover',"TEXT NOT NULL DEFAULT ''"],['cover_alt',"TEXT NOT NULL DEFAULT ''"],['seo_title',"TEXT NOT NULL DEFAULT ''"],['publish_at','INTEGER'],['workflow',"TEXT NOT NULL DEFAULT 'draft'"],['version','INTEGER NOT NULL DEFAULT 1']])add('posts',n,t);
 add('sessions','user_id',"TEXT NOT NULL DEFAULT 'owner'");
 db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password_hash TEXT NOT NULL,permissions TEXT NOT NULL DEFAULT '[]',is_owner INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1,totp_secret TEXT NOT NULL DEFAULT '',totp_pending TEXT NOT NULL DEFAULT '',recovery_codes TEXT NOT NULL DEFAULT '[]',last_totp INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);

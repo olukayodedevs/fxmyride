@@ -157,17 +157,19 @@ body[data-theme="red"] {
   --line: #DADADA;
 }
 
-/* Choice 3: Light + Red + Yellow */
+
+/* Choice 3: Red + Yellow */
 html[data-theme="yellow"],
 body[data-theme="yellow"] {
-  --ink: #111111;
-  --accent: #C62828;
-  --accent-text: #FFFFFF;
-  --paper: #FFFFFF;
-  --soft: #FFF8D6;
+  --ink: #B71C1C;
+  --accent: #FFD400;
+  --accent-text: #111111;
+  --paper: #FFFBE6;
+  --soft: #FFE89A;
   --muted: #555555;
-  --line: #DEDACB;
+  --line: #E9C86B;
 }
+
 
 /* Consistent red logo accent */
 .brand span {
@@ -378,3 +380,16 @@ textarea:focus-visible {
 @media (max-width: 650px) {
   .brand img { width: 46vw; max-width: 190px; height: auto; }
 }
+
+/* FxMyRide compact two-step form — external CSS (CSP compatible) */
+#lead-form .form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#lead-form .form-pair>div{min-width:0}
+#lead-form .form-pair label{display:block;font-size:12px;margin:8px 0 4px}
+#lead-form .form-pair input,#lead-form .form-pair select{width:100%;min-width:0;box-sizing:border-box}
+#lead-form .consent-label{display:flex;align-items:flex-start;gap:9px;margin:12px 0 8px;font-size:11px;font-weight:400;line-height:1.45}
+#lead-form input[type=checkbox],#lead-form .consent-label input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;padding:0!important;margin:2px 0 0!important;flex:0 0 15px;accent-color:#c8352b}
+#lead-form .step-actions{display:flex;gap:10px;margin-top:12px}
+#lead-form .step-actions button{flex:1}
+#lead-form .appointment-section{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+#lead-form [hidden]{display:none!important}
+@media(max-width:380px){#lead-form .form-pair{grid-template-columns:1fr;gap:0}}

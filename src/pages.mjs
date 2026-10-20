@@ -42,6 +42,14 @@ const phone=s=>s.phoneLive
   ? `<a data-call href="tel:${esc(s.phone.replace(/[^+\d]/g,''))}">${esc(s.phone)}</a>`
   : `<span>${esc(s.phone)} <small>Demo number</small></span>`;
 
+const callButton=(s,label=s.phoneCta)=>s.phoneLive
+  ? link(
+      'tel:'+s.phone.replace(/[^+\d]/g,''),
+      label,
+      'btn'
+    ).replace('<a ', '<a data-call ')
+  : link('mailto:'+s.email,label,'btn');
+
 export function form(service=''){
   const html=formTemplate
     .replace(
@@ -173,8 +181,8 @@ function shell(
           <p>Auto care at your doorstep.</p>
         </div>
         <p class="footer-description">
-          Mobile oil changes, tire service, and battery help in
-          Kitchener, Waterloo, and Cambridge.
+          Mobile oil changes, tire service, and battery help.
+          Serving ${esc(s.areas)}.
         </p>
       </div>
 
@@ -221,7 +229,7 @@ function shell(
           ${[
             ['orange','Black + Yellow'],
             ['red','Black + Red'],
-            ['yellow','Light + Red + Yellow']
+            ['yellow','Red + Yellow']
           ].map(([x,t])=>`
             <button data-theme="${x}" aria-pressed="${s.theme===x}">
               <i class="swatch ${x}"></i>${t}
@@ -248,8 +256,8 @@ function shell(
 
   ${admin?'':`
     <div class="mobile-bar">
-      ${s.phoneLive?phone(s):link('mailto:'+s.email,'Email us')}
-      ${link('/#request','Request a callback','btn')}
+      ${callButton(s,s.phoneLive?s.mobileCallLabel:'Email us')}
+      ${link('/#request',s.mobileQuoteLabel,'btn')}
     </div>
   `}
 </body>
@@ -288,7 +296,7 @@ export function packageCards(s){
               ${link(
                 '/services/mobile-oil-change?package='+
                   encodeURIComponent(p.name)+'#request',
-                'Choose this package',
+                s.oilCta,
                 'btn'
               )}
             </article>
@@ -327,9 +335,13 @@ const serviceCards=s=>`
           <p>${esc(x.intro)}</p>
           ${link(
             '/services/'+x.slug,
-            i===0
-              ? 'Explore oil packages'
-              : 'Request '+x.name.toLowerCase()+' service',
+            x.name==='Oil Change'
+          ? s.oilCta
+          : x.name==='Tire'
+          ? s.tireCta
+          : x.name==='Battery'
+          ? s.batteryCta
+      : 'Request Service',
             'btn outline'
           )}
         </article>
@@ -1127,6 +1139,12 @@ export function publicPage(path,db){
       ' CAD. Request your callback.';
 
     body=template
+      .replace('{{HOME_HEADLINE}}',esc(s.homeHeadline))
+      .replace('{{HOME_DESCRIPTION}}',esc(s.homeDescription))
+      .replace('{{SERVICE_AREAS}}',esc(s.areas))
+      .replaceAll('{{PRIMARY_CTA}}',esc(s.primaryCta))
+      .replace('{{OIL_CTA}}',esc(s.oilCta))
+      .replace('{{CALL_BUTTON}}',callButton(s))
       .replace('{{FORM}}',form())
       .replace('{{SERVICES}}',serviceCards(s))
       .replace('{{PACKAGES}}',packageCards(s))
