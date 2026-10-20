@@ -367,3 +367,14 @@ textarea:focus-visible {
 #packages .card:not(.featured) li {
   color: #000000;
 }
+
+/* Logo images */
+.brand img { height: 34px; width: auto; display: block; }
+
+@media (max-width: 1000px) {
+  .brand img { height: 30px; }
+}
+
+@media (max-width: 650px) {
+  .brand img { width: 46vw; max-width: 190px; height: auto; }
+}

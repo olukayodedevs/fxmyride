@@ -134,7 +134,9 @@ function shell(
   </div>
 
   <header class="wrap nav">
-    <a class="brand" href="/"><span>fx</span>myride.</a>
+    <a class="brand" href="/" aria-label="FxMyRide home">
+  <img src="/logo-black.svg" alt="FxMyRide" width="160" height="40">
+</a>
 
   <button
     class="menu-btn"
@@ -165,7 +167,9 @@ function shell(
     <div class="wrap">
       <div class="footer-intro">
         <div>
-          <a class="brand" href="/"><span>fx</span>myride.</a>
+          <a class="brand" href="/" aria-label="FxMyRide home">
+  <img src="/logo-white.svg" alt="FxMyRide" width="160" height="40">
+</a>
           <p>Auto care at your doorstep.</p>
         </div>
         <p class="footer-description">
