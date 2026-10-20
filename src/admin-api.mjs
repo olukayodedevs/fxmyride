@@ -11,7 +11,7 @@ const check=p=>requirePermission(u,p),audit=(action,target='')=>db.prepare('INSE
 const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
 if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigured:!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM)};
-if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
+if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
 if(route==='metrics'){check('leads.view');return db.prepare('SELECT * FROM metrics ORDER BY day DESC LIMIT 180').all();}
 if(route==='bookings'){check('bookings.manage');if(method==='GET')return db.prepare('SELECT * FROM bookings ORDER BY start_at DESC LIMIT 1000').all();if(typeof d.title!=='string'||d.title.length<2||d.title.length>150||!Number.isFinite(d.start_at)||!Number.isFinite(d.end_at)||d.end_at<=d.start_at||!['job','block'].includes(d.kind)||!['confirmed','completed','cancelled'].includes(d.status))fail('Enter a title and valid start/end times.');if(d.status!=='cancelled'&&db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(d.id||'',d.end_at,d.start_at))fail('This overlaps another booking or blocked time.',409);const id=d.id||randomUUID();db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,lead_id=excluded.lead_id,start_at=excluded.start_at,end_at=excluded.end_at,kind=excluded.kind,status=excluded.status,notes=excluded.notes').run(id,d.title,String(d.lead_id||'').slice(0,100),d.start_at,d.end_at,d.kind,d.status,String(d.notes||'').slice(0,3000));audit('booking.saved',id);return {ok:true,id};}
 if(route==='posts'){
@@ -23,7 +23,56 @@ db.exec('BEGIN');try{if(old)db.prepare('INSERT INTO revisions VALUES(?,?,?,?,?)'
 if(route==='revisions'){const p=get(query.get('id'));if(!allowed(p)&&!(p&&can(u,'posts.publish')))fail('No access to this article.',403);return db.prepare('SELECT * FROM revisions WHERE post_id=? ORDER BY created_at DESC LIMIT 30').all(p.id);}
 if(route==='media'){check('media.upload');if(method==='GET')return db.prepare('SELECT * FROM media ORDER BY created_at DESC LIMIT 500').all();const b=Buffer.from(String(d.data||''),'base64');if(b.length>3*1024*1024||b.length<12)fail('Image must be under 3 MB.',413);let ext='';if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(b[0]===255&&b[1]===216&&b[2]===255)ext='jpg';else if(b.subarray(0,4).toString()==='RIFF'&&b.subarray(8,12).toString()==='WEBP')ext='webp';if(!ext)fail('Use a PNG, JPEG or WebP image.');if(!String(d.alt||'').trim())fail('Describe the image for accessibility.');const id=randomUUID(),url='/uploads/'+id+'.'+ext;mkdirSync(path.join(config.dataDir,'uploads'),{recursive:true});writeFileSync(path.join(config.dataDir,'uploads',id+'.'+ext),b,{flag:'wx'});db.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(id,url,String(d.alt).slice(0,300),String(d.filename||'image').slice(0,150),u.id,Date.now());audit('image.uploaded',id);return {ok:true,path:url,alt:d.alt};}
 if(route==='reviews'){check('reviews.manage');if(method==='GET')return db.prepare('SELECT * FROM reviews ORDER BY created_at DESC').all();if(d.permission!==true||typeof d.name!=='string'||d.name.length<2||d.name.length>100||typeof d.quote!=='string'||d.quote.length<10||d.quote.length>2000||!Number.isInteger(d.rating)||d.rating<1||d.rating>5)fail('Enter genuine feedback and confirm permission.');if(d.id&&db.prepare('SELECT is_demo FROM reviews WHERE id=?').get(d.id)?.is_demo)fail('Create a new real review; samples cannot be relabelled.');const id=d.id||randomUUID();db.prepare('INSERT INTO reviews VALUES(?,?,?,?,?,?,0,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,quote=excluded.quote,rating=excluded.rating,source=excluded.source,published=excluded.published').run(id,d.name,d.quote,d.rating,String(d.source||'').slice(0,150),d.published?1:0,Date.now());audit('review.saved',id);return {ok:true};}
-if(route==='settings'||route==='services'){check(route==='settings'?'settings.edit':'services.edit');if(method==='GET')return settings(db);if(route==='settings'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)||!['orange','red','yellow'].includes(d.theme)||typeof d.phone!=='string'||d.phone.length>30||typeof d.hours!=='string'||d.hours.length>300)fail('Check the email, phone, colours and hours.');if(d.phoneLive&&!/^1?\d{10}$/.test(d.phone.replace(/\D/g,'')))fail('Enter a valid phone number.');if(d.phoneLive&&d.phone.replace(/\D/g,'').includes('55501'))fail('Replace the reserved demo number before enabling calls.');if(d.googleReviews){try{if(new URL(d.googleReviews).protocol!=='https:')fail('Use an HTTPS review URL.');}catch{fail('Use a valid HTTPS review URL.');}}for(const key of ['email','phone','phoneLive','theme','hours','googleReviews'])saveSetting(db,key,d[key]??'');}else{if(!Array.isArray(d.packages)||d.packages.length!==3||!Array.isArray(d.services)||d.services.length!==3)fail('Keep three packages and three service categories.');for(const [i,p] of d.packages.entries()){if(!Number.isFinite(p.price)||p.price<0||p.price>10000||!Array.isArray(p.items)||!p.items.length||p.items.some(x=>typeof x!=='string'||x.length>300))fail('Invalid package price or inclusions.');p.name=settings(db).packages[i].name;p.intro=String(p.intro||'').slice(0,500);}for(const [i,s] of d.services.entries()){for(const k of ['slug','name','form'])s[k]=defaultServices[i][k];for(const k of ['title','description','intro','tag'])s[k]=String(s[k]||'').slice(0,1000);}saveSetting(db,'services',d.services);saveSetting(db,'packages',d.packages);}audit(route+'.updated');return {ok:true};}
+if(route==='settings'||route==='services'){check(route==='settings'?'settings.edit':'services.edit');if(method==='GET')return settings(db);if(route==='settings'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)||!['orange','red','yellow'].includes(d.theme)||typeof d.phone!=='string'||d.phone.length>30||typeof d.hours!=='string'||d.hours.length>300)fail('Check the email, phone, colours and hours.');if(d.phoneLive&&!/^1?\d{10}$/.test(d.phone.replace(/\D/g,'')))fail('Enter a valid phone number.');if(d.phoneLive&&d.phone.replace(/\D/g,'').includes('55501'))fail('Replace the reserved demo number before enabling calls.');if(d.googleReviews){try{if(new URL(d.googleReviews).protocol!=='https:')fail('Use an HTTPS review URL.');}catch{fail('Use a valid HTTPS review URL.');}}
+const editableSettings = [
+  'email',
+  'phone',
+  'phoneLive',
+  'theme',
+  'hours',
+  'areas',
+  'googleReviews',
+
+  'homeHeadline',
+  'homeDescription',
+
+  'primaryCta',
+  'phoneCta',
+  'oilCta',
+  'tireCta',
+  'batteryCta',
+
+  'mobileCallLabel',
+  'mobileQuoteLabel'
+];
+
+const textLimits = {
+  areas: 200,
+  homeHeadline: 120,
+  homeDescription: 300,
+  primaryCta: 40,
+  phoneCta: 40,
+  oilCta: 40,
+  tireCta: 40,
+  batteryCta: 40,
+  mobileCallLabel: 40,
+  mobileQuoteLabel: 40
+};
+
+for (const [key, maxLength] of Object.entries(textLimits)) {
+  if (
+    typeof d[key] !== 'string' ||
+    !d[key].trim() ||
+    d[key].length > maxLength
+  ) {
+    fail(`Check the ${key} setting.`);
+  }
+}
+
+for (const key of editableSettings) {
+  saveSetting(db, key, d[key]);
+}
+}else{if(!Array.isArray(d.packages)||d.packages.length!==3||!Array.isArray(d.services)||d.services.length!==3)fail('Keep three packages and three service categories.');for(const [i,p] of d.packages.entries()){if(!Number.isFinite(p.price)||p.price<0||p.price>10000||!Array.isArray(p.items)||!p.items.length||p.items.some(x=>typeof x!=='string'||x.length>300))fail('Invalid package price or inclusions.');p.name=settings(db).packages[i].name;p.intro=String(p.intro||'').slice(0,500);}for(const [i,s] of d.services.entries()){for(const k of ['slug','name','form'])s[k]=defaultServices[i][k];for(const k of ['title','description','intro','tag'])s[k]=String(s[k]||'').slice(0,1000);}saveSetting(db,'services',d.services);saveSetting(db,'packages',d.packages);}audit(route+'.updated');return {ok:true};}
 if(route==='users'){check('users.manage');if(method==='GET')return db.prepare('SELECT * FROM users ORDER BY created_at').all().map(publicUser);const old=d.id?db.prepare('SELECT * FROM users WHERE id=?').get(d.id):null;if(old?.is_owner)fail('Owner access cannot be changed here.',403);if(!/^[a-z0-9._-]{3,50}$/.test(d.username)||typeof d.name!=='string'||d.name.length<2||d.name.length>100||!Array.isArray(d.permissions)||d.permissions.some(p=>!PERMISSIONS[p]||!can(u,p)))fail('Check username, name and permissions. You may only grant permissions you hold.');if(!old&&!d.password)fail('A new staff account needs a password.');const hash=d.password?hashPassword(d.password):old.password_hash,id=old?.id||randomUUID();if(db.prepare('SELECT id FROM users WHERE username=? AND id!=?').get(d.username,id))fail('Username already exists.',409);db.prepare('INSERT INTO users(id,username,name,password_hash,permissions,active,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,name=excluded.name,password_hash=excluded.password_hash,permissions=excluded.permissions,active=excluded.active').run(id,d.username,d.name,hash,JSON.stringify([...new Set(d.permissions)]),d.active?1:0,Date.now());db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);audit('staff.saved',id);return {ok:true};}
 if(route==='account'){if(!verifyPassword(d.password,u.password_hash))fail('Your current password is incorrect.',403);if(d.action==='password'){if(!verifySecondFactor(db,u,d.code))fail('Authenticator or recovery code is incorrect.',403);db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(d.newPassword),u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);audit('password.changed');return {ok:true,signIn:true};}if(d.action==='prepare2fa'){if(u.totp_secret)fail('Two-step sign-in is already enabled.');const secret=newTotpSecret();db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secret,u.id);return {secret,uri:`otpauth://totp/FxMyRide:${encodeURIComponent(u.username)}?secret=${secret}&issuer=FxMyRide`};}if(d.action==='enable2fa'){if(!u.totp_pending||totp(u.totp_pending)!==String(d.code).trim())fail('Authenticator code did not match.');const codes=Array.from({length:8},()=>randomBytes(8).toString('hex'));db.prepare('UPDATE users SET totp_secret=totp_pending,totp_pending=?,recovery_codes=?,last_totp=? WHERE id=?').run('',JSON.stringify(codes.map(digest)),Math.floor(Date.now()/30000),u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);audit('2fa.enabled');return {ok:true,codes};}if(d.action==='disable2fa'){if(!verifySecondFactor(db,u,d.code))fail('Authenticator code did not match.');db.prepare("UPDATE users SET totp_secret='',totp_pending='',recovery_codes='[]',last_totp=0 WHERE id=?").run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);audit('2fa.disabled');return {ok:true,signIn:true};}fail('Unknown account action.');}
 if(route==='audit'){check('audit.view');return db.prepare('SELECT a.*,u.username FROM audit a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 500').all();}
