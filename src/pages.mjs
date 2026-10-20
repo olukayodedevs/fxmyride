@@ -135,12 +135,28 @@ function shell(
 
   <header class="wrap nav">
     <a class="brand" href="/"><span>fx</span>myride.</a>
-    <nav class="links" aria-label="Main navigation">
-      ${link('/services','Our services')}
-      ${link('/service-areas','Service areas')}
-      ${link('/blog','Car care blog')}
-      ${link('/contact','Request a callback','btn dark')}
-    </nav>
+
+  <button
+    class="menu-btn"
+    id="menu-toggle"
+    type="button"
+    aria-controls="main-navigation"
+    aria-expanded="false"
+    hidden
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20"
+         aria-hidden="true" focusable="false">
+      <path d="M4 6h16M4 12h16M4 18h16"/>
+    </svg>
+    <span>Menu</span>
+  </button>
+
+  <nav class="links" id="main-navigation" aria-label="Main navigation">
+    ${link('/services','Our services')}
+    ${link('/service-areas','Service areas')}
+    ${link('/blog','Car care blog')}
+    ${link('/contact','Request a callback','btn dark')}
+  </nav>
   </header>
 
   <main id="main">${body}</main>

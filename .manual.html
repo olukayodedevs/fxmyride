@@ -1,0 +1,1307 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FxMyRide — Workflow & Rollback Manual</title><style>
+:root{color-scheme:light;--red:#b91c24;--ink:#17191d;--muted:#5b6470;--line:#dce1e7;--paper:#fff;--yellow:#ffda00}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:#f3f4f6;color:var(--ink);font:16px/1.7 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}header{background:#131518;color:white;padding:26px max(24px,calc((100vw - 1440px)/2));border-top:7px solid var(--red);border-bottom:5px solid var(--yellow)}header b{font-size:25px;letter-spacing:-1px}header p{margin:4px 0 0;color:#d5d9df;font-size:14px}.layout{max-width:1440px;margin:auto;display:grid;grid-template-columns:290px minmax(0,1fr);gap:32px;padding:32px 24px}nav{position:sticky;top:24px;height:calc(100vh - 48px);overflow:auto;padding:0 16px 24px 0;font-size:13px;line-height:1.45}nav strong{display:block;margin-bottom:12px;color:var(--red);letter-spacing:.04em;text-transform:uppercase}nav a{display:block;text-decoration:none;color:#414955;padding:7px 10px;border-left:2px solid #dce1e7}nav a:hover,nav a:focus{background:white;color:var(--red);border-left-color:var(--red)}main{background:white;padding:38px 44px;min-width:0;box-shadow:0 2px 12px #16202b09;border:1px solid var(--line);border-radius:10px}h1{font-size:36px;line-height:1.16;letter-spacing:-1.4px;margin:0 0 22px;max-width:760px}h2{font-size:26px;line-height:1.3;letter-spacing:-.6px;border-top:3px solid #eceff3;padding-top:28px;margin:46px 0 16px}h3{font-size:19px;line-height:1.4;margin:28px 0 10px}p{margin:12px 0 18px}a{color:#a01320;text-underline-offset:3px;overflow-wrap:anywhere}strong{font-weight:700}pre{background:#151b23;color:#edf1f6;padding:20px 18px;border-radius:7px;overflow-x:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;border-left:4px solid var(--yellow);margin:18px 0}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.87em;background:#f0f2f5;padding:2px 5px;border-radius:3px;overflow-wrap:anywhere}pre code{padding:0;background:transparent;color:inherit;font-size:inherit;overflow-wrap:normal}table{width:100%;border-collapse:collapse;margin:20px 0;font-size:14px}th{text-align:left;background:#f0f2f5;font-weight:700}td,th{padding:11px 13px;border:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td{min-width:100px}ul,ol{padding-left:25px}li{margin:5px 0}li>p{margin:7px 0}blockquote{border-left:4px solid var(--red);padding:8px 20px;background:#fff5f5;margin:22px 0}footer{font-size:13px;color:var(--muted);text-align:center;padding:20px 24px 40px}.top{display:inline-block;color:white;border:1px solid #ffffff55;padding:4px 12px;border-radius:5px;float:right;font-size:13px;text-decoration:none}@media(max-width:1000px){.layout{grid-template-columns:220px minmax(0,1fr);gap:20px}main{padding:28px 24px}}@media(max-width:760px){.layout{display:block;padding:18px 12px}nav{position:static;height:auto;max-height:260px;margin-bottom:20px;border:1px solid var(--line);padding:16px;background:#fff;border-radius:8px}main{padding:26px 18px}h1{font-size:29px}h2{font-size:24px}body{font-size:15px}table{display:block;overflow-x:auto}header{padding:20px}.top{float:none;display:block;width:max-content;margin-top:12px}}@media print{body{background:white;font-size:10pt}header{padding:12px 0;background:white;color:black;border-bottom:3px solid #111}header p{color:#333}.top,nav{display:none}.layout{display:block;padding:0}main{padding:0;border:0;box-shadow:none}h1{font-size:26pt}h2{font-size:18pt;break-after:avoid}h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;color:black;border:1px solid #ccc;font-size:8pt;break-inside:auto}table{font-size:9pt}tr{break-inside:avoid}a{color:black}footer{padding:10px}}
+</style></head><body><header><b>fx myride.</b><a class="top" href="#read-this-first">Start here</a><p>Editing • Testing • Manual Git deployment • Rollback & recovery</p></header><div class="layout"><nav aria-label="Manual sections"><strong>Your operations manual</strong><a href="#read-this-first">Read this first</a>
+<a href="#contents">Contents</a>
+<a href="#1-your-current-setup-and-important-terms">1. Your current setup and important terms</a>
+<a href="#2-what-belongs-in-git">2. What belongs in Git</a>
+<a href="#3-capture-your-current-working-state-one-time">3. Capture your current working state — one time</a>
+<a href="#4-create-git-on-the-laptop-and-a-private-github-repository">4. Create Git on the laptop and a private GitHub repository</a>
+<a href="#5-give-digitalocean-read-only-github-access">5. Give DigitalOcean read-only GitHub access</a>
+<a href="#6-add-named-image-deployment-and-rollback-one-time">6. Add named-image deployment and rollback — one time</a>
+<a href="#7-everyday-editing-in-vs-code-windows">7. Everyday editing in VS Code — WINDOWS</a>
+<a href="#8-local-testing">8. Local testing</a>
+<a href="#9-commit-push-merge-and-identify-a-release">9. Commit, push, merge and identify a release</a>
+<a href="#10-prepare-and-test-a-server-release">10. Prepare and test a server release</a>
+<a href="#11-back-up-and-switch-production">11. Back up and switch production</a>
+<a href="#12-verify-the-live-site">12. Verify the live site</a>
+<a href="#13-roll-back-the-running-app">13. Roll back the running app</a>
+<a href="#14-fix-git-after-an-emergency-rollback">14. Fix Git after an emergency rollback</a>
+<a href="#15-recover-local-editing-mistakes">15. Recover local editing mistakes</a>
+<a href="#16-settings-and-secrets">16. Settings and secrets</a>
+<a href="#17-caddy-dns-and-https-changes">17. Caddy, DNS and HTTPS changes</a>
+<a href="#18-business-content-and-pictures">18. Business content and pictures</a>
+<a href="#19-backups-and-restoration">19. Backups and restoration</a>
+<a href="#20-forgotten-admin-password">20. Forgotten admin password</a>
+<a href="#21-common-failures-choose-the-right-response">21. Common failures: choose the right response</a>
+<a href="#22-maintenance-and-retention">22. Maintenance and retention</a>
+<a href="#23-staging-and-later-automation">23. Staging and later automation</a>
+<a href="#24-commands-what-they-do-and-why">24. Commands: what they do and why</a>
+<a href="#25-quick-checklists">25. Quick checklists</a>
+<a href="#sources-and-validation-limits">Sources and validation limits</a></nav><main><h1 id="fxmyride-editing-testing-git-deployment-and-rollback">FxMyRide: editing, testing, Git deployment and rollback</h1>
+<p>A practical manual for your Windows laptop, VS Code, private GitHub repository and DigitalOcean Droplet. No CI/CD pipeline is required.</p>
+<p>Prepared 18 October 2026. Examples use your existing Node.js 24 + SQLite + Docker Compose + Caddy implementation. This is an operating guide and a proposed improvement to your deployment process; it has NOT already been installed on your Droplet.</p>
+<h2 id="read-this-first">Read this first</h2>
+<p><strong>Routine:</strong> edit locally → test → commit → push → fetch on server → build a named image → test it → back up → switch the app → verify.</p>
+<p><strong>If the new app breaks:</strong> select the saved previous Docker image → recreate the app → verify → fix the source history afterward.</p>
+<p><strong>Do not restore the database for a CSS or menu bug.</strong> A code rollback normally leaves enquiries, posts and pictures intact. Restoring data can erase changes made after the backup.</p>
+<p>You cannot cover literally every possible failure in a fixed manual. This guide covers the expected workflow, common failures, recovery boundaries and the point where you should stop rather than guess.</p>
+<p>Use this guide one section at a time. It deliberately labels Windows commands and server commands. Stop after a failed command; do not run the rest of a deployment blindly. There can be brief downtime when the single app container is replaced. This is not a zero-downtime or high-availability system.</p>
+<p><strong>Where to start:</strong> first-time setup: sections 2–6; everyday changes: sections 7–12; emergency code rollback: section 13; fixing Git afterward: section 14. Read the prerequisites before copying commands.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li>Your current setup and important terms</li>
+<li>What belongs in Git and what must remain outside it</li>
+<li>Before the first Git deployment: capture the real working state</li>
+<li>Create the local Git repository and private GitHub repository</li>
+<li>Give the server read-only access to GitHub</li>
+<li>Add a stable deployment wrapper and save the baseline image</li>
+<li>Everyday editing in VS Code</li>
+<li>Local testing and mobile checks</li>
+<li>Commit, push and select the exact release</li>
+<li>Prepare and test a release on DigitalOcean</li>
+<li>Back up and deploy the release</li>
+<li>Verify the live site</li>
+<li>Roll back the running app</li>
+<li>Correct the Git history after rollback</li>
+<li>Recover local editing mistakes</li>
+<li>Configuration changes and secrets</li>
+<li>Caddy, domain and HTTPS changes</li>
+<li>Blog content, pictures and customer data</li>
+<li>Backups, off-server copies and data restoration</li>
+<li>Admin password recovery</li>
+<li>Failure scenarios and diagnostics</li>
+<li>Maintenance, image retention and access</li>
+<li>Optional staging and future automation</li>
+<li>Command glossary</li>
+<li>Quick checklists and references</li>
+</ol>
+<h2 id="1-your-current-setup-and-important-terms">1. Your current setup and important terms</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Your setup</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Local project</td>
+<td><code>C:\Users\kella\Downloads\FxMyRide_Complete\fxmyride</code></td>
+</tr>
+<tr>
+<td>Server</td>
+<td><code>138.197.132.48</code>, Ubuntu 24.04 x64</td>
+</tr>
+<tr>
+<td>SSH private key on Windows</td>
+<td><code>C:\Users\kella\.ssh\fxmyride</code></td>
+</tr>
+<tr>
+<td>Server runtime/config directory</td>
+<td><code>/opt/fxmyride</code></td>
+</tr>
+<tr>
+<td>Public website</td>
+<td><code>https://fxmyride.ca</code></td>
+</tr>
+<tr>
+<td>Staff dashboard</td>
+<td><code>https://fxmyride.ca/admin</code></td>
+</tr>
+<tr>
+<td>Docker Compose project</td>
+<td>Expected: <code>fxmyride</code> — verify before changing anything</td>
+</tr>
+<tr>
+<td>Services</td>
+<td><code>app</code> and <code>caddy</code></td>
+</tr>
+<tr>
+<td>Live application data</td>
+<td>Expected named volume <code>fxmyride_app_data</code>, mounted at <code>/app/data</code></td>
+</tr>
+<tr>
+<td>Database within that volume</td>
+<td><code>/app/data/fxmyride.sqlite</code></td>
+</tr>
+<tr>
+<td>Pictures within that volume</td>
+<td><code>/app/data/uploads</code></td>
+</tr>
+<tr>
+<td>Host backup directory</td>
+<td><code>/opt/fxmyride/backups</code>, mounted at <code>/app/backups</code></td>
+</tr>
+</tbody></table>
+<p>The table reflects the deployment shown in this conversation. Verify the actual mounts and project name in section 3; never assume a volume name during recovery.</p>
+<p>A <strong>Git repository</strong> is a folder with version history. A <strong>commit</strong> is a named checkpoint with a unique ID. A <strong>branch</strong> is a line of work. GitHub stores a remote copy of the repository. <strong>Push</strong> sends commits to GitHub; <strong>fetch</strong> downloads commits without changing your files.</p>
+<p>A <strong>Docker image</strong> is the packaged app and runtime. A <strong>container</strong> is a running instance of an image. A <strong>volume</strong> is persistent storage outside the container. A <strong>deployment</strong> is choosing and starting a particular image, not merely uploading files.</p>
+<p>GitHub does not run this site; DigitalOcean runs it. Pushing to GitHub will NOT publish changes in this manual workflow.</p>
+<h3 id="where-to-enter-commands">Where to enter commands</h3>
+<p>Windows PowerShell prompt:</p>
+<pre><code class="language-text">PS C:\Users\kella&gt;
+</code></pre>
+<p>Server SSH prompt:</p>
+<pre><code class="language-text">root@fxmyride-production:/opt/fxmyride#
+</code></pre>
+<p>Copy commands only, not prompt text. <code>$env:USERPROFILE</code> is PowerShell syntax. <code>$PWD</code> and <code>$(...)</code> in the Linux examples are Bash syntax. A Linux path starting <code>/</code> is absolute. Linux filenames are case-sensitive: <code>README.md</code> and <code>readme.md</code> differ.</p>
+<p>Connect from Windows:</p>
+<pre><code class="language-powershell">ssh -i &quot;$env:USERPROFILE\.ssh\fxmyride&quot; root@138.197.132.48
+</code></pre>
+<p><code>-i</code> selects your laptop&#39;s private key. Enter its passphrase privately. For initial host verification, compare the server fingerprint through a trusted channel such as the DigitalOcean Web Console; never disable SSH host-key checking to suppress a warning.</p>
+<h2 id="2-what-belongs-in-git">2. What belongs in Git</h2>
+<table>
+<thead>
+<tr>
+<th>Track as source code</th>
+<th>Keep outside Git</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src/</code>, <code>public/</code>, <code>content/</code></td>
+<td><code>.env</code> and private configuration copies</td>
+</tr>
+<tr>
+<td><code>server.mjs</code>, <code>package.json</code></td>
+<td>Database and SQLite WAL/SHM files</td>
+</tr>
+<tr>
+<td><code>Dockerfile</code>, <code>compose.yaml</code>, <code>Caddyfile</code></td>
+<td>Blog/customer uploaded pictures in the data volume</td>
+</tr>
+<tr>
+<td>Tests and scripts</td>
+<td>Backups and production exports</td>
+</tr>
+<tr>
+<td><code>.gitignore</code>, <code>.dockerignore</code></td>
+<td>SSH private keys, API credentials, image exports</td>
+</tr>
+<tr>
+<td><code>.env.example</code> containing example values only</td>
+<td><code>node_modules/</code></td>
+</tr>
+<tr>
+<td>Package lock file if dependencies are introduced</td>
+<td>Server deployment records containing secrets</td>
+</tr>
+</tbody></table>
+<p>Brand graphics intentionally shipped in <code>public/</code> are source assets and can be tracked. Pictures uploaded through admin are business data and are backed up separately.</p>
+<p>Review <code>.gitignore</code> in VS Code BEFORE staging files. Preserve existing valid rules and add these if missing:</p>
+<pre><code class="language-gitignore">.env
+.env.*
+!.env.example
+data/
+backups/
+node_modules/
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.pem
+*.key
+*.tar
+*.tar.gz
+*.zip
+deployments/
+releases/
+checks/
+*.before-mobile-menu
+*.bak
+</code></pre>
+<p>Gitignore prevents new matching files from being added by default. It does not remove a file that is already tracked and does not erase Git history. Review staged diffs even with a private repository.</p>
+<p>Also keep <code>.env</code>, data, backups and <code>.git</code> out of the Docker build context using <code>.dockerignore</code>. The existing Dockerfile explicitly copies source folders rather than <code>COPY . .</code>; preserve that care. Do not put secrets into Docker build arguments or image layers.</p>
+<h2 id="3-capture-your-current-working-state-one-time">3. Capture your current working state — one time</h2>
+<p>Your server may contain edits not present on your laptop. Start by preserving what is actually deployed. Do not run <code>git init</code> and a forced checkout on top of the live folder. Do not clone into <code>/opt/fxmyride</code> over existing files.</p>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">cd /opt/fxmyride
+docker compose ps
+</code></pre>
+<p>Identify the running app container:</p>
+<pre><code class="language-bash">app_id=$(docker compose ps -q app)
+printf &#39;%s\n&#39; &quot;$app_id&quot;
+</code></pre>
+<p>Expected: one nonempty container ID. If empty, diagnose the site before continuing. Do not proceed with an empty value.</p>
+<p>Verify project and storage:</p>
+<pre><code class="language-bash">docker inspect --format &#39;{{index .Config.Labels &quot;com.docker.compose.project&quot;}}&#39; &quot;$app_id&quot;
+docker inspect --format &#39;{{range .Mounts}}{{println .Type .Name .Source &quot;-&gt;&quot; .Destination}}{{end}}&#39; &quot;$app_id&quot;
+</code></pre>
+<p>Expected: project <code>fxmyride</code>; a named volume at <code>/app/data</code>; host backups mounted at <code>/app/backups</code>. If these differ, adapt the guide before proceeding. Keeping the same project and volume names prevents a new empty database from appearing after deployment.</p>
+<p>Make an application backup:</p>
+<pre><code class="language-bash">docker compose exec -T app node scripts/backup.mjs
+</code></pre>
+<p>Expected: <code>Backup saved: /app/backups/fxmyride-...</code>. <code>-T</code> disables interactive terminal allocation for this noninteractive command. The script backs up SQLite through its backup API and copies uploads. Avoid admin content editing during the backup for a coordinated content snapshot. This is not an OS snapshot.</p>
+<p>Create a private baseline directory:</p>
+<pre><code class="language-bash">baseline_dir=&quot;/root/fxmyride-before-git-$(date -u +%Y%m%dT%H%M%SZ)&quot;
+mkdir -m 700 &quot;$baseline_dir&quot;
+printf &#39;%s\n&#39; &quot;$baseline_dir&quot;
+</code></pre>
+<p><code>date -u</code> creates a UTC timestamp to keep names unique. Record the printed path. Variables are lost if you disconnect; use that recorded path when reconnecting.</p>
+<p>Back up runtime configuration and server source:</p>
+<pre><code class="language-bash">cp -p .env compose.yaml Caddyfile Dockerfile &quot;$baseline_dir/&quot;
+tar --exclude=&#39;./.env&#39; --exclude=&#39;./data&#39; --exclude=&#39;./backups&#39; --exclude=&#39;./.git&#39; --exclude=&#39;./node_modules&#39; -czf &quot;$baseline_dir/server-source.tar.gz&quot; .
+chmod 600 &quot;$baseline_dir/.env&quot;
+</code></pre>
+<p>The source archive is a one-time transition backup, not the routine upload workflow. The directory also contains private credentials; never add it to Git or post its contents in chat.</p>
+<p>Capture the source actually inside the running image for comparison:</p>
+<pre><code class="language-bash">mkdir &quot;$baseline_dir/running-code&quot;
+docker cp &quot;$app_id:/app/src&quot; &quot;$baseline_dir/running-code/src&quot;
+docker cp &quot;$app_id:/app/public&quot; &quot;$baseline_dir/running-code/public&quot;
+docker cp &quot;$app_id:/app/content&quot; &quot;$baseline_dir/running-code/content&quot;
+docker cp &quot;$app_id:/app/scripts&quot; &quot;$baseline_dir/running-code/scripts&quot;
+docker cp &quot;$app_id:/app/server.mjs&quot; &quot;$baseline_dir/running-code/server.mjs&quot;
+docker cp &quot;$app_id:/app/package.json&quot; &quot;$baseline_dir/running-code/package.json&quot;
+</code></pre>
+<p>Why? <code>/opt/fxmyride/src</code> can differ from what is inside an already-built container. Editing a host file does not automatically change that image. These copies exclude live <code>/app/data</code>.</p>
+<p>Compare important folders:</p>
+<pre><code class="language-bash">diff -qr src &quot;$baseline_dir/running-code/src&quot;
+diff -qr public &quot;$baseline_dir/running-code/public&quot;
+</code></pre>
+<p>No output means matching contents. Differences are not automatically wrong: they may be undeployed edits. Reconcile them before calling a Git commit your production baseline.</p>
+<p>For example, download the current SERVER <code>pages.mjs</code> to a separate local audit folder — <strong>WINDOWS PowerShell</strong>:</p>
+<pre><code class="language-powershell">New-Item -ItemType Directory -Force &quot;$env:USERPROFILE\Downloads\fxmyride-server-audit&quot;
+scp -i &quot;$env:USERPROFILE\.ssh\fxmyride&quot; root@138.197.132.48:/opt/fxmyride/src/pages.mjs &quot;$env:USERPROFILE\Downloads\fxmyride-server-audit\pages.mjs&quot;
+</code></pre>
+<p>Use VS Code&#39;s “Select for Compare” and “Compare with Selected” to compare with your local file. Copy only intended source changes. If running-code and server files differed, compare the appropriate running-code file instead using the recorded baseline path. Never overwrite your local development <code>.env</code> with production settings.</p>
+<h2 id="4-create-git-on-the-laptop-and-a-private-github-repository">4. Create Git on the laptop and a private GitHub repository</h2>
+<h3 id="check-tools-windows">Check tools — WINDOWS</h3>
+<pre><code class="language-powershell">git --version
+node --version
+</code></pre>
+<p>Use Node.js 24 for this version of FxMyRide. Install Git for Windows from <code>https://git-scm.com/downloads/win</code> if necessary, then reopen VS Code/PowerShell. Git installation is a one-time step.</p>
+<p>Open the project:</p>
+<pre><code class="language-powershell">Set-Location &quot;C:\Users\kella\Downloads\FxMyRide_Complete\fxmyride&quot;
+</code></pre>
+<p>Check for an existing repository:</p>
+<pre><code class="language-powershell">git status
+</code></pre>
+<p>If it says “not a git repository,” initialize it:</p>
+<pre><code class="language-powershell">git init -b main
+</code></pre>
+<p>If it already is a repository, inspect <code>git remote -v</code> and <code>git log --oneline -5</code>; do not delete its history or replace its remote blindly.</p>
+<p>Set the identity attached to commits. Replace the example values with your own, optionally using your GitHub-provided no-reply email:</p>
+<pre><code class="language-powershell">git config user.name &quot;YOUR NAME&quot;
+git config user.email &quot;YOUR GITHUB EMAIL&quot;
+</code></pre>
+<p>These settings identify your commits; they do not sign you into GitHub. Omitting <code>--global</code> limits them to this repository.</p>
+<p>Check private-file exclusion:</p>
+<pre><code class="language-powershell">git check-ignore -v .env data/fxmyride.sqlite backups/example
+</code></pre>
+<p>Matching ignore rules should be printed. If <code>.env</code> is tracked already, follow section 16 before pushing. Review files:</p>
+<pre><code class="language-powershell">git status --short --untracked-files=all
+</code></pre>
+<p>Stage intentional source only. The following paths correspond to your delivered project; omit any optional file that genuinely does not exist after checking it:</p>
+<pre><code class="language-powershell">git add .gitignore .dockerignore .env.example Dockerfile compose.yaml Caddyfile package.json server.mjs src public content scripts tests README.md
+</code></pre>
+<p>Review what will enter history:</p>
+<pre><code class="language-powershell">git diff --cached --stat
+git diff --cached
+git status
+</code></pre>
+<p><code>--cached</code> shows staged changes. Confirm no real credentials or customer data appear. Stage other intended docs separately if wanted; you do not need to track <code>START-WINDOWS.cmd</code> to run production.</p>
+<p>Save your baseline:</p>
+<pre><code class="language-powershell">git commit -m &quot;Baseline FxMyRide source before Git deployments&quot;
+git tag -a baseline-before-git-deploy -m &quot;Reviewed initial source baseline&quot;
+</code></pre>
+<p>Create a GitHub repository in your own account, named for example <code>fxmyride</code>, visibility <strong>Private</strong>. For a new local repository, create the GitHub repository empty: do not initialize it with another README. Enable GitHub account two-factor authentication.</p>
+<p>Replace <code>YOUR_GITHUB_USERNAME</code> below with your actual account name:</p>
+<pre><code class="language-powershell">git remote add origin https://github.com/YOUR_GITHUB_USERNAME/fxmyride.git
+git push -u origin main
+git push origin baseline-before-git-deploy
+</code></pre>
+<p>Follow Git Credential Manager/browser authentication if prompted. A normal GitHub account password is not used as an HTTPS Git password. Do not paste access tokens into repository URLs or share them. Never use <code>git push --force</code> just to get past a rejected push.</p>
+<p>If push is rejected because the remote already has commits, fetch and inspect them. Preserve your work on a branch and reconcile the histories; do not immediately use <code>--allow-unrelated-histories</code> or reset either copy.</p>
+<h2 id="5-give-digitalocean-read-only-github-access">5. Give DigitalOcean read-only GitHub access</h2>
+<p>Your laptop key authenticates laptop → Droplet. This separate key authenticates Droplet → one GitHub repository. Do not copy your laptop private key onto the server.</p>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">apt update
+apt install -y git
+ssh-keygen -t ed25519 -f /root/.ssh/fxmyride_github -C &quot;fxmyride-read-only-deploy&quot;
+</code></pre>
+<p>If the filename exists, do NOT overwrite it. Choose a new name and adjust the following commands. For a manual workflow, protect the key with a passphrase and unlock it through an SSH agent in your server session:</p>
+<pre><code class="language-bash">eval &quot;$(ssh-agent -s)&quot;
+ssh-add /root/.ssh/fxmyride_github
+</code></pre>
+<p>Enter its passphrase. This is a separate passphrase from the laptop SSH key. You may need to repeat the agent/unlock steps after reconnecting.</p>
+<p>Display only the public key:</p>
+<pre><code class="language-bash">cat /root/.ssh/fxmyride_github.pub
+</code></pre>
+<p>GitHub → your repository → Settings → Deploy keys → Add deploy key. Paste that public key and leave <strong>Allow write access unchecked</strong>. A deploy key limits this credential to that repository.</p>
+<p>In the server repository setup, specify this key without editing your global SSH config:</p>
+<pre><code class="language-bash">export GIT_SSH_COMMAND=&#39;ssh -i /root/.ssh/fxmyride_github -o IdentitiesOnly=yes&#39;
+</code></pre>
+<p>On first connection, verify GitHub&#39;s host-key fingerprint against its official published fingerprint page (linked under references), then accept the matching fingerprint. <code>ssh-keyscan</code> alone is not identity verification.</p>
+<p>Clone into a NEW folder, not the live runtime directory:</p>
+<pre><code class="language-bash">git clone git@github.com:YOUR_GITHUB_USERNAME/fxmyride.git /opt/fxmyride-repo
+</code></pre>
+<p>Configure the repository to remember which key to use:</p>
+<pre><code class="language-bash">git -C /opt/fxmyride-repo config core.sshCommand &#39;ssh -i /root/.ssh/fxmyride_github -o IdentitiesOnly=yes&#39;
+git -C /opt/fxmyride-repo status
+</code></pre>
+<p>This folder stores source history only. Production <code>.env</code>, data and backups stay in their existing locations.</p>
+<h2 id="6-add-named-image-deployment-and-rollback-one-time">6. Add named-image deployment and rollback — one time</h2>
+<h3 id="why-add-a-small-override">Why add a small override?</h3>
+<p>Your original Compose setup builds <code>fxmyride-app:latest</code>. Rebuilding that tag repeatedly makes it hard to select the exact previous version. We will give every release its own image tag and tell Compose which one to run.</p>
+<p>We retain the ORIGINAL <code>/opt/fxmyride/compose.yaml</code>, its service names, network addresses and volumes. A second Compose file changes only the app image. Caddy stays in place. We explicitly use project name <code>fxmyride</code> on every operation.</p>
+<p>After this transition, use <code>fxctl</code> for Compose operations. Do not mix in the old bare <code>docker compose up --build</code> workflow, because it could rebuild stale source in <code>/opt/fxmyride</code> rather than your chosen release.</p>
+<h3 id="6a-save-the-currently-running-image">6A. Save the currently running image</h3>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">cd /opt/fxmyride
+install -d -m 700 deployments
+install -d -m 755 releases
+app_id=$(docker compose ps -q app)
+</code></pre>
+<p>Confirm that <code>app_id</code> is nonempty:</p>
+<pre><code class="language-bash">printf &#39;%s\n&#39; &quot;$app_id&quot;
+</code></pre>
+<p>Tag its exact image ID:</p>
+<pre><code class="language-bash">baseline_image=&quot;fxmyride-app:baseline-$(date -u +%Y%m%dT%H%M%SZ)&quot;
+docker image tag &quot;$(docker inspect --format &#39;{{.Image}}&#39; &quot;$app_id&quot;)&quot; &quot;$baseline_image&quot;
+printf &#39;%s\n&#39; &quot;$baseline_image&quot; &gt; deployments/current-image
+printf &#39;%s\n&#39; &quot;$baseline_image&quot; &gt; deployments/baseline-image
+</code></pre>
+<p>This adds a stable name to the actual running image; it does not rebuild or restart anything. <code>current-image</code> is our selected release record. <code>baseline-image</code> provides an additional recovery anchor. Save this image off the server as described in section 19.</p>
+<h3 id="6b-create-the-compose-override">6B. Create the Compose override</h3>
+<pre><code class="language-bash">nano /opt/fxmyride/compose.release.yaml
+</code></pre>
+<p>Paste exactly:</p>
+<pre><code class="language-yaml">services:
+  app:
+    image: &quot;${FX_IMAGE:?Set FX_IMAGE using the fxctl wrapper}&quot;
+    pull_policy: never
+</code></pre>
+<p>Save Ctrl+O → Enter → Ctrl+X. The expression requires an explicit selected image; it prevents silently choosing an unintended default. <code>pull_policy: never</code> uses the local release image, not a similarly named remote image. The base file still contains <code>build: .</code>, so deployment commands also use <code>--no-build</code>.</p>
+<h3 id="6c-install-the-wrapper">6C. Install the wrapper</h3>
+<pre><code class="language-bash">nano /usr/local/bin/fxctl
+</code></pre>
+<p>Paste:</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+set -euo pipefail
+root=/opt/fxmyride
+state=&quot;$root/deployments/current-image&quot;
+if [[ ! -s &quot;$state&quot; ]]; then
+  echo &#39;No current-image checkpoint. Complete the one-time setup in the manual.&#39; &gt;&amp;2
+  exit 1
+fi
+image=$(cat &quot;$state&quot;)
+if [[ ! &quot;$image&quot; =~ ^fxmyride-app:[a-zA-Z0-9_.-]+$ ]]; then
+  echo &#39;Invalid image reference in current-image. Inspect the checkpoint before continuing.&#39; &gt;&amp;2
+  exit 1
+fi
+export FX_IMAGE=&quot;$image&quot;
+exec docker compose \
+  --project-name fxmyride \
+  --project-directory &quot;$root&quot; \
+  --env-file &quot;$root/.env&quot; \
+  -f &quot;$root/compose.yaml&quot; \
+  -f &quot;$root/compose.release.yaml&quot; \
+  &quot;$@&quot;
+</code></pre>
+<p>Save and enable execution:</p>
+<pre><code class="language-bash">chmod 750 /usr/local/bin/fxctl
+bash -n /usr/local/bin/fxctl
+fxctl config --quiet
+fxctl ps
+</code></pre>
+<p><code>bash -n</code> checks shell syntax without running the wrapper. <code>config --quiet</code> checks merged Compose syntax without printing environment secrets. <code>exec</code> passes arguments directly to Docker; <code>&quot;$@&quot;</code> preserves argument boundaries. <code>set -euo pipefail</code> makes wrapper errors fail visibly rather than silently continuing.</p>
+<p>This wrapper is a manually invoked convenience command, not a pipeline. A pipeline would run automatically in response to a push/event. Nothing deploys unless you ask it to.</p>
+<p>Optionally complete a controlled baseline recreation so you know this path works:</p>
+<pre><code class="language-bash">fxctl up -d --no-deps --no-build --pull never --wait --wait-timeout 60 app
+</code></pre>
+<p>This may briefly interrupt requests. It selects the saved exact baseline image and retains mounted storage. Check the public site afterward. If the existing app was not healthy beforehand, fix that first; do not label it known-good.</p>
+<h3 id="new-directory-responsibilities">New directory responsibilities</h3>
+<table>
+<thead>
+<tr>
+<th>Location</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/opt/fxmyride-repo</code></td>
+<td>Git history fetched from GitHub</td>
+</tr>
+<tr>
+<td><code>/opt/fxmyride/releases/RELEASE_ID</code></td>
+<td>Tracked source snapshot used for a build</td>
+</tr>
+<tr>
+<td><code>/opt/fxmyride/deployments/RELEASE_ID</code></td>
+<td>Old/new image names, commit, backup, private config snapshot</td>
+</tr>
+<tr>
+<td><code>/opt/fxmyride/.env</code></td>
+<td>Live private environment settings</td>
+</tr>
+<tr>
+<td><code>/opt/fxmyride/Caddyfile</code></td>
+<td>Active proxy/HTTPS configuration</td>
+</tr>
+<tr>
+<td><code>/opt/fxmyride/compose.yaml</code> and override</td>
+<td>Active deployment wiring</td>
+</tr>
+<tr>
+<td>Named Docker data volume</td>
+<td>Database and uploaded pictures</td>
+</tr>
+</tbody></table>
+<p>After switching to release builds, <code>/opt/fxmyride/src</code> is an original source copy, NOT the source of every later deployed image. The release directory and commit record identify the running code. Never infer a deployed version by looking only at that old folder.</p>
+<h2 id="7-everyday-editing-in-vs-code-windows">7. Everyday editing in VS Code — WINDOWS</h2>
+<p>Open the project folder in VS Code. Use File → Open Folder if <code>code .</code> is unavailable.</p>
+<pre><code class="language-powershell">Set-Location &quot;C:\Users\kella\Downloads\FxMyRide_Complete\fxmyride&quot;
+git status
+git switch main
+git pull --ff-only origin main
+git switch -c fix/mobile-header
+</code></pre>
+<p>Start with a clean working tree. If you have unsaved changes, commit them on a work branch or stash them before switching. <code>--ff-only</code> refuses an unexpected merge rather than making one silently. A branch isolates the change from the baseline; it does not create a second database or site.</p>
+<p>For the mobile header, edit <code>src/pages.mjs</code> and <code>public/style.css</code>. Make one clear change at a time. Preserve form IDs, server permission checks, footer links and palette values.</p>
+<p>VS Code&#39;s Source Control panel shows changed files. Select a file to see additions/removals. Review AI-written changes the same way; an AI-generated replacement is not automatically correct.</p>
+<p>Keep local <code>.env</code> in development mode, with a local password/session secret:</p>
+<pre><code class="language-dotenv">NODE_ENV=development
+SITE_URL=http://localhost:3000
+HOST=127.0.0.1
+PORT=3000
+SHOW_DEMO_REVIEWS=false
+</code></pre>
+<p>Do not paste this over the whole local <code>.env</code>; edit those fields and retain valid local credentials. If no local <code>.env</code> exists, run <code>npm.cmd run setup</code> once. Setup is not a routine deployment command and can change credentials.</p>
+<h2 id="8-local-testing">8. Local testing</h2>
+<p>Run from the laptop project folder:</p>
+<pre><code class="language-powershell">node --check src/pages.mjs
+npm.cmd test
+</code></pre>
+<p>The first checks JavaScript syntax only. The second runs the project tests. A green result does not verify layout, every user journey or the live HTTPS configuration.</p>
+<p>Start the local site:</p>
+<pre><code class="language-powershell">npm.cmd start
+</code></pre>
+<p>Visit <code>http://localhost:3000</code>. If you change server <code>.mjs</code> files, stop with Ctrl+C and start again. Alternatively <code>npm.cmd run dev</code> uses Node&#39;s watch mode for local development. CSS/JS static files can be cached: hard-refresh after edits.</p>
+<p>For the mobile menu, inspect at roughly 320, 375/390, 430, 768 and 1280 pixels wide. Chrome DevTools → Toggle device toolbar can emulate widths. Browser emulation does not replace a final test on your iPhone. Your phone&#39;s <code>localhost</code> refers to the PHONE, not the laptop; do not expect that address to load the laptop site on the phone.</p>
+<p>Check:</p>
+<ul>
+<li>Logo and menu on the same row; no horizontal overflow.</li>
+<li>Menu opens/closes and all links work.</li>
+<li>Keyboard Tab can reach the menu and links; focus stays visible.</li>
+<li>Desktop navigation still works; mobile-only controls are hidden on desktop.</li>
+<li>All three palettes remain readable.</li>
+<li>Home, each service, Contact, Blog, article pages and admin render.</li>
+<li>Each enquiry saves and shows service-specific details in local admin.</li>
+<li>Login/logout and relevant staff restrictions still behave correctly.</li>
+<li>No unexpected browser-console errors.</li>
+</ul>
+<p>Never use a copy of real customer records for casual local tests. Use invented test records. Keep live API/email/SMS credentials out of your local environment to avoid contacting actual customers.</p>
+<h2 id="9-commit-push-merge-and-identify-a-release">9. Commit, push, merge and identify a release</h2>
+<p><strong>WINDOWS</strong></p>
+<pre><code class="language-powershell">git diff
+git add src/pages.mjs public/style.css
+git diff --cached
+git commit -m &quot;Keep mobile logo and navigation on one row&quot;
+git push -u origin fix/mobile-header
+</code></pre>
+<p>Explicit filenames reduce accidental staging. A commit records the staged files only. <code>git push</code> uploads history; the live site remains unchanged.</p>
+<p>On GitHub, open a pull request from <code>fix/mobile-header</code> to <code>main</code>. Read the diff and merge it after local checks. You can review your own PR; it is a useful record even without a team or automated checks.</p>
+<p>If you work entirely alone and prefer command-line merging:</p>
+<pre><code class="language-powershell">git switch main
+git pull --ff-only origin main
+git merge --no-ff fix/mobile-header
+npm.cmd test
+git push origin main
+</code></pre>
+<p>Use ONE merge path; do not independently merge the same branch both ways. <code>--no-ff</code> records a merge checkpoint, which needs special handling if you revert that merge later.</p>
+<p>Record the exact commit you want to deploy:</p>
+<pre><code class="language-powershell">git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+</code></pre>
+<p>It prints a full commit ID. Deploy THAT tested commit, not “whatever main happens to contain later.” Git history is your source record; the Docker image is the runtime record.</p>
+<h2 id="10-prepare-and-test-a-server-release">10. Prepare and test a server release</h2>
+<p>This is the repeatable manual procedure AFTER sections 3–6 are complete. Only one person should perform a deployment/config change at a time. Keep this SSH session open through deployment and verification. Do not run a second deployment from another terminal.</p>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">cd /opt/fxmyride
+git -C /opt/fxmyride-repo status --short
+</code></pre>
+<p>Expected: clean. If dirty, investigate before continuing. Unlock the GitHub key through the SSH agent if needed (section 5).</p>
+<pre><code class="language-bash">git -C /opt/fxmyride-repo fetch --prune origin
+</code></pre>
+<p>Fetch updates Git&#39;s remote history without overwriting your working files. We do not need a working-tree <code>git pull</code> on the server because we export a specific commit.</p>
+<p>Set the full commit ID you recorded, replacing the placeholder:</p>
+<pre><code class="language-bash">commit=&#39;PASTE_THE_FULL_TESTED_COMMIT_ID&#39;
+</code></pre>
+<p>Resolve and confirm it:</p>
+<pre><code class="language-bash">commit=$(git -C /opt/fxmyride-repo rev-parse --verify &quot;${commit}^{commit}&quot;)
+git -C /opt/fxmyride-repo show --no-patch --format=fuller &quot;$commit&quot;
+git -C /opt/fxmyride-repo merge-base --is-ancestor &quot;$commit&quot; origin/main
+</code></pre>
+<p>The last command is silent on success. Check its exit status immediately:</p>
+<pre><code class="language-bash">echo $?
+</code></pre>
+<p>Expected <code>0</code>. If nonzero, the commit is not on fetched main or the command failed; stop. Do not deploy a branch you have not reviewed.</p>
+<p>Create unique release names:</p>
+<pre><code class="language-bash">release_id=&quot;$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:12}&quot;
+release_dir=&quot;/opt/fxmyride/releases/$release_id&quot;
+release_image=&quot;fxmyride-app:$release_id&quot;
+event_dir=&quot;/opt/fxmyride/deployments/$release_id&quot;
+mkdir -m 755 &quot;$release_dir&quot;
+mkdir -m 700 &quot;$event_dir&quot;
+printf &#39;%s\n&#39; &quot;$commit&quot; &gt; &quot;$event_dir/commit&quot;
+printf &#39;%s\n&#39; &quot;$release_image&quot; &gt; &quot;$event_dir/new-image&quot;
+</code></pre>
+<p>Record <code>release_id</code> somewhere you can find. It connects source, image and backup. Do not reuse release tags for a different image.</p>
+<p>Export only tracked code:</p>
+<pre><code class="language-bash">git -C /opt/fxmyride-repo archive --format=tar --output=&quot;$event_dir/source.tar&quot; &quot;$commit&quot;
+tar -xf &quot;$event_dir/source.tar&quot; -C &quot;$release_dir&quot;
+</code></pre>
+<p>This uses a local source snapshot; you are not compressing/uploading your laptop folder. Untracked files are not included. Secrets must not be tracked in the first place.</p>
+<p>Build the candidate image:</p>
+<pre><code class="language-bash">docker build --pull --label &quot;org.opencontainers.image.revision=$commit&quot; -t &quot;$release_image&quot; &quot;$release_dir&quot;
+</code></pre>
+<p><code>--pull</code> checks for the current base image. Node patches can therefore change between builds; this is why rollback uses the saved previous image rather than rebuilding an old commit. For more reproducible builds, pin the base image by digest and update it deliberately. The existing Dockerfile uses a Node 24 tag; do not jump to another major version without testing.</p>
+<p>Run the existing tests against the actual candidate image, mounting tests read-only:</p>
+<pre><code class="language-bash">docker run --rm --network none --mount &quot;type=bind,src=$release_dir/tests,dst=/app/tests,readonly&quot; --entrypoint sh &quot;$release_image&quot; -c &#39;node --test tests/*.test.mjs&#39;
+</code></pre>
+<p>Why mount tests? The delivered production Dockerfile does not COPY the <code>tests</code> folder. Running <code>npm test</code> inside a normal production container would not find them. This command runs tests with the candidate&#39;s Node version and source, writes temporary test databases inside the disposable container and does not mount production data. <code>--network none</code> blocks external network access; the current tests use loopback HTTP, which still works. If future tests need external services, design explicit test substitutes rather than mounting live credentials.</p>
+<p>If build or tests fail: STOP. The live app has not been replaced.</p>
+<h3 id="optional-candidate-startup-check">Optional candidate startup check</h3>
+<p>Especially for backend changes, check startup before touching production. This command uses production validation but isolated disposable data and no public port:</p>
+<pre><code class="language-bash">docker run -d --name fxmyride-candidate-check --network none --env-file /opt/fxmyride/.env -e HOST=127.0.0.1 -e PORT=3000 -e DATA_DIR=/app/data -e BACKUP_HOURS=0 -e RESEND_API_KEY= &quot;$release_image&quot;
+</code></pre>
+<p>The candidate inherits private environment values, so only trusted server administrators should inspect it. It does not mount the live data volume, publish a port or send notifications. Wait a few seconds, then check startup and page rendering:</p>
+<pre><code class="language-bash">docker logs --tail 30 fxmyride-candidate-check
+docker exec fxmyride-candidate-check node -e &#39;Promise.all([&quot;/health&quot;,&quot;/&quot;,&quot;/admin&quot;,&quot;/services/mobile-tire-service&quot;,&quot;/services/mobile-oil-change&quot;,&quot;/services/roadside-battery-assistance&quot;].map(async p=&gt;{const r=await fetch(&quot;http://127.0.0.1:3000&quot;+p);if(!r.ok)throw Error(p+&quot; &quot;+r.status);console.log(p,r.status)})).catch(e=&gt;{console.error(e.message);process.exit(1)})&#39;
+</code></pre>
+<p>Expect successful statuses. If the app exited, inspect logs; do not deploy it. Remove this check container after reviewing:</p>
+<pre><code class="language-bash">docker rm -f fxmyride-candidate-check
+</code></pre>
+<p>This is the specifically named disposable check container, not the live app. If it already existed before you started, inspect it first rather than deleting someone else&#39;s check. This checks startup against a fresh database, not compatibility with existing production data. Database/schema changes need a staging copy and migration rehearsal in section 23.</p>
+<h2 id="11-back-up-and-switch-production">11. Back up and switch production</h2>
+<p>Continue in the same SERVER session with the variables from section 10. If you disconnected, do NOT guess the old variables; use the release ID to reconstruct the paths and inspect saved metadata.</p>
+<p>First confirm the candidate and current images:</p>
+<pre><code class="language-bash">old_image=$(cat /opt/fxmyride/deployments/current-image)
+docker image inspect &quot;$old_image&quot; --format &#39;{{.Id}}&#39;
+docker image inspect &quot;$release_image&quot; --format &#39;{{.Id}}&#39;
+printf &#39;%s\n&#39; &quot;$old_image&quot; &gt; &quot;$event_dir/old-image&quot;
+</code></pre>
+<p>Confirm the selected current image matches what is actually running:</p>
+<pre><code class="language-bash">app_id=$(fxctl ps -q app)
+docker inspect --format &#39;{{.Image}}&#39; &quot;$app_id&quot;
+docker image inspect &quot;$old_image&quot; --format &#39;{{.Id}}&#39;
+</code></pre>
+<p>The IDs should match. If they don&#39;t, resolve the mismatch before deployment. A pointer file can be stale after an interrupted deployment; the running container&#39;s image ID is the evidence.</p>
+<p>Record private runtime configuration:</p>
+<pre><code class="language-bash">cp -p /opt/fxmyride/.env /opt/fxmyride/compose.yaml /opt/fxmyride/compose.release.yaml /opt/fxmyride/Caddyfile &quot;$event_dir/&quot;
+chmod 600 &quot;$event_dir/.env&quot;
+</code></pre>
+<p>Run the application backup while the old app is healthy:</p>
+<pre><code class="language-bash">fxctl exec -T app node scripts/backup.mjs
+</code></pre>
+<p>The output identifies a specific folder. Replace the example below with that REAL name, without <code>/app/backups/</code>:</p>
+<pre><code class="language-bash">backup_name=&#39;fxmyride-REPLACE-WITH-THE-ACTUAL-TIMESTAMP&#39;
+</code></pre>
+<p>Check and preserve it in the release record:</p>
+<pre><code class="language-bash">test -f &quot;/opt/fxmyride/backups/$backup_name/fxmyride.sqlite&quot;
+</code></pre>
+<p>If that test fails (check <code>echo $?</code> immediately), stop and correct the name. Then:</p>
+<pre><code class="language-bash">cp -a &quot;/opt/fxmyride/backups/$backup_name&quot; &quot;$event_dir/data-backup&quot;
+printf &#39;%s\n&#39; &quot;$backup_name&quot; &gt; &quot;$event_dir/backup-name&quot;
+</code></pre>
+<p>Why copy it? The built-in backup system keeps only the newest 14 timestamped folders in its ordinary backup root. A release checkpoint needs its own retention decision. Copy off-server too; a second folder on the same disk is not protection against disk loss.</p>
+<p><strong>Compatibility decision:</strong> proceed only if the old and new code can both use the current database. A layout/CSS/menu change normally qualifies. If changing <code>db.mjs</code>, schema, persisted data shape, authentication format or migrations, stop and use a migration-specific plan. No command can infer that compatibility from the commit message.</p>
+<p>Select the candidate image atomically:</p>
+<pre><code class="language-bash">printf &#39;%s\n&#39; &quot;$release_image&quot; &gt; /opt/fxmyride/deployments/current-image.next
+mv /opt/fxmyride/deployments/current-image.next /opt/fxmyride/deployments/current-image
+</code></pre>
+<p>This changes our desired release pointer. <code>mv</code> switches the completed file into place. It does not yet prove the deployment succeeded.</p>
+<p>Replace the app container and wait for its health check:</p>
+<pre><code class="language-bash">fxctl up -d --no-deps --no-build --pull never --wait --wait-timeout 60 app
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-d</code></td>
+<td>Run in background</td>
+</tr>
+<tr>
+<td><code>--no-deps</code></td>
+<td>Leave Caddy alone for an app-only update</td>
+</tr>
+<tr>
+<td><code>--no-build</code></td>
+<td>Use the exact prebuilt image</td>
+</tr>
+<tr>
+<td><code>--pull never</code></td>
+<td>Do not replace it with a registry image</td>
+</tr>
+<tr>
+<td><code>--wait</code></td>
+<td>Wait for the image&#39;s health check</td>
+</tr>
+<tr>
+<td><code>--wait-timeout 60</code></td>
+<td>Report failure rather than waiting indefinitely</td>
+</tr>
+</tbody></table>
+<p>The old app is replaced; persistent data stays mounted. Requests can briefly fail during this replacement. If a health check fails, Compose does not automatically restore the old app. Use section 13 after assessing database compatibility.</p>
+<h2 id="12-verify-the-live-site">12. Verify the live site</h2>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">fxctl ps
+fxctl logs --tail=60 app
+curl -I https://fxmyride.ca
+curl -I https://www.fxmyride.ca
+</code></pre>
+<p>Expect app healthy, Caddy running, HTTPS reachable and <code>www</code> redirecting to the primary domain. A <code>200</code> response does not prove all forms and permissions work. <code>curl -I</code> asks for headers; use a regular browser for full behavior.</p>
+<p>Check in a private browser tab, including your phone:</p>
+<ol>
+<li>HTTPS shows no certificate warning; don&#39;t bypass one.</li>
+<li>The changed layout works on mobile and desktop.</li>
+<li>Public pages, palettes, images and article links work.</li>
+<li>Owner can sign in at <code>/admin</code> and log out.</li>
+<li>Submit an explicitly labelled test enquiry and confirm it in admin.</li>
+<li>Verify the service details and the feature you changed.</li>
+<li>If notifications are configured, verify delivery in the provider and inbox.</li>
+<li>Check restricted staff access if permissions were touched.</li>
+</ol>
+<p>Record success ONLY after these checks:</p>
+<pre><code class="language-bash">date -u +%FT%TZ &gt; &quot;$event_dir/verified-at&quot;
+printf &#39;%s\n&#39; &#39;Verified in browser; app healthy&#39; &gt; &quot;$event_dir/result&quot;
+</code></pre>
+<p>If disconnected, reconstruct <code>event_dir</code> using the actual release ID before recording anything. Never mark an untested deployment verified.</p>
+<h2 id="13-roll-back-the-running-app">13. Roll back the running app</h2>
+<h3 id="what-rollback-does">What rollback does</h3>
+<p>It restarts the previous packaged code/runtime. It does NOT erase enquiries or reverse blog edits. That is usually exactly what you want for a layout or application-code defect.</p>
+<h3 id="pick-the-correct-deployment-event">Pick the correct deployment event</h3>
+<p><strong>SERVER</strong></p>
+<pre><code class="language-bash">ls -1 /opt/fxmyride/deployments
+</code></pre>
+<p>Choose the event for the BAD deployment you want to undo. Replace the placeholder:</p>
+<pre><code class="language-bash">event_dir=&#39;/opt/fxmyride/deployments/ACTUAL_BAD_RELEASE_ID&#39;
+cat &quot;$event_dir/old-image&quot;
+cat &quot;$event_dir/new-image&quot;
+</code></pre>
+<p>The <code>old-image</code> is what was selected immediately BEFORE that deployment, not an arbitrary old release. Check that it&#39;s the working version you want. If you have made several later deployments, do not blindly use an unrelated event.</p>
+<p>Confirm the image still exists:</p>
+<pre><code class="language-bash">rollback_image=$(cat &quot;$event_dir/old-image&quot;)
+docker image inspect &quot;$rollback_image&quot; --format &#39;{{.Id}}&#39;
+</code></pre>
+<p>If absent, load the saved image archive from section 19 or recover it from a registry if you deliberately published it there. Do not pretend an old Git commit recreates the identical binary image.</p>
+<p>For a code-only failure with a healthy running app, make a fresh application backup first:</p>
+<pre><code class="language-bash">fxctl exec -T app node scripts/backup.mjs
+</code></pre>
+<p>If the broken app won&#39;t start, use the cold volume rescue procedure in section 19; don&#39;t let inability to execute inside a dead container tempt you to delete the volume.</p>
+<p><strong>Check compatibility:</strong> if the bad deployment changed the database incompatibly, don&#39;t start old code against it. Use a reviewed migration/restore plan instead. For the mobile header edit, no schema change should be needed.</p>
+<p>Switch the selected image:</p>
+<pre><code class="language-bash">printf &#39;%s\n&#39; &quot;$rollback_image&quot; &gt; /opt/fxmyride/deployments/current-image.next
+mv /opt/fxmyride/deployments/current-image.next /opt/fxmyride/deployments/current-image
+fxctl up -d --no-deps --no-build --pull never --wait --wait-timeout 60 app
+</code></pre>
+<p>Verify:</p>
+<pre><code class="language-bash">fxctl ps
+fxctl logs --tail=60 app
+curl -I https://fxmyride.ca
+</code></pre>
+<p>Check the actual browser journey too. Record the rollback:</p>
+<pre><code class="language-bash">printf &#39;%s rollback-to=%s\n&#39; &quot;$(date -u +%FT%TZ)&quot; &quot;$rollback_image&quot; &gt;&gt; /opt/fxmyride/deployments/rollbacks.log
+</code></pre>
+<h3 id="if-only-configuration-changed">If only configuration changed</h3>
+<p>An old image still reads the CURRENT <code>.env</code> and uses the current Compose wiring. Code rollback does not roll those back automatically. Restore only the affected known-good configuration after reviewing changes; then recreate the app. Avoid restoring old passwords/API keys if they were intentionally rotated.</p>
+<h3 id="before-this-workflow-has-been-installed">Before this workflow has been installed</h3>
+<p>The <code>fxctl</code> and release records above won&#39;t exist yet. First inspect the running image and available images using <code>docker compose ps</code> and <code>docker image ls</code>. If you previously saved only a tag such as <code>fxmyride-app:rollback</code>, inspect and preserve it. Do not use a rollback command copied from this manual until you know which Compose file/image it will select.</p>
+<p>If you never saved a previous image or source checkpoint, there is no guaranteed one-command rollback. Recover the known-good source from a backup/Git history, build it, test it and redeploy. That may use updated dependencies. This limitation is why we establish the baseline first.</p>
+<h2 id="14-fix-git-after-an-emergency-rollback">14. Fix Git after an emergency rollback</h2>
+<p>A runtime rollback does not change <code>main</code> on GitHub. If you leave the bad commit there, somebody may deploy it again. Make a fix or revert in local Git, test it and deploy the resulting new commit normally.</p>
+<p><strong>WINDOWS — ordinary non-merge commit</strong></p>
+<pre><code class="language-powershell">git switch main
+git pull --ff-only origin main
+git switch -c fix/revert-mobile-header
+git revert BAD_COMMIT_ID
+npm.cmd test
+git push -u origin fix/revert-mobile-header
+</code></pre>
+<p><code>git revert</code> creates a new commit that undoes an earlier commit. It preserves shared history; it is preferable to force-pushing a reset main branch. Review the diff, open/merge a PR and deploy the resulting commit.</p>
+<p>For a merge commit, first inspect parents:</p>
+<pre><code class="language-powershell">git show --no-patch --pretty=raw BAD_MERGE_COMMIT_ID
+</code></pre>
+<p>If parent 1 is the main branch before the merge, the usual revert is:</p>
+<pre><code class="language-powershell">git revert -m 1 BAD_MERGE_COMMIT_ID
+</code></pre>
+<p><code>-m 1</code> selects the mainline parent; it is not a commit message. Do not guess the parent. Reverting a merge affects later re-merging; read the Git documentation or get review for a complex history.</p>
+<p>If revert conflicts:</p>
+<pre><code class="language-powershell">git status
+</code></pre>
+<p>Resolve the affected files in VS Code, stage only resolved files, then:</p>
+<pre><code class="language-powershell">git revert --continue
+</code></pre>
+<p>To abandon the unfinished revert:</p>
+<pre><code class="language-powershell">git revert --abort
+</code></pre>
+<p>You can also fix forward: correct the defect in a new branch/commit rather than revert unrelated good changes.</p>
+<h2 id="15-recover-local-editing-mistakes">15. Recover local editing mistakes</h2>
+<h3 id="unsaved-or-just-saved-mistake">Unsaved or just-saved mistake</h3>
+<p>Use Ctrl+Z in VS Code. Do not depend on an editor&#39;s undo history as your only backup.</p>
+<h3 id="inspect-before-discarding">Inspect before discarding</h3>
+<pre><code class="language-powershell">git status
+git diff -- src/pages.mjs
+</code></pre>
+<h3 id="unstage-a-file-without-losing-edits">Unstage a file without losing edits</h3>
+<pre><code class="language-powershell">git restore --staged src/pages.mjs
+</code></pre>
+<h3 id="discard-uncommitted-edits-to-one-file">Discard uncommitted edits to one file</h3>
+<p>Only when you are sure you want to lose those edits:</p>
+<pre><code class="language-powershell">git restore --source=HEAD --worktree -- src/pages.mjs
+</code></pre>
+<p>This restores the last commit&#39;s version in your working file. Git cannot recover arbitrary edits that were never committed/stashed if no editor backup exists.</p>
+<h3 id="recover-a-file-from-a-specific-old-commit">Recover a file from a specific old commit</h3>
+<pre><code class="language-powershell">git switch -c fix/restore-page
+git restore --source=GOOD_COMMIT_ID --worktree -- src/pages.mjs
+git diff -- src/pages.mjs
+git add src/pages.mjs
+git commit -m &quot;Restore working page implementation&quot;
+</code></pre>
+<p>Test before committing/deploying. This restores that file, not all files that may be required for compatibility.</p>
+<h3 id="put-unfinished-work-aside">Put unfinished work aside</h3>
+<pre><code class="language-powershell">git stash push -u -m &quot;Unfinished menu work&quot;
+git stash list
+</code></pre>
+<p><code>-u</code> includes untracked files but not ignored <code>.env</code>/data. Restore using <code>apply</code> first, which keeps the stash until you confirm recovery:</p>
+<pre><code class="language-powershell">git stash apply &#39;stash@{0}&#39;
+</code></pre>
+<p>PowerShell quotes protect the braces. Once confirmed and committed, you may delete the selected stash with <code>git stash drop &#39;stash@{0}&#39;</code>.</p>
+<h3 id="find-a-lost-local-commit">Find a lost local commit</h3>
+<pre><code class="language-powershell">git reflog
+git branch rescue-work RECOVERED_COMMIT_ID
+</code></pre>
+<p>Reflog is local recovery history, not a permanent off-machine backup. Avoid <code>git reset --hard</code>, <code>git clean -fdx</code> and force pushes as routine troubleshooting. In particular <code>git clean -fdx</code> can delete ignored local <code>.env</code> and data.</p>
+<h2 id="16-settings-and-secrets">16. Settings and secrets</h2>
+<p>Production settings live in <code>/opt/fxmyride/.env</code>, separate from Git source. Keep development settings on the laptop. A deployment does not require switching the server back to development.</p>
+<p>Expected production fields:</p>
+<pre><code class="language-dotenv">NODE_ENV=production
+SITE_URL=https://fxmyride.ca
+SHOW_DEMO_REVIEWS=false
+BACKUP_HOURS=24
+</code></pre>
+<p>Inspect only nonsecret fields:</p>
+<pre><code class="language-bash">grep -E &#39;^(NODE_ENV|SITE_URL|SHOW_DEMO_REVIEWS|BACKUP_HOURS)=&#39; /opt/fxmyride/.env
+</code></pre>
+<p>Don&#39;t share the whole file or run/paste full <code>docker inspect</code>, <code>printenv</code> or <code>docker compose config</code> output: they can contain secrets. The <code>config --quiet</code> check avoids displaying resolved environment values.</p>
+<p>Before editing configuration:</p>
+<pre><code class="language-bash">config_backup=&quot;/root/fxmyride-env-$(date -u +%Y%m%dT%H%M%SZ)&quot;
+cp -p /opt/fxmyride/.env &quot;$config_backup&quot;
+chmod 600 &quot;$config_backup&quot;
+nano /opt/fxmyride/.env
+</code></pre>
+<p>After saving, recreate the app to load the environment. <code>restart</code> alone does not load changed Compose environment settings:</p>
+<pre><code class="language-bash">fxctl config --quiet
+fxctl up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 60 app
+</code></pre>
+<p>If it fails, restore the reviewed backup and repeat recreation. Example, using your recorded filename:</p>
+<pre><code class="language-bash">cp -p /root/ACTUAL_ENV_BACKUP_FILE /opt/fxmyride/.env
+fxctl up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 60 app
+</code></pre>
+<p>Changing <code>SESSION_SECRET</code> invalidates existing sessions. This is useful after a breach or certain restores, but don&#39;t rotate it on every CSS deployment. Provider API-key rotation is performed in the provider as well as the environment.</p>
+<h3 id="accidentally-staged-a-secret">Accidentally staged a secret</h3>
+<p>Before committing:</p>
+<pre><code class="language-powershell">git restore --staged .env
+</code></pre>
+<p>Ensure <code>.gitignore</code> excludes it. If it is already tracked:</p>
+<pre><code class="language-powershell">git rm --cached .env
+</code></pre>
+<p>This stops tracking the file in a future commit without deleting the working copy. It does not remove previous copies from history.</p>
+<p>If a real secret was committed/pushed, revoke/rotate it first. Removing it from the latest commit is not enough. Coordinate history cleanup using GitHub&#39;s sensitive-data removal guidance, and review access/logs. Do not paste the leaked value into a support conversation.</p>
+<h2 id="17-caddy-dns-and-https-changes">17. Caddy, DNS and HTTPS changes</h2>
+<p>App image rollback does NOT change DNS or the host-mounted Caddyfile. Handle them independently. Keep a known-good Caddyfile copy and its change record.</p>
+<p>Before proxy edits:</p>
+<pre><code class="language-bash">caddy_backup=&quot;/root/Caddyfile-$(date -u +%Y%m%dT%H%M%SZ)&quot;
+cp -p /opt/fxmyride/Caddyfile &quot;$caddy_backup&quot;
+nano /opt/fxmyride/Caddyfile
+</code></pre>
+<p>Then validate and reload:</p>
+<pre><code class="language-bash">fxctl exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+fxctl exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+</code></pre>
+<p>Only reload if validation succeeds. If a host editor atomically replaced a file bound into the container and Caddy still sees the old content, compare <code>cat /opt/fxmyride/Caddyfile</code> with <code>fxctl exec -T caddy cat /etc/caddy/Caddyfile</code>. Recreate Caddy after validation if necessary; this can interrupt HTTPS briefly. Don&#39;t run a new unreviewed proxy image as part of that fix.</p>
+<p>Expected main configuration:</p>
+<pre><code class="language-caddyfile">fxmyride.ca {
+    reverse_proxy app:3000
+}
+
+www.fxmyride.ca {
+    redir https://fxmyride.ca{uri} permanent
+}
+</code></pre>
+<p>Preserve additional domain redirect blocks you&#39;ve deliberately added. Don&#39;t replace the whole Caddyfile from an older Git snapshot without reviewing those blocks.</p>
+<p>For future configuration management, copy the reviewed active file into your laptop repository, commit the change, then install the reviewed version explicitly on the server and reload. Keep private credentials out of it. This app release procedure intentionally does not automatically replace infrastructure files from each source commit.</p>
+<p>DNS sends visitors to a server; Caddy decides whether to serve or redirect. Changing A records is not part of routine code deployment. Leave IONOS email MX/TXT records untouched. HTTPS failures aren&#39;t fixed by repeatedly rebuilding Node.</p>
+<h2 id="18-business-content-and-pictures">18. Business content and pictures</h2>
+<p>Use LIVE admin for live posts, pictures, reviews, services/prices, contact details, staff and enquiries. These changes are saved in SQLite/uploads, not in Git commits. No image rebuild is necessary for an admin content edit.</p>
+<p>A local admin edit affects the laptop copy only. A push of source code does not migrate database content. Copying pictures alone helps only if the database already references exactly the same filenames. Preserve database and uploads together for a full migration.</p>
+<p>If code contains fixed explanatory package copy while admin lets you change inclusions, update the explanatory copy too. Do not let the page promise old package inclusions after a pricing/editor change.</p>
+<p>For a bad article edit, use the blog&#39;s revision restoration workflow if available and authorized. For a mistakenly unpublished post, republish the intended revision. Do not restore the entire database just to undo one paragraph.</p>
+<p>For missing pictures: inspect the image URL, file existence in <code>/app/data/uploads</code>, ownership and app logs. Never download all production data and put it into Git to solve missing media.</p>
+<h2 id="19-backups-and-restoration">19. Backups and restoration</h2>
+<h3 id="distinguish-the-backups">Distinguish the backups</h3>
+<table>
+<thead>
+<tr>
+<th>Backup</th>
+<th>Protects</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GitHub source history</td>
+<td>Committed code, not runtime data</td>
+</tr>
+<tr>
+<td>Saved Docker image</td>
+<td>Exact packaged runtime for rapid code rollback</td>
+</tr>
+<tr>
+<td>SQLite + uploads backup</td>
+<td>Blog content, customers, images, staff and settings</td>
+</tr>
+<tr>
+<td>Protected <code>.env</code> and infrastructure copy</td>
+<td>Credentials and deployment wiring</td>
+</tr>
+<tr>
+<td>Provider Droplet backups</td>
+<td>Another recovery layer for server/disk failure</td>
+</tr>
+</tbody></table>
+<p>A tag is not an independent backup if the image exists only on a disk that fails. Similarly, backups on the same Droplet do not survive total server loss.</p>
+<h3 id="regular-application-backup-server">Regular application backup — SERVER</h3>
+<pre><code class="language-bash">fxctl exec -T app node scripts/backup.mjs
+</code></pre>
+<p>The built-in timer runs every configured interval while the app remains running. It starts counting at process startup; frequent restarts can postpone it. It is not a guaranteed wall-clock daily scheduler. Monitor successful timestamps; use an external scheduler if you need a fixed schedule. The built-in routine retains 14 ordinary timestamped backup folders.</p>
+<h3 id="copy-a-backup-off-the-server-windows">Copy a backup off the server — WINDOWS</h3>
+<p>Choose the actual server backup folder printed above:</p>
+<pre><code class="language-powershell">New-Item -ItemType Directory -Force &quot;$env:USERPROFILE\Documents\FxMyRide-Backups&quot;
+scp -r -i &quot;$env:USERPROFILE\.ssh\fxmyride&quot; root@138.197.132.48:/opt/fxmyride/backups/ACTUAL_BACKUP_FOLDER &quot;$env:USERPROFILE\Documents\FxMyRide-Backups\&quot;
+</code></pre>
+<p>This is an encrypted transfer, not encrypted storage. Store the backup on an encrypted disk or trusted encrypted backup service with restricted access. Avoid casual sharing: it contains customer details and password hashes. Include an off-device/off-server copy; a single laptop is another single point of failure.</p>
+<h3 id="save-a-working-image-server">Save a working image — SERVER</h3>
+<p>Use the actual saved image reference:</p>
+<pre><code class="language-bash">image_to_save=$(cat /opt/fxmyride/deployments/current-image)
+docker image save --output /root/fxmyride-known-good-image.tar &quot;$image_to_save&quot;
+</code></pre>
+<p>Download that archive privately and give it a unique release name before saving another. It can be large. <code>docker image save</code> preserves the image and tags. Loading it on a compatible replacement server:</p>
+<pre><code class="language-bash">docker image load --input /root/fxmyride-known-good-image.tar
+</code></pre>
+<p>Images do not include named volumes or the runtime <code>.env</code>. You need those backups separately. Keep the expected image checksum in your deployment records.</p>
+<h3 id="rescue-the-data-volume-when-the-app-will-not-start">Rescue the data volume when the app will not start</h3>
+<p>This is a cold rescue copy for investigation before any destructive recovery. First stop all app containers writing that volume. Leave Caddy running if useful, but customers may receive errors while the app is stopped.</p>
+<pre><code class="language-bash">fxctl stop app
+</code></pre>
+<p>Verify the named volume from the original mount inspection. For YOUR expected volume, list containers referencing it:</p>
+<pre><code class="language-bash">docker ps --filter volume=fxmyride_app_data
+</code></pre>
+<p>There must be no running writer, including old preview/staging containers. Stop the specifically identified writer; don&#39;t kill unrelated containers.</p>
+<p>Use a saved working app image for the helper:</p>
+<pre><code class="language-bash">rescue_dir=&quot;/root/fxmyride-data-rescue-$(date -u +%Y%m%dT%H%M%SZ)&quot;
+mkdir -m 700 &quot;$rescue_dir&quot;
+helper_image=$(cat /opt/fxmyride/deployments/baseline-image)
+docker run --rm --user 0 --network none --mount type=volume,src=fxmyride_app_data,dst=/source,readonly --mount &quot;type=bind,src=$rescue_dir,dst=/rescue&quot; --entrypoint sh &quot;$helper_image&quot; -c &#39;tar -czf /rescue/data.tar.gz -C /source .&#39;
+</code></pre>
+<p>Do not use the literal volume name if your verification showed another name. The cold copy includes SQLite sidecar files if present and all uploads; no writer may run during it. Preserve it before recovery. It does not by itself repair corruption.</p>
+<h3 id="restore-an-application-backup-only-when-necessary">Restore an application backup — only when necessary</h3>
+<p>Use this for lost/corrupt data or an explicitly approved data rollback, not normal code rollback. All changes after the selected backup can be lost: enquiries, posts, staff/password changes, bookings and pictures.</p>
+<ol>
+<li>Rehearse restoration using a separate test volume first.</li>
+<li>Plan a maintenance window and prevent customer writes.</li>
+<li>Stop app and all other writers.</li>
+<li>Make the cold rescue copy above.</li>
+<li>Use the known-good code/schema version appropriate to the backup.</li>
+<li>Restore SQLite and its matching uploads as one set.</li>
+</ol>
+<p>Pick the actual backup path (for example a release&#39;s <code>data-backup</code> directory):</p>
+<pre><code class="language-bash">restore_dir=&#39;/opt/fxmyride/deployments/ACTUAL_RELEASE_ID/data-backup&#39;
+ls -l &quot;$restore_dir/fxmyride.sqlite&quot;
+</code></pre>
+<p>Validate the SQLite backup read-only with a helper; it does not mount the live volume:</p>
+<pre><code class="language-bash">docker run --rm --network none --mount &quot;type=bind,src=$restore_dir,dst=/backup,readonly&quot; --entrypoint node &quot;$helper_image&quot; -e &#39;const {DatabaseSync}=require(&quot;node:sqlite&quot;);const d=new DatabaseSync(&quot;/backup/fxmyride.sqlite&quot;,{readOnly:true});const r=d.prepare(&quot;PRAGMA integrity_check&quot;).all();console.log(r);d.close();if(r.length!==1||Object.values(r[0])[0]!==&quot;ok&quot;)process.exit(1)&#39;
+</code></pre>
+<p>Proceed only if integrity is <code>ok</code>, the backup is the intended one, a separate restore rehearsal passed and the cold rescue copy exists. Next command REPLACES the active database and uploads. It must run while every writer is stopped:</p>
+<pre><code class="language-bash">docker run --rm --user 0 --network none --mount type=volume,src=fxmyride_app_data,dst=/target --mount &quot;type=bind,src=$restore_dir,dst=/backup,readonly&quot; --entrypoint sh &quot;$helper_image&quot; -c &#39;set -eu; test -f /backup/fxmyride.sqlite; rm -f /target/fxmyride.sqlite /target/fxmyride.sqlite-wal /target/fxmyride.sqlite-shm /target/fxmyride.sqlite-journal; rm -rf /target/uploads; cp /backup/fxmyride.sqlite /target/fxmyride.sqlite; if [ -d /backup/uploads ]; then cp -a /backup/uploads /target/uploads; else mkdir /target/uploads; fi; chown -R 1000:1000 /target&#39;
+</code></pre>
+<p>The deletion is intentionally confined to the known app database/sidecars and uploads within the verified volume. It is irreversible without the rescue copy. Do not generalize these paths or run while the app is running.</p>
+<p>Rotate <code>SESSION_SECRET</code> privately to invalidate restored sessions:</p>
+<pre><code class="language-bash">nano /opt/fxmyride/.env
+</code></pre>
+<p>Generate a new secret locally in the terminal if needed:</p>
+<pre><code class="language-bash">openssl rand -hex 48
+</code></pre>
+<p>Paste the generated value into <code>SESSION_SECRET</code>, save securely and don&#39;t share it. Keep the reviewed production admin bootstrap hash unless you intend its documented bootstrap behavior; startup can update the owner&#39;s password if the configured bootstrap hash differs from the restored database&#39;s recorded hash.</p>
+<p>Start the appropriate selected image:</p>
+<pre><code class="language-bash">fxctl up -d --no-deps --no-build --pull never --wait --wait-timeout 60 app
+</code></pre>
+<p>Verify content, images, staff permissions, login, bookings and customer records. Reconcile missing enquiries from any independent notification records. A schema migration&#39;s down procedure is application-specific; this manual cannot invent a safe inverse for a future migration.</p>
+<h3 id="full-droplet-failure">Full Droplet failure</h3>
+<p>Provision a compatible replacement server; install Docker; restore protected runtime config and the original Compose project/volume mapping; load the known-good image; restore the database/uploads into the correct volume; start and verify privately; then update DNS if the public IP changed. Restore Caddy storage if available or allow reissuance under certificate-authority limits. Re-establish firewall, SSH access, monitoring and off-server backups. Do not assume source code alone restores a business.</p>
+<h2 id="20-forgotten-admin-password">20. Forgotten admin password</h2>
+<p>Your local admin account is separate from production. Use the production URL and credentials chosen on the server.</p>
+<p>For owner recovery, the delivered script asks you to stop the app first. After a backup, run:</p>
+<pre><code class="language-bash">fxctl stop app
+fxctl run --rm --no-deps app node scripts/recover-admin.mjs
+</code></pre>
+<p>Follow its prompts: owner username, new password and explicit <code>RESET</code>. The script displays typed passwords; do not share screenshots. It resets that account and disables its two-step sign-in/recovery codes, and invalidates its sessions. Reconfigure two-step sign-in afterward if needed.</p>
+<p>Then:</p>
+<pre><code class="language-bash">fxctl up -d --no-deps --no-build --pull never --wait --wait-timeout 60 app
+</code></pre>
+<p>If the helper fails, the app stays stopped until you restart it. Do not rerun first-time setup casually to recover an existing account. Restrict server access: anyone who can run these recovery commands has significant authority over your business.</p>
+<h2 id="21-common-failures-choose-the-right-response">21. Common failures: choose the right response</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>First response</th>
+<th>Avoid</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Local page looks wrong</td>
+<td>Inspect local diff, console and mobile CSS</td>
+<td>Deploying to see if it fixes itself</td>
+</tr>
+<tr>
+<td>Tests fail</td>
+<td>Read the first real failure and fix it</td>
+<td>Skipping tests without understanding impact</td>
+</tr>
+<tr>
+<td>Git says not a repository</td>
+<td>Check <code>pwd</code>/<code>Get-Location</code>; use the correct source folder</td>
+<td>Initializing Git in <code>/root</code> or a data directory</td>
+</tr>
+<tr>
+<td>GitHub permission denied</td>
+<td>Check repo URL, read-only deploy key and unlocked agent</td>
+<td>Making the repo public to bypass authentication</td>
+</tr>
+<tr>
+<td>Push rejected</td>
+<td>Fetch, inspect and reconcile remote changes</td>
+<td>Force-pushing shared main</td>
+</tr>
+<tr>
+<td>Merge conflict</td>
+<td>Resolve in VS Code, inspect full diff, rerun tests</td>
+<td>Removing conflict markers without understanding code</td>
+</tr>
+<tr>
+<td>Image build fails</td>
+<td>Keep old app running; inspect build error</td>
+<td>Stopping the working app before a successful build</td>
+</tr>
+<tr>
+<td>Disk fills during build</td>
+<td>Check disk/images/backups; remove reviewed disposable artifacts</td>
+<td><code>docker system prune -a --volumes</code></td>
+</tr>
+<tr>
+<td>New app unhealthy</td>
+<td>Logs, internal health, then compatible-image rollback</td>
+<td>Repeated restarts without investigating</td>
+</tr>
+<tr>
+<td>HTTPS 502</td>
+<td>Check app health and proxy reachability</td>
+<td>Editing DNS randomly</td>
+</tr>
+<tr>
+<td>HTTPS certificate error</td>
+<td>Check DNS, Caddy logs, 80/443 reachability and domain spelling</td>
+<td>Disabling certificate validation</td>
+</tr>
+<tr>
+<td>Old CSS appears</td>
+<td>Hard-refresh/private tab; verify actual running image and served file</td>
+<td>Assuming every issue is DNS propagation</td>
+</tr>
+<tr>
+<td>Blog images missing</td>
+<td>Inspect URL/file/volume; restore matching uploads if appropriate</td>
+<td>Replacing the whole database without checking</td>
+</tr>
+<tr>
+<td>Leads disappear after deployment</td>
+<td>Inspect volume mount/project name; preserve all candidate volumes</td>
+<td>Creating more empty databases or deleting old volumes</td>
+</tr>
+<tr>
+<td>Address already in use</td>
+<td>Check preview container/static network address and port owners</td>
+<td>Deleting the entire Docker network/volume blindly</td>
+</tr>
+<tr>
+<td>Lost SSH connection mid-deploy</td>
+<td>Reconnect; inspect actual container/image before retrying</td>
+<td>Assuming deployment either failed or succeeded</td>
+</tr>
+<tr>
+<td>Forgot selected release</td>
+<td>Read current-image, inspect container image and deployment records</td>
+<td>Guessing from <code>latest</code></td>
+</tr>
+<tr>
+<td>Caddy/Docker update breaks</td>
+<td>Treat as a separate infrastructure update with saved image/config</td>
+<td>Combining it with unrelated app work</td>
+</tr>
+<tr>
+<td>Bad database migration</td>
+<td>Stop writes, preserve current data, follow reviewed migration recovery</td>
+<td>Old-code rollback against incompatible schema</td>
+</tr>
+<tr>
+<td>Accidentally exposed credentials</td>
+<td>Revoke/rotate and investigate</td>
+<td>Merely deleting a visible line</td>
+</tr>
+</tbody></table>
+<h3 id="useful-diagnostics-server">Useful diagnostics — SERVER</h3>
+<pre><code class="language-bash">fxctl ps
+fxctl logs --tail=80 app
+fxctl logs --tail=80 caddy
+df -h
+free -h
+docker system df
+</code></pre>
+<p><code>df -h</code> shows disk availability. <code>free -h</code> shows memory. <code>docker system df</code> shows Docker disk usage; it does not clean anything.</p>
+<p>Internal app check:</p>
+<pre><code class="language-bash">fxctl exec -T app node -e &#39;fetch(&quot;http://127.0.0.1:3000/health&quot;).then(async r=&gt;{console.log(r.status,await r.text());process.exit(r.ok?0:1)}).catch(e=&gt;{console.error(e.message);process.exit(1)})&#39;
+</code></pre>
+<p>If the app is stopped, this cannot execute; inspect logs and restore a compatible image instead.</p>
+<p>Find running image:</p>
+<pre><code class="language-bash">app_id=$(fxctl ps -q app)
+docker inspect --format &#39;{{.Config.Image}} {{.Image}}&#39; &quot;$app_id&quot;
+</code></pre>
+<p>The configured tag and immutable image ID are both useful. Capture only targeted inspection fields to avoid exposing environment secrets.</p>
+<p>Inspect old preview containers without changing them:</p>
+<pre><code class="language-bash">docker ps -a --filter name=fxmyride-preview
+</code></pre>
+<p>The original preview used the same static app IP and data volume; it must not run alongside production. A preview created with <code>--rm</code> disappears when stopped. Do not reuse that shared-data preview as staging for new migrations.</p>
+<h3 id="interrupted-deployment">Interrupted deployment</h3>
+<p>If the terminal disconnects after <code>current-image</code> was changed but before Compose completed, reconnect and inspect the pointer AND running image. Finish selecting the desired image or roll back. If you lost shell variables, read the release&#39;s <code>commit</code>, <code>new-image</code> and <code>old-image</code> files instead of constructing a new timestamp and losing traceability.</p>
+<h3 id="browser-caching">Browser caching</h3>
+<p>The current app serves CSS/JS with a short public cache lifetime. Hard refresh or a private browser tab helps. For a durable improvement, version static asset URLs by release ID in a later tested change. Restarting every service is not a cache invalidation strategy.</p>
+<h2 id="22-maintenance-and-retention">22. Maintenance and retention</h2>
+<p>A reasonable starting routine, adjusted to business usage:</p>
+<ul>
+<li>Automated uptime and backup-failure alerts; someone must receive and act on them.</li>
+<li>Weekly: verify recent backups, disk space and one form submission.</li>
+<li>Monthly: review OS/container/runtime security updates and test before changing versions.</li>
+<li>Quarterly: restore a backup into an isolated environment, review staff/deploy-key access.</li>
+<li>Urgent: respond promptly to relevant security notices, downtime or failed backups.</li>
+</ul>
+<p>Time varies; do not assume a fixed monthly time budget when an incident occurs.</p>
+<p>Keep at least the current and previous verified app images plus the baseline during the transition, and maintain off-server image backups or a deliberate registry policy. Retention must fit disk capacity: your entry-level Droplet has a small disk. Check <code>docker system df</code> and <code>df -h</code> before each deployment. A 1 GB RAM server can also hit memory limits during builds/tests; if that happens, diagnose before increasing resources or moving builds elsewhere.</p>
+<p>Review images:</p>
+<pre><code class="language-bash">docker image ls fxmyride-app
+</code></pre>
+<p>Remove ONLY a specifically reviewed obsolete release image, after confirming it&#39;s not a rollback target and has any required off-server copy:</p>
+<pre><code class="language-bash">docker image rm fxmyride-app:ACTUAL_OBSOLETE_RELEASE_ID
+</code></pre>
+<p>Do not prune all images/volumes indiscriminately. Do not delete deployment backups simply because a container started; keep a retention policy and recent verified restore point. Protect <code>.env</code> snapshots with the same care as the live <code>.env</code>.</p>
+<p>The guide uses root because that is your current setup. As a separate planned improvement, create a named administrator with SSH keys and sudo, verify a second login, then restrict root/password SSH access if appropriate. Docker access generally grants root-level control; membership in the docker group is not a low-privilege solution. Use DigitalOcean Cloud Firewall for external restrictions, especially limiting SSH to trusted addresses where practical. Docker-published ports can bypass UFW rules; keep the app un-published and expose only the intended proxy ports. Review access before changing firewall rules so you do not lock yourself out.</p>
+<h2 id="23-staging-and-later-automation">23. Staging and later automation</h2>
+<p>For the next CSS/menu change, local checks plus the disposable startup check are a useful baseline. For backend/data changes, add staging: a separate app, separate data volume and private access. It may share a Droplet if resources allow, but must not share the live data volume or your existing static network IP.</p>
+<p>A migration rehearsal should use a protected backup copy, disable outbound email/SMS, keep access private, and test both the new code and the recovery procedure. If a migration is irreversible, state that before deployment, arrange maintenance/write controls, and decide how enquiries arriving during the window will be handled. For a real no-downtime migration you need explicit backward-compatible schema design; a Docker flag cannot provide that.</p>
+<p>Do not expose development mode to the public internet just to make testing easier. Use SSH tunneling and a loopback-only port, or an authenticated HTTPS staging host. Using a different port alone is not access control.</p>
+<p>Once the manual workflow is reliable, automate the repetitive validated steps in a reviewed script, and later in a pipeline if you want. Keep a human release decision and tested recovery path. Automation should enforce a known workflow, not hide uncertainty.</p>
+<h2 id="24-commands-what-they-do-and-why">24. Commands: what they do and why</h2>
+<table>
+<thead>
+<tr>
+<th>Command/option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>git status</code></td>
+<td>Shows branch, staged/unstaged and untracked changes</td>
+</tr>
+<tr>
+<td><code>git diff</code></td>
+<td>Shows unstaged changes</td>
+</tr>
+<tr>
+<td><code>git diff --cached</code></td>
+<td>Shows the exact staged content for the next commit</td>
+</tr>
+<tr>
+<td><code>git add FILE</code></td>
+<td>Stages that file; does not upload/deploy</td>
+</tr>
+<tr>
+<td><code>git commit</code></td>
+<td>Saves a local source checkpoint</td>
+</tr>
+<tr>
+<td><code>git push</code></td>
+<td>Sends commits to GitHub</td>
+</tr>
+<tr>
+<td><code>git fetch</code></td>
+<td>Downloads remote history without replacing working files</td>
+</tr>
+<tr>
+<td><code>git pull --ff-only</code></td>
+<td>Fetches and advances a branch only without an unexpected merge</td>
+</tr>
+<tr>
+<td><code>git switch -c NAME</code></td>
+<td>Creates and switches to a branch</td>
+</tr>
+<tr>
+<td><code>git revert</code></td>
+<td>Adds a commit undoing an existing commit</td>
+</tr>
+<tr>
+<td><code>git restore --staged</code></td>
+<td>Unstages while retaining working edits</td>
+</tr>
+<tr>
+<td><code>git archive COMMIT</code></td>
+<td>Exports tracked files from the selected source checkpoint</td>
+</tr>
+<tr>
+<td><code>docker build -t NAME</code></td>
+<td>Builds a packaged image with that name</td>
+</tr>
+<tr>
+<td><code>docker image tag</code></td>
+<td>Adds a name to an existing image; no rebuild</td>
+</tr>
+<tr>
+<td><code>docker image save/load</code></td>
+<td>Exports/imports images; excludes volumes</td>
+</tr>
+<tr>
+<td><code>docker compose up</code></td>
+<td>Creates/recreates and starts selected services</td>
+</tr>
+<tr>
+<td><code>docker restart</code></td>
+<td>Restarts a container; does not rebuild code/load new Compose env</td>
+</tr>
+<tr>
+<td><code>--no-build --pull never</code></td>
+<td>Uses the chosen local image rather than rebuilding/pulling</td>
+</tr>
+<tr>
+<td><code>--no-deps app</code></td>
+<td>Operates on app without restarting Caddy</td>
+</tr>
+<tr>
+<td><code>--wait</code></td>
+<td>Waits for running/healthy status, not every business workflow</td>
+</tr>
+<tr>
+<td><code>--force-recreate</code></td>
+<td>Replaces the container even if the image reference is unchanged</td>
+</tr>
+<tr>
+<td><code>exec -T</code></td>
+<td>Executes inside running container without interactive terminal</td>
+</tr>
+<tr>
+<td><code>docker run --rm</code></td>
+<td>Removes a disposable container on exit, not named volumes</td>
+</tr>
+<tr>
+<td><code>--network none</code></td>
+<td>Isolates a test container from external networks</td>
+</tr>
+<tr>
+<td><code>mkdir -m 700</code></td>
+<td>Creates a directory accessible only to its owner</td>
+</tr>
+<tr>
+<td><code>chmod 600</code></td>
+<td>Restricts a file to owner read/write</td>
+</tr>
+<tr>
+<td><code>chown 1000:1000</code></td>
+<td>Assigns ownership to the delivered app&#39;s container user</td>
+</tr>
+<tr>
+<td><code>scp</code></td>
+<td>Encrypted file transfer over SSH</td>
+</tr>
+<tr>
+<td><code>tar -x/-c</code></td>
+<td>Extracts/creates an archive; not a deployment by itself</td>
+</tr>
+<tr>
+<td><code>curl -I</code></td>
+<td>Retrieves HTTP response headers</td>
+</tr>
+<tr>
+<td><code>nano</code></td>
+<td>Terminal file editor; optional for daily development</td>
+</tr>
+<tr>
+<td><code>cp -p</code></td>
+<td>Copies files and preserves permissions/timestamps</td>
+</tr>
+</tbody></table>
+<p>A Docker image tag may be moved to another image. Our policy is to use unique release tags and never overwrite them; image IDs/digests provide stronger identity. <code>latest</code> is not a release history.</p>
+<h2 id="25-quick-checklists">25. Quick checklists</h2>
+<h3 id="first-time-setup">First-time setup</h3>
+<ul>
+<li>Verify live container, Compose project and mounts.</li>
+<li>Back up database/uploads, runtime configuration, source and running image.</li>
+<li>Reconcile laptop/server/running source differences.</li>
+<li>Create private Git repository with reviewed ignore rules.</li>
+<li>Push source only; add read-only server deploy key.</li>
+<li>Clone into <code>/opt/fxmyride-repo</code>, leaving runtime/data untouched.</li>
+<li>Create baseline image, override, <code>current-image</code> and <code>fxctl</code> wrapper.</li>
+<li>Check the merged configuration and controlled baseline recreation.</li>
+<li>Practise restoring an old image and a data backup privately.</li>
+</ul>
+<h3 id="every-app-deployment">Every app deployment</h3>
+<ul>
+<li>Small focused change and reviewed diff.</li>
+<li>Local tests + browser checks pass.</li>
+<li>Commit/push/merge; record full tested commit.</li>
+<li>Fetch and export that exact commit on server.</li>
+<li>Build unique image; run candidate tests/startup checks.</li>
+<li>Verify old runtime image and record it.</li>
+<li>Back up data/uploads and private config; copy off-server.</li>
+<li>Confirm schema compatibility.</li>
+<li>Switch image; recreate app; verify HTTPS and business flows.</li>
+<li>Record success and keep rollback artifacts.</li>
+</ul>
+<h3 id="if-production-breaks">If production breaks</h3>
+<ul>
+<li>Determine code vs configuration vs proxy/DNS vs data issue.</li>
+<li>Preserve logs and current data.</li>
+<li>If compatible code-only issue: restore previous named image and recreate app.</li>
+<li>If config issue: restore reviewed relevant configuration, not every secret blindly.</li>
+<li>If database issue: stop writes, rescue current data, follow rehearsed restore/migration plan.</li>
+<li>Verify recovery and reconcile Git so the bad version is not redeployed.</li>
+</ul>
+<h3 id="never-as-routine-deployment-commands">Never as routine deployment commands</h3>
+<ul>
+<li><code>docker compose down -v</code> — removes named volumes declared by the project.</li>
+<li><code>docker system prune -a --volumes</code> — can remove recovery artifacts/data.</li>
+<li><code>git clean -fdx</code> — can delete ignored local secrets and data.</li>
+<li><code>git reset --hard</code> / force-push main — can discard work/rewrite shared history.</li>
+<li>Re-running setup or overwriting <code>.env</code> on every deployment.</li>
+<li>Copying a laptop database over live enquiries to publish a CSS change.</li>
+</ul>
+<h2 id="sources-and-validation-limits">Sources and validation limits</h2>
+<p>Project-specific paths and behavior were checked against the available delivered source: Dockerfile, Compose configuration, package scripts, config validation, backup implementation and account recovery script. Your live server was not accessed or changed while writing this manual. It may have later edits; section 3 verifies the assumptions before setup.</p>
+<p>Validation completed for the supplied wrapper and configuration: Bash syntax, YAML parsing, Git workflow rehearsal and the existing project tests in an isolated local copy. Docker is not available in the document-generation environment, so the proposed image-deployment/rollback commands have not been executed against a Docker daemon here or your production server. Run the one-time baseline recreation and rollback rehearsal before relying on them. Future schema changes require their own reviewed recovery plan.</p>
+<p>Official reference documentation:</p>
+<ul>
+<li>Docker Compose up: <a href="https://docs.docker.com/reference/cli/docker/compose/up/">https://docs.docker.com/reference/cli/docker/compose/up/</a></li>
+<li>Compose file merging: <a href="https://docs.docker.com/reference/compose-file/merge/">https://docs.docker.com/reference/compose-file/merge/</a></li>
+<li>Docker image save: <a href="https://docs.docker.com/reference/cli/docker/image/save/">https://docs.docker.com/reference/cli/docker/image/save/</a></li>
+<li>Docker volumes: <a href="https://docs.docker.com/engine/storage/volumes/">https://docs.docker.com/engine/storage/volumes/</a></li>
+<li>Docker/UFW interaction: <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw">https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw</a></li>
+<li>GitHub deploy keys: <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys">https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys</a></li>
+<li>GitHub SSH fingerprints: <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints">https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints</a></li>
+<li>GitHub sensitive-data removal: <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository">https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository</a></li>
+<li>Git ignore: <a href="https://git-scm.com/docs/gitignore">https://git-scm.com/docs/gitignore</a></li>
+<li>Git archive: <a href="https://git-scm.com/docs/git-archive">https://git-scm.com/docs/git-archive</a></li>
+<li>Git revert: <a href="https://git-scm.com/docs/git-revert">https://git-scm.com/docs/git-revert</a></li>
+<li>Git restore: <a href="https://git-scm.com/docs/git-restore">https://git-scm.com/docs/git-restore</a></li>
+<li>Git reflog: <a href="https://git-scm.com/docs/git-reflog">https://git-scm.com/docs/git-reflog</a></li>
+<li>Caddy automatic HTTPS: <a href="https://caddyserver.com/docs/automatic-https">https://caddyserver.com/docs/automatic-https</a></li>
+</ul>
+</main></div><footer>Prepared for your existing FxMyRide deployment · 18 October 2026 · Read prerequisites and replace placeholders before running commands.</footer></body></html>
