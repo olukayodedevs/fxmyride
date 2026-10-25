@@ -27,8 +27,8 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm audit --audit-level=high --omit=dev; else echo "No package-lock.json or third-party dependencies; npm audit not applicable"; fi
       - name: Build and scan image
-        run: docker build -t fxmyride-deploy:${{ github.sha }} .
-      - uses: aquasecurity/trivy-action@0.33.1
+        run: docker build --pull --no-cache -t fxmyride-deploy:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: fxmyride-deploy:${{ github.sha }}
           severity: CRITICAL,HIGH
@@ -64,3 +64,5 @@ jobs:
             sleep 5
           done
           exit 1
+
+
