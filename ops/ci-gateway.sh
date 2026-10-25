@@ -11,7 +11,7 @@ case "${SSH_ORIGINAL_COMMAND:-}" in
     read -r cmd sha backup extra <<< "$SSH_ORIGINAL_COMMAND"
     [ -z "${extra:-}" ] || exit 1
     [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
-    [[ "$backup" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z$ ]] || exit 1
+    [[ "$backup" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z$ ]] || exit 1
     exec /usr/local/sbin/fxmyride-server-deploy "$sha" "$backup" ;;
   *) echo 'Command denied' >&2; exit 1 ;;
 esac
