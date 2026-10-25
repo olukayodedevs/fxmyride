@@ -51,10 +51,10 @@ jobs:
           BACKUP_REPO: ${{ vars.BACKUP_REPO }}
         run: bash ops/ci-backup.sh
       - name: Deploy exact tested commit
-        env:
-          BACKUP_NAME: ${{ env.BACKUP_NAME }}
         run: |
           set -euo pipefail
+          BACKUP_NAME="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@138.197.132.48 backup-name)"
+          test -n "$BACKUP_NAME"
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@138.197.132.48 "deploy $GITHUB_SHA $BACKUP_NAME"
       - name: Verify public health
         run: |
@@ -64,5 +64,6 @@ jobs:
             sleep 5
           done
           exit 1
+
 
 
