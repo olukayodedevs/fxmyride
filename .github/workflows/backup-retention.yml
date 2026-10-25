@@ -1,0 +1,25 @@
+name: Backup retention (encrypted GitHub releases)
+on:
+  schedule:
+    - cron: '31 7 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep 30 most recent releases
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO: ${{ vars.BACKUP_REPO }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${BACKUP_REPO:?}"
+          gh release list --repo "$BACKUP_REPO" --limit 1000 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[30:] | .[].tagName' | \
+          while IFS= read -r tag; do
+            [[ "$tag" =~ ^fxmyride-[0-9]{8}T[0-9]{6}Z-[0-9]+$ ]] || exit 1
+            gh release delete "$tag" --repo "$BACKUP_REPO" --yes
+          done

@@ -1,0 +1,44 @@
+name: CI security and tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax checks
+        run: |
+          find src scripts tests -type f \( -name '*.mjs' -o -name '*.js' \) -print0 | xargs -0 -r -n1 node --check
+          node --check server.mjs
+      - name: Tests
+        run: npm test
+      - name: Dependency audit
+        run: |
+          if [ -f package-lock.json ]; then npm audit --audit-level=high --omit=dev; else echo "No package-lock.json or third-party dependencies; npm audit not applicable"; fi
+      - name: Check for obvious tracked secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '(^|/)(\.env($|\.)|id_rsa$|id_ed25519$|.*\.(pem|p12|pfx|sqlite|sqlite3|db)$)' | grep -v -E '(^|/)\.env\.example$'; then
+            echo 'Sensitive filename tracked; fail closed' >&2
+            exit 1
+          fi
+      - name: Docker build
+        run: docker build -t fxmyride-ci:${{ github.sha }} .
+      - name: Image vulnerability scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: fxmyride-ci:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true

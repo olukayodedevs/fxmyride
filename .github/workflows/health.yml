@@ -1,0 +1,19 @@
+name: Production uptime check
+on:
+  schedule:
+    - cron: '9 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check HTTPS and JSON health
+        shell: bash
+        run: |
+          set -euo pipefail
+          response=$(curl --fail --silent --show-error --location --max-time 15 https://fxmyride.ca/health)
+          echo "$response" | grep -q '"ok":true'
+          echo 'Website healthy'
