@@ -36,7 +36,7 @@ jobs:
       - name: Docker build
         run: docker build -t fxmyride-ci:${{ github.sha }} .
       - name: Image vulnerability scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@0.33.0
         with:
           image-ref: fxmyride-ci:${{ github.sha }}
           severity: CRITICAL,HIGH
