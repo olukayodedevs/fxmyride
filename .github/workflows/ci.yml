@@ -34,7 +34,7 @@ jobs:
             exit 1
           fi
       - name: Docker build
-        run: docker build -t fxmyride-ci:${{ github.sha }} .
+        run: docker build --pull --no-cache -t fxmyride-ci:${{ github.sha }} .
       - name: Image vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
