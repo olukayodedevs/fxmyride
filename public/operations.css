@@ -162,3 +162,10 @@
 .admin-app .ops-parameter-tip{font-size:11px;color:#748297;padding:0 18px 16px;margin:0}
 @media(max-width:800px){.admin-app .ops-parameter-groups{grid-template-columns:1fr}}
 @media(max-width:440px){.admin-app .ops-parameter-group .ops-token-grid{grid-template-columns:1fr}.admin-app .ops-parameter-header{flex-direction:column}.admin-app .ops-parameter-hint{display:none}}
+
+.admin-app .ops-category-bar{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0 18px}
+.admin-app .ops-category-chip{border:1px solid #dce5ef;background:#f7f9fc;color:#43536a;border-radius:999px;padding:9px 14px;font-size:11px;font-weight:750;cursor:pointer;transition:background .15s,border-color .15s}
+.admin-app .ops-category-chip:hover{background:#eaf1f9;border-color:#b5c8dc}
+.admin-app .ops-category-chip.is-active{background:#25364c;color:white;border-color:#25364c}
+.admin-app .ops-category-chip:focus-visible{outline:3px solid #a4c8e9;outline-offset:2px}
+.admin-app tr[hidden]{display:none!important}
