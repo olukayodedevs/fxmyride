@@ -1,4 +1,4 @@
-(()=>{'use strict';const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmNextStep=null,crmOpenInvoiceId=null;const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
+(()=>{'use strict';const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmNextStep=null,crmOpenInvoiceId=null,crmActiveStep='customer';const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
 async function api(route,data,method){const r=await fetch('/api/'+route,{method:method||(data?'POST':'GET'),headers:{'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value;}
 const has=p=>me?.is_owner||me?.permissions.includes(p);const run=fn=>async e=>{e?.preventDefault();try{await fn(e);}catch(e){msg(e.message);}};
 if($('#login-form')){$('#login-form').onsubmit=run(async e=>{await api('login',Object.fromEntries(new FormData(e.target)));location.reload();});return;}if(!$('#admin-panel'))return;
@@ -57,7 +57,7 @@ else if(name==='customers'){
  const button=(title,action)=>'<button type="button" class="btn outline" data-action="'+action+'">'+E(title)+'</button>';
  panel('<div class="crm-summary"><div class="panel"><span>Saved customers</span><strong>'+customers.length+'</strong></div><div class="panel"><span>Customers from requests</span><strong>'+pending.length+'</strong></div><div class="panel"><span>Saved vehicles</span><strong>'+vehicles.length+'</strong></div><div class="panel"><span>Work orders</span><strong>'+orders.length+'</strong></div></div><p>Existing customer enquiries appear below. Open one to save a permanent profile; original requests remain untouched.</p><div class="crm-tools"><input id="crm-search" type="search" placeholder="Search customers…" aria-label="Search customers">'+(has('leads.edit')?button('Add customer','new'):'')+'</div><div id="crm-list"></div><div id="crm-detail"></div>');
  const draw=()=>{const q=$('#crm-search').value.toLowerCase(),filtered=customers.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q));$('#crm-list').innerHTML='<h3>Saved customer profiles</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Vehicles</th><th>Jobs</th><th>Action</th></tr></thead><tbody>'+filtered.map((c,i)=>'<tr><td>'+E(c.name)+'</td><td>'+E(c.phone)+'</td><td>'+vehicles.filter(v=>v.customer_id===c.id).length+'</td><td>'+orders.filter(o=>o.customer_id===c.id).length+'</td><td><button class="btn outline" data-customer="'+i+'">Open profile</button></td></tr>').join('')+'</tbody></table></div><h3>Customers from existing requests</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Requests</th><th>Action</th></tr></thead><tbody>'+pending.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q)).map((c,i)=>'<tr><td>'+E(c.name)+'</td><td>'+E(c.phone)+'</td><td>'+c.requests.length+'</td><td><button class="btn outline" data-import="'+i+'">Open / save profile</button></td></tr>').join('')+'</tbody></table></div>';document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>{const c=pending.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q))[+b.dataset.import];$('#crm-detail').innerHTML='<div class="panel"><h2>'+E(c.name)+'</h2><p>'+E(c.phone)+'</p><h3>Existing requests</h3>'+c.requests.map(l=>'<p>'+E(date(l.created_at))+' · '+E(l.service)+' · '+E(l.status)+'</p>').join('')+(has('leads.edit')?form('crm-import',label('Name','name',c.name,'text','required')+label('Phone','phone',c.phone,'tel','required')+label('Email (optional)','email',c.email,'email')+label('Service address','address',c.address||'')+label('City','city',c.city||'')+label('Postal code','postal_code',c.postal_code||'')+area('Private notes','notes')+'<button class="btn">Save customer profile</button>'):'')+'</div>';if(has('leads.edit'))$('#crm-import').onsubmit=run(async e=>saveAction({action:'customer',...fields(e.target)}));$('#crm-detail').scrollIntoView({behavior:'smooth'});});document.querySelectorAll('[data-customer]').forEach(b=>b.onclick=()=>open(filtered[+b.dataset.customer]));};
- const saveAction=async data=>{const result=await api('admin/crm',data,'POST');crmReturnCustomerId=data.customer_id||data.id||result.id;crmNextStep=data.action==='customer'&&!data.id?'vehicle':data.action==='vehicle'?'order':null;await load('customers');msg(data.action==='customer'&&!data.id?'Customer saved. Add a vehicle or job below, or leave them for later.':'Saved successfully.');};
+ const saveAction=async data=>{const result=await api('admin/crm',data,'POST');crmReturnCustomerId=data.customer_id||data.id||result.id;crmNextStep=data.action==='customer'&&!data.id?'vehicle':data.action==='vehicle'?'order':null;if(crmNextStep)crmActiveStep=crmNextStep==='order'?'job':crmNextStep;await load('customers');msg(data.action==='customer'&&!data.id?'Customer saved. Add a vehicle or job below, or leave them for later.':'Saved successfully.');};
  const open=c=>{
   const cv=vehicles.filter(v=>v.customer_id===c.id),co=orders.filter(o=>o.customer_id===c.id),cl=customerLeads(c);
   const vehicleOptions='<option value="">No vehicle selected</option>'+cv.map(v=>'<option value="'+E(v.id)+'">'+E([v.year,v.make,v.model].join(' '))+'</option>').join('');
@@ -131,6 +131,37 @@ else if(name==='customers'){
    $('#crm-order').onsubmit=run(async e=>saveAction({action:'order',customer_id:c.id,...fields(e.target)}));
    co.forEach((o,i)=>{const b=$('[data-action="order-'+i+'"]');if(b)b.onclick=()=>{const f=$('#crm-order');f.elements.title.value=o.title;f.elements.status.value=o.status;f.elements.vehicle_id.value=o.vehicle_id||'';f.elements.lead_id.value=o.lead_id||'';f.elements.description.value=o.description;f.querySelector('button').textContent='Update work order';f.onsubmit=run(async e=>saveAction({action:'order',id:o.id,customer_id:c.id,...fields(e.target)}));f.scrollIntoView({behavior:'smooth'});};});
   }
+  // Keep the existing working forms and handlers; present them as a guided horizontal workspace.
+  const detailRoot=$('#crm-detail .crm-detail');
+  const stepNames=['Customer','Vehicle','Job','Billing','Schedule','History'];
+  const sections=[...detailRoot.children].filter(el=>el.tagName==='H3');
+  const stepPanels=[];
+  for(let k=sections.length-1;k>=0;k--){
+   const heading=sections[k],until=sections[k+1]||null;
+   const content=document.createElement('section');content.className='crm-step-panel';content.dataset.step=String(k);
+   let node=heading;
+   while(node&&node!==until){const next=node.nextElementSibling;content.appendChild(node);node=next;}
+   detailRoot.appendChild(content);stepPanels[k]=content;
+  }
+  const nav=document.createElement('nav');nav.className='crm-step-nav';nav.setAttribute('aria-label','Customer profile steps');
+  nav.innerHTML=stepNames.map((name,index)=>'<button type="button" class="crm-step-tab" data-crm-step="'+index+'" aria-label="Step '+(index+1)+': '+name+'"><span class="crm-step-number">'+(index+1)+'</span><span>'+name+'</span></button>').join('');
+  const header=detailRoot.querySelector('.crm-profile-head');header.after(nav);
+  const showStep=(step,scroll=false)=>{
+   const index=Math.max(0,Math.min(stepPanels.length-1,Number(step)||0));
+   crmActiveStep=stepNames[index].toLowerCase();
+   stepPanels.forEach((p,k)=>{p.hidden=k!==index;p.classList.toggle('is-active',k===index);});
+   nav.querySelectorAll('[data-crm-step]').forEach((b,k)=>{b.classList.toggle('is-active',k===index);b.setAttribute('aria-current',k===index?'step':'false');});
+   nav.querySelector('[data-crm-step="'+index+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+   if(scroll)detailRoot.scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  nav.querySelectorAll('[data-crm-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.crmStep),true));
+  stepPanels.forEach((panel,k)=>{
+   const controls=document.createElement('div');controls.className='crm-step-actions';
+   if(k>0){const back=document.createElement('button');back.type='button';back.className='btn outline';back.textContent='← Previous';back.onclick=()=>showStep(k-1,true);controls.appendChild(back);}
+   if(k<stepPanels.length-1){const next=document.createElement('button');next.type='button';next.className='btn';next.textContent=k===0?'Continue to vehicle →':k===1?'Continue to job →':'Continue →';next.onclick=()=>showStep(k+1,true);controls.appendChild(next);}
+   panel.appendChild(controls);
+  });
+  showStep(Math.max(0,stepNames.findIndex(n=>n.toLowerCase()===crmActiveStep)));
   $('#crm-detail').scrollIntoView({behavior:'smooth',block:'start'});
  };
  const add=$('[data-action="new"]');if(add)add.onclick=()=>{$('#crm-detail').innerHTML='<h2>Add customer</h2>'+form('crm-new',label('Name','name','','text','required')+label('Phone','phone','','tel','required')+label('Email (optional)','email','','email')+label('Service address','address')+label('City','city')+label('Postal code','postal_code')+area('Private notes','notes')+'<button class="btn">Save customer & continue to vehicle / job</button><p>Only name and phone are required. Vehicle and job are optional and can be added after saving.</p>');$('#crm-new').onsubmit=run(async e=>saveAction({action:'customer',...fields(e.target)}));$('#crm-detail').scrollIntoView({behavior:'smooth',block:'start'});$('#crm-new input[name="name"]')?.focus({preventScroll:true});};
