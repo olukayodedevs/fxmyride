@@ -448,3 +448,13 @@ textarea:focus-visible {
   .mobile-bottom-nav a:focus-visible{outline:2px solid #c92429;outline-offset:-2px}
   .site-footer{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Vehicle-care package comparison */
+.oil-package-picker{border:1px solid #dfe2e5;border-radius:18px;padding:clamp(16px,3vw,28px);background:#fff;max-width:900px}
+.oil-package-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:20px}
+.oil-package-tabs button{cursor:pointer;border:1px solid #d6d9dc;border-radius:10px;padding:14px 8px;background:#f7f7f7;color:#42464a;font:inherit;font-weight:700}
+.oil-package-tabs button[aria-pressed="true"]{background:#25292d;color:#fff;border-color:#25292d}
+.oil-package-tabs button:focus-visible{outline:3px solid #c92429;outline-offset:3px}
+.oil-package-result h3{margin:0 0 10px}.oil-package-result p{max-width:65ch}
+.oil-package-result .btn{display:inline-flex;margin:12px 0}
+@media(max-width:420px){.oil-package-tabs button{font-size:13px;padding:12px 3px}}
