@@ -1208,7 +1208,7 @@ function flyerBookingPage(s,path){
         <ul class="flyer-benefits">
           ${campaign.benefits.map(item=>`<li>${esc(item)}</li>`).join('')}
         </ul>
-        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking. Battery enquiries are not emergency dispatch.</p>
+        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking.${selected==='Battery'?' Battery enquiries are not emergency dispatch.':''}</p>
       </section>
       <div class="flyer-form-card">
         <div class="flyer-form-top"><span>START HERE</span><strong>Step 1 of 2</strong></div>
