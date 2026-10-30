@@ -127,3 +127,21 @@
 .admin-app .ops a.ops-btn:hover{text-decoration:none}
 .admin-app .ops-form textarea{line-height:1.65;resize:vertical}
 .admin-app .ops-form .ops-wide{grid-column:1/-1}
+
+/* Unified searchable and sortable record tables */
+.admin-app .explorer-shell{min-width:0;margin:10px 0 18px}
+.admin-app .explorer-controls{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(125px,1fr)) repeat(2,minmax(125px,.8fr)) auto;gap:10px;align-items:end;background:#f8fafc;border:1px solid #e5eaf1;border-radius:13px;padding:16px;margin-bottom:10px}
+.admin-app .explorer-field{display:flex;flex-direction:column;gap:6px;font-size:10px;font-weight:850;color:#58677b;letter-spacing:.01em}
+.admin-app .explorer-field input,.admin-app .explorer-field select{width:100%;min-width:0;height:39px;border:1px solid #dce4ee;border-radius:8px;background:#fff;padding:0 10px;font-size:11px;font-weight:550;color:#27384a;box-shadow:0 1px 2px #12203306}
+.admin-app .explorer-field input:focus,.admin-app .explorer-field select:focus{outline:3px solid #bd29351a;border-color:#bd2935}
+.admin-app .explorer-reset{height:39px;border:1px solid #d8e0eb;background:#fff;border-radius:8px;padding:0 12px;color:#526176;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+.admin-app .explorer-reset:hover{background:#edf2f7}
+.admin-app .explorer-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 2px 12px;color:#7a899b;font-size:10px;font-weight:700}
+.admin-app .explorer-shell th[role="button"]{cursor:pointer;user-select:none;white-space:nowrap}
+.admin-app .explorer-shell th[role="button"]:hover{color:#a82b37;background:#edf2f8}
+.admin-app .explorer-shell th[aria-sort="ascending"]:after{content:" ↑";color:#b52c39}
+.admin-app .explorer-shell th[aria-sort="descending"]:after{content:" ↓";color:#b52c39}
+.admin-app .explorer-shell th[role="button"]:focus-visible{outline:3px solid #bf3545;outline-offset:-3px}
+@media(max-width:1450px){.admin-app .explorer-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-app .explorer-field:first-child{grid-column:span 2}}
+@media(max-width:700px){.admin-app .explorer-controls{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.admin-app .explorer-field:first-child{grid-column:1/-1}.admin-app .explorer-reset{width:100%}}
+@media(max-width:420px){.admin-app .explorer-controls{grid-template-columns:1fr}.admin-app .explorer-field:first-child{grid-column:auto}}
