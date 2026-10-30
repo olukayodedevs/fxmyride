@@ -141,6 +141,13 @@ else if(name==='customers'){
    actions.querySelectorAll('[data-job]').forEach(b=>b.onclick=()=>{
     const o=co[+b.dataset.job],assigned=assignments.filter(a=>a.work_order_id===o.id);
     actions.innerHTML='<h3>'+E(o.title)+'</h3><form id="crm-assign" class="panel editor"><label>Assign technician<select name="user_id">'+staff.map(u=>'<option value="'+E(u.id)+'">'+E(u.name)+'</option>').join('')+'</select></label><button class="btn">Assign technician</button></form>'+assigned.map(a=>'<p>'+E(a.name)+' <button type="button" class="btn outline" data-unassign="'+E(a.user_id)+'">Remove</button></p>').join('')+(has('bookings.manage')?form('crm-schedule',label('Start','start','','datetime-local','required')+label('End','end','','datetime-local','required')+'<button class="btn">Schedule on Job calendar</button>'):'<p>Calendar permission required.</p>');
+    const booking=bookings.find(b=>b.id===o.booking_id);
+    actions.insertAdjacentHTML('beforeend',form('crm-progress',select('Job status','status',['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'],o.status)+area('Work performed / completion notes','notes')+'<button class="btn">Save job progress</button>'));
+    $('#crm-progress').onsubmit=run(async e=>{const d=fields(e.target);crmReturnCustomerId=c.id;await api('admin/crm',{action:'job_progress',id:o.id,status:d.status,notes:d.notes},'POST');await load('customers');msg('Job status and service history updated.');});
+    if(booking&&has('bookings.manage')&&!['completed','cancelled'].includes(o.status)){
+     actions.insertAdjacentHTML('beforeend',form('crm-reschedule',label('New start','start',local(booking.start_at),'datetime-local','required')+label('New end','end',local(booking.end_at),'datetime-local','required')+'<button class="btn outline">Reschedule appointment</button>'));
+     $('#crm-reschedule').onsubmit=run(async e=>{const d=fields(e.target);crmReturnCustomerId=c.id;await api('admin/crm',{action:'reschedule',id:o.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()},'POST');await load('customers');msg('Appointment rescheduled.');});
+    }
     $('#crm-assign').onsubmit=run(async e=>saveAction({action:'assign',id:o.id,...fields(e.target)}));
     actions.querySelectorAll('[data-unassign]').forEach(btn=>btn.onclick=run(async()=>saveAction({action:'unassign',id:o.id,user_id:btn.dataset.unassign})));
     if($('#crm-schedule'))$('#crm-schedule').onsubmit=run(async e=>{const d=fields(e.target);await saveAction({action:'schedule',id:o.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()});});
