@@ -15,7 +15,33 @@ if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigur
 if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
 if(route==='crm'){
  check('leads.view');
- if(method==='GET')return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all()};
+ if(method==='GET'){
+  // Import legacy enquiries into persistent CRM profiles without changing any request.
+  // Phone is the primary match; email is used only when no phone is supplied.
+  const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
+  const profiles=db.prepare('SELECT * FROM customers').all(),phoneMap=new Map(),emailMap=new Map();
+  for(const c of profiles){if(norm(c.phone))phoneMap.set(norm(c.phone),c.id);if(c.email)emailMap.set(c.email.trim().toLowerCase(),c.id);}
+  const leads=db.prepare('SELECT * FROM leads ORDER BY created_at ASC').all();
+  const insert=db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)');
+  const addVehicle=db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?)');
+  const hasVehicle=db.prepare('SELECT id FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) LIMIT 1');
+  db.exec('BEGIN');
+  try{
+   for(const l of leads){
+    const phone=norm(l.phone),email=String(l.email||'').trim().toLowerCase();
+    let id=phone?phoneMap.get(phone):emailMap.get(email);
+    if(!id){
+     id=randomUUID();insert.run(id,String(l.name||'Customer').slice(0,120),String(l.phone||'').slice(0,40),String(l.email||'').slice(0,180),'',l.created_at||Date.now(),Date.now(),'',String(l.city||'').slice(0,100),'');
+     if(phone)phoneMap.set(phone,id);if(email)emailMap.set(email,id);
+    }
+    let details={};try{details=JSON.parse(l.details||'{}')}catch{}
+    const year=String(details['vehicle-year']||details.year||'').trim(),make=String(details['vehicle-make']||details.make||'').trim(),model=String(details['vehicle-model']||details.model||'').trim();
+    if(/^\\d{4}$/.test(year)&&make&&model&&!hasVehicle.get(id,year,make,model))addVehicle.run(randomUUID(),id,year,make.slice(0,100),model.slice(0,100),'','Imported from service request',l.created_at||Date.now());
+   }
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all()};
+ }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
  if(action==='customer'){
