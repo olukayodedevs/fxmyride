@@ -290,6 +290,39 @@ function expandedPackageItems(packages,index){
     : current;
 }
 
+function oilPackageComparison(s){
+  const packages=s.packages.slice(0,3);
+  const allItems=[...new Set(packages.flatMap((p,i)=>expandedPackageItems(packages,i)))];
+  const head=packages.map(p=>`
+    <th scope="col">
+      <strong>${esc(p.name)}</strong>
+      <span class="oil-compare-price">From ${Number(p.price).toFixed(2)} CAD</span>
+    </th>`).join('');
+  const rows=allItems.map(item=>`
+    <tr><th scope="row">${esc(item)}</th>
+    ${packages.map((p,i)=>{
+      const included=expandedPackageItems(packages,i).includes(item);
+      return `<td class="${included?'included':'excluded'}">
+        <span class="oil-compare-mark" aria-label="${included?'Included':'Not included'}">${included?'✓':'×'}</span>
+        <span class="oil-compare-mobile">${included?'Included':'Not included'}</span>
+      </td>`;
+    }).join('')}</tr>`).join('');
+  const actions=packages.map(p=>`
+    <td><a class="oil-compare-book" href="/booknow/oil-change?package=${encodeURIComponent(p.name)}">Choose ${esc(p.name.split(' ')[0])}</a></td>
+  `).join('');
+  return `
+    <div class="oil-compare-scroll" tabindex="0" role="region" aria-label="Oil change package comparison table">
+      <table class="oil-compare-table">
+        <caption class="visually-hidden">Included services and starting prices for all three oil change packages</caption>
+        <thead><tr><th scope="col">Included services</th>${head}</tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row">Request a package</th>${actions}</tr></tfoot>
+      </table>
+    </div>
+    <p class="small">A check means included in the listed package; a cross means not included. Prices are starting prices, not guaranteed quotes. Parts, compatibility, service scope and total cost are confirmed before booking.</p>
+  `;
+}
+
 export function packageCards(s){
   return `
     <section class="section package-section" id="packages">
@@ -702,23 +735,9 @@ function serviceDetail(x,s){
         ]
       ])
     )+detailSection(
-      'Find your package',
-      'Compare your options at a glance.',
-      `
-        <div class="oil-package-picker" aria-label="Compare oil change packages">
-          <div class="oil-package-tabs" role="group" aria-label="Oil change package">
-            <button type="button" data-oil-pick="Essential Oil Change" aria-pressed="true">Essential</button>
-            <button type="button" data-oil-pick="Complete Maintenance" aria-pressed="false">Complete</button>
-            <button type="button" data-oil-pick="Major Maintenance Service" aria-pressed="false">Major</button>
-          </div>
-          <div class="oil-package-result" aria-live="polite">
-            <h3 id="oil-package-name">Essential Oil Change</h3>
-            <p id="oil-package-summary">Full synthetic engine oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection.</p>
-            <a class="btn" id="oil-package-link" href="/booknow/oil-change?package=Essential%20Oil%20Change">Request this package</a>
-            <p class="small">Package availability, vehicle-specific parts and the final price are confirmed before booking.</p>
-          </div>
-        </div>
-      `
+      'Compare your oil change packages',
+      'See exactly what each package includes.',
+      oilPackageComparison(s)
     )+detailSection(
       'What goes into an oil change',
       'More than just draining old oil.',
