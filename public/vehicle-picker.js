@@ -13,7 +13,7 @@ function init(root=document){
  const makeList=document.createElement('datalist'),modelList=document.createElement('datalist');makeList.id=key+'-makes';modelList.id=key+'-models';
  names.forEach(n=>{const o=document.createElement('option');o.value=n.label;makeList.append(o);});
  group.append(makeList,modelList);make.setAttribute('list',makeList.id);model.setAttribute('list',modelList.id);
- if(year.tagName==='SELECT'&&!year.options.length){const current=new Date().getFullYear();for(let y=current+1;y>=1950;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);year.append(o);}year.value='';}
+ if(year.tagName==='SELECT'&&year.options.length<=1){const current=new Date().getFullYear();for(let y=current+1;y>=1950;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);year.append(o);}year.value='';}
  const refresh=()=>{const found=names.find(n=>n.label.toLowerCase()===make.value.trim().toLowerCase());modelList.replaceChildren();if(found)for(const name of catalog[found.key]){const o=document.createElement('option');o.value=name;modelList.append(o);}};
  make.addEventListener('input',()=>{model.value='';refresh();});refresh();
  const combined=group.querySelector('[data-vehicle-combined]');
