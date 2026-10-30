@@ -243,6 +243,45 @@ if(route==='crm'){
   db.prepare('DELETE FROM job_assignments WHERE work_order_id=? AND user_id=?').run(d.id,d.user_id);
   audit('work_order.unassigned',d.id);return {ok:true};
  }
+ if(action==='job_progress'){
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
+  if(!o)fail('Work order not found.',404);
+  const status=String(d.status||'');
+  if(!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Invalid job status.');
+  const notes=String(d.notes||'').trim();
+  if(notes.length>5000)fail('Job notes must be under 5,000 characters.');
+  if(status==='scheduled'&&!o.booking_id)fail('Schedule the appointment before marking this job scheduled.',409);
+  if(status==='in_progress'&&!o.booking_id)fail('Schedule the appointment before starting this job.',409);
+  if(status==='completed'&&!o.booking_id)fail('A scheduled appointment is required to complete the job.',409);
+  const booking=o.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(o.booking_id):null;
+  if(['scheduled','in_progress','completed'].includes(status)&&(!booking||booking.status==='cancelled'))fail('This job needs an active calendar booking.',409);
+  if(status==='cancelled'&&db.prepare("SELECT id FROM payment_records WHERE invoice_id IN (SELECT id FROM invoices WHERE work_order_id=?) AND status='received' LIMIT 1").get(o.id))fail('A paid job cannot be cancelled without resolving billing.',409);
+  const description=notes?((o.description||'')+'\\n'+new Date().toISOString()+' — '+notes).slice(-5000):o.description;
+  db.exec('BEGIN');try{
+   db.prepare('UPDATE work_orders SET status=?,description=?,updated_at=? WHERE id=?').run(status,description,now,o.id);
+   if(booking){
+    const bookingStatus=status==='cancelled'?'cancelled':status==='completed'?'completed':'confirmed';
+    db.prepare('UPDATE bookings SET status=? WHERE id=?').run(bookingStatus,booking.id);
+   }
+   audit('work_order.progress',o.id);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,id:o.id,status};
+ }
+ if(action==='reschedule'){
+  check('bookings.manage');
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
+  if(!o||!o.booking_id)fail('Schedule the job before rescheduling.',404);
+  if(['completed','cancelled'].includes(o.status))fail('Reopen this job before rescheduling.',409);
+  const start=Number(d.start_at),end=Number(d.end_at);
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||end-start>86400000)fail('Enter valid appointment times.');
+  if(db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(o.booking_id,end,start))fail('This time overlaps another booking or blocked time.',409);
+  db.exec('BEGIN');try{
+   db.prepare("UPDATE bookings SET start_at=?,end_at=?,status='confirmed' WHERE id=?").run(start,end,o.booking_id);
+   db.prepare("UPDATE work_orders SET status='scheduled',updated_at=? WHERE id=?").run(now,o.id);
+   audit('work_order.rescheduled',o.id);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,id:o.id,booking_id:o.booking_id};
+ }
  if(action==='schedule'){
   check('bookings.manage');
   const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(d.id);if(!o)fail('Work order not found.',404);
