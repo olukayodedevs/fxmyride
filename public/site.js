@@ -76,6 +76,20 @@ if(oilButtons.length){
     $('#oil-package-link').href='/booknow/oil-change?package='+encodeURIComponent(selected);
   }));
 }
+const guide=$('#service-guide-issue');
+if(guide){
+  const routes={
+    oil:['/booknow/oil-change','Oil change enquiry — tell us your vehicle and maintenance history.'],
+    tires:['/booknow/tires','Tire service enquiry — tell us whether your tires are already on rims.'],
+    battery:['/booknow/battery','Battery assistance enquiry — tell us the symptoms and your location.'],
+    unsure:['/booknow','General enquiry — choose a service or ask us to help during the callback.']
+  };
+  guide.addEventListener('change',()=>{
+    const choice=routes[guide.value]||['/booknow','Choose an option to see where to start. This guide does not diagnose vehicle problems.'];
+    $('#service-guide-link').href=choice[0];
+    $('#service-guide-result').textContent=choice[1];
+  });
+}
 const f=$('#lead-form');if(!f)return;
 const service=$('#service'),feedback=$('#feedback'),stepOne=$('#step-one'),stepTwo=$('#step-two');
 const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=crypto.randomUUID(),done=false;
