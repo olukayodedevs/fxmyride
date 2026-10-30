@@ -58,7 +58,7 @@ if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(i
 const user=currentUser(db,req,config.sessionSecret);
 if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  if(!user)return send(res,401,{error:'Please sign in again.'});
- if(!can(db,user,'leads.view'))return send(res,403,{error:'Permission denied.'});
+ if(!can(user,'leads.view'))return send(res,403,{error:'Permission denied.'});
  const id=url.searchParams.get('id');
  if(!id||!/^[a-f0-9-]{36}$/i.test(id))return send(res,400,{error:'Invalid invoice ID.'});
  const invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(id);
