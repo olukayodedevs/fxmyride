@@ -1,3 +1,4 @@
+import {migratePlatform} from './platform.mjs';
 import {DatabaseSync} from 'node:sqlite';import {mkdirSync,readFileSync} from 'node:fs';import {config} from './config.mjs';
 import {defaultMessageTemplates} from './default-message-templates.mjs';
 export function openDatabase(directory=config.dataDir){mkdirSync(directory,{recursive:true});const db=new DatabaseSync(directory+'/fxmyride.sqlite');db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
@@ -107,5 +108,6 @@ if(!db.prepare('SELECT value FROM settings WHERE key=?').get(categoryFlag)){
   db.exec('COMMIT');
  }catch(error){db.exec('ROLLBACK');throw error;}
 }
+migratePlatform(db);
 return db;
 }

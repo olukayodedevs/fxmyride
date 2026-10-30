@@ -108,7 +108,7 @@ function shell(
   <title>${esc(title)} | FxMyRide</title>
   <meta name="description" content="${esc(description)}">
   <meta name="robots" content="${admin?'noindex,nofollow':'index,follow'}">
-  <link rel="canonical" href="${esc(config.url+path)}">
+  <link rel="canonical" href="${esc(s.articleCanonical||config.url+path)}">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${esc(config.url+path)}">
@@ -118,7 +118,7 @@ function shell(
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=phase2-batch3-20261030">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=phase2-batch3-20261030" defer></script>':''}
+  ${admin?'<link rel="stylesheet" href="/business-manager.css"><script src="/business-manager.js" defer></script><script src="/admin.js?v=platform-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
@@ -1601,7 +1601,7 @@ export function publicPage(path,db){
 export function articlePage(p,s,preview=false){
   return shell(
     p.seo_title||p.title,
-    p.excerpt,
+    p.seo_description||p.excerpt,
     `
       <article class="section wrap prose">
         ${preview?`
@@ -1637,7 +1637,7 @@ export function articlePage(p,s,preview=false){
       </article>
     `,
     '/blog/'+p.slug,
-    s,
+    {...s,articleCanonical:!preview?p.canonical_url:undefined},
     preview,
     {
       '@context':'https://schema.org',

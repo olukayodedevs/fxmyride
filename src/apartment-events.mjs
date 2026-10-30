@@ -16,8 +16,9 @@ export function eventOpen(db,e){
  if(today>e.deadline)return false;
  if(e.capacity>0){
   const rows=db.prepare("SELECT details FROM leads WHERE service='Tire' AND status!='incomplete'").all();
-  const count=rows.filter(r=>{try{return JSON.parse(r.details)['apartment-slug']===e.slug;}catch{return false;}}).length;
-  if(count>=e.capacity)return false;
+  let count=rows.filter(r=>{try{return JSON.parse(r.details)['apartment-slug']===e.slug;}catch{return false;}}).length;
+  try{const campaign=db.prepare('SELECT id FROM event_campaigns WHERE slug=?').get(e.slug);if(campaign)count=db.prepare("SELECT COUNT(*) n FROM event_registrations WHERE campaign_id=? AND status NOT IN ('waitlisted','cancelled')").get(campaign.id).n;}catch{}
+  if(count>=e.capacity){try{if(!db.prepare("SELECT waitlist_enabled FROM event_campaigns WHERE slug=?").get(e.slug)?.waitlist_enabled)return false;}catch{return false;}}
  }
  return true;
 }

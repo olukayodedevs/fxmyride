@@ -4,11 +4,11 @@ const safe=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').rep
 const esc=s=>safe(s).replaceAll('\\','\\\\').replaceAll('(','\\(').replaceAll(')','\\)');
 const dollars=n=>'$'+(Number(n||0)/100).toFixed(2);
 const split=(value,max=78)=>{const words=safe(value).split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}if(word.length>max){if(line){out.push(line);line='';}for(let k=0;k<word.length;k+=max)out.push(word.slice(k,k+max));}else line+=(line?' ':'')+word;}if(line)out.push(line);return out.length?out:[''];};
-export function invoicePdf({invoice,customer,vehicle,job,payments=[]}){
+export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={},draft=false,documentTitle='INVOICE',note=''}){
  const lines=JSON.parse(invoice.lines_json||'[]');const items=Array.isArray(lines)?lines:lines.items||[];
  const received=payments.filter(p=>p.status==='received').reduce((n,p)=>n+Number(p.amount_cents||0),0);
  const balance=Math.max(0,invoice.total_cents-received);
- const invoiceNo='FX-'+invoice.id.slice(0,8).toUpperCase();
+ const invoiceNo=invoice.invoice_number||'FX-'+invoice.id.slice(0,8).toUpperCase();
  const pages=[];let cmds=[],y=0;
  const rgb=(r,g,b)=>[r,g,b].map(n=>(n/255).toFixed(3)).join(' ');
  const color=(r,g,b)=>cmds.push(rgb(r,g,b)+' rg');
@@ -16,17 +16,19 @@ export function invoicePdf({invoice,customer,vehicle,job,payments=[]}){
  const text=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>{color(r,g,b);cmds.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+(H-top-size).toFixed(2)+' Tm ('+esc(s)+') Tj ET');};
  const right=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>text(s,x-safe(s).length*size*(bold?.56:.50),top,size,bold,r,g,b);
  const rule=(top)=>rect(43,top,W-86,0.8,226,232,239);
- const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);text('FxMyRide',43,31,25,true,29,38,51);text('MOBILE AUTOMOTIVE SERVICES',44,65,8,true,116,128,142);right('INVOICE',W-43,32,24,true,29,38,51);right(invoiceNo,W-43,65,10,false,105,117,130);rule(91);y=110;};
- const finish=()=>{rule(779);text('FxMyRide  /  Kitchener - Waterloo - Cambridge',43,792,8,false,106,119,134);right('fxmyride.ca',W-43,792,8,true,183,40,52);pages.push(cmds.join('\n'));};
+ const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);text(safe(business.name||'FxMyRide').slice(0,24),43,31,25,true,29,38,51);text('MOBILE AUTOMOTIVE SERVICES',44,65,8,true,116,128,142);right(draft?'DRAFT INVOICE':documentTitle,W-43,32,draft||documentTitle.length>10?18:24,true,29,38,51);right(invoiceNo,W-43,65,10,false,105,117,130);rule(91);y=110;};
+ const finish=()=>{rule(779);text(safe((business.name||'FxMyRide')+'  /  '+(business.service_areas||'Kitchener - Waterloo - Cambridge')).slice(0,86),43,792,8,false,106,119,134);right(business.website||'fxmyride.ca',W-43,808,8,true,183,40,52);pages.push(cmds.join('\n'));};
  const ensure=h=>{if(y+h>757){finish();start();y=115;return true;}return false;};
  start();
  text('BILL TO',43,y,9,true,183,40,52);
  text('INVOICE DETAILS',328,y,9,true,183,40,52);y+=19;
  text(customer?.name||'Customer',43,y,13,true);
- text('Issued: '+new Date(invoice.created_at).toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'}),328,y,10);
+ text((draft?'Draft date: ':'Issued: ')+new Date(invoice.issued_at||invoice.created_at).toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}),328,y,10);
+ let businessY=y+19;
+ for(const entry of [business.address,business.email,business.phone,business.tax_registration?'Tax registration: '+business.tax_registration:''].filter(Boolean))for(const part of split(entry,38)){text(part,328,businessY,8,false,98,111,125);businessY+=12;}
  y+=22;
  for(const entry of [customer?.address,customer?.city,customer?.postal_code,customer?.email,customer?.phone].filter(Boolean)){for(const part of split(entry,45)){text(part,43,y,9,false,98,111,125);y+=15;}}
- y=Math.max(y,191);
+ y=Math.max(y,businessY+12,191);
  const vehicleName=[vehicle?.year,vehicle?.make,vehicle?.model].filter(Boolean).join(' ')||'Not specified';
  rect(43,y,W-86,58,246,248,251);rect(43,y,3,58,237,185,52);
  text('VEHICLE',57,y+8,8,true,111,124,139);text('SERVICE',318,y+8,8,true,111,124,139);
@@ -46,10 +48,10 @@ export function invoicePdf({invoice,customer,vehicle,job,payments=[]}){
  const totalRow=(label,value,bold=false)=>{text(label,327,y,10,bold,91,104,119);right(dollars(value),W-54,y,11,bold);y+=23;};
  totalRow('Subtotal',invoice.subtotal_cents);totalRow('Tax',invoice.tax_cents);
  rect(319,y-1,W-362,40,29,38,51);text('TOTAL',330,y+9,10,true,255,255,255);right(dollars(invoice.total_cents),W-54,y+6,16,true,255,255,255);y+=52;
- totalRow('Payments received',received);totalRow('Balance due',balance,true);
+ if(documentTitle!=='CREDIT NOTE'){totalRow('Payments at issue',received);totalRow(draft?'Draft balance':'Balance at issue',balance,true);}
  y+=16;ensure(100);
- text('PAYMENT OPTIONS',43,y,9,true,183,40,52);y+=19;
- for(const part of split('Cash, e-transfer, or another payment method arranged directly with FxMyRide. Online payment is optional and is not currently enabled.',90)){text(part,43,y,9,false,100,112,126);y+=15;}
+ text(documentTitle==='CREDIT NOTE'?'CREDIT DETAILS':'PAYMENT OPTIONS',43,y,9,true,183,40,52);y+=19;
+ for(const part of split(note||(documentTitle==='CREDIT NOTE'?'Accounting credit only. No payment or refund was processed.':'Cash, e-transfer, or another payment method arranged directly with FxMyRide. Online payment is optional and is not currently enabled.'),90)){ensure(18);text(part,43,y,9,false,100,112,126);y+=15;}
  y+=17;text('Thank you for choosing FxMyRide.',43,y,12,true,29,38,51);
  finish();
  // Minimal PDF 1.4 object graph with standard embedded-page vector content.
