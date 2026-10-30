@@ -14,18 +14,38 @@ const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onc
 const sectionInfo={overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
 async function load(name){tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
 if(['overview','reports','dispatch','inventory','communications'].includes(name)){
+ if(!document.querySelector('#ops-styles')){const link=document.createElement('link');link.id='ops-styles';link.rel='stylesheet';link.href='/operations.css';document.head.append(link);}
  const data=await api('admin/operations?view='+name);
+ const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(n||0)/100);
+ const pill=(value,kind='')=>'<span class="ops-pill '+kind+'">'+E(String(value||'—').replaceAll('_',' '))+'</span>';
+ const card=(title,body)=>'<section class="ops-card"><h3>'+E(title)+'</h3>'+body+'</section>';
+ const empty=(title,detail)=>'<div class="ops-empty"><strong>'+E(title)+'</strong>'+E(detail)+'</div>';
+ const table=(headers,rows)=>rows.length?'<div class="ops-table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+E(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':empty('Nothing to show yet','New records will appear here automatically.');
+ const row=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ const hero=(eyebrow,title,description,tag)=>'<header class="ops-hero"><div><div class="ops-eyebrow">'+E(eyebrow)+'</div><h2>'+E(title)+'</h2><p>'+E(description)+'</p></div>'+pill(tag)+'</header>';
+ const wrap=body=>panel('<div class="ops">'+body+'</div>');
  if(name==='overview'||name==='reports'){
-  panel('<div class="panel"><h2>Business summary</h2><p>New requests: '+E(data.requests_new)+'</p><p>Customers: '+E(data.customers)+'</p><p>Unassigned jobs: '+E(data.unassigned)+'</p><p>Low-stock items: '+E(data.low_stock)+'</p><h3>Jobs by status</h3>'+data.jobs.map(j=>'<p>'+E(j.status)+': '+E(j.n)+'</p>').join('')+'</div>');
+  const stats=[['New requests',data.requests_new,'Awaiting attention'],['Active customers',data.customers,'Customer directory'],['Unassigned jobs',data.unassigned,'Needs dispatch'],['Low stock',data.low_stock,'At or below reorder level'],['Payments recorded',money(data.payments_cents),'Received payments'],['Outstanding invoices',money(data.outstanding_cents),'Unpaid balances'],['Total invoiced',money(data.total_invoiced_cents),'Non-void invoices'],['Request conversion',data.requests_total?Math.round(100*data.converted_requests/data.requests_total)+'%':'0%','Requests linked to jobs']];
+  const kpis='<div class="ops-grid">'+stats.map(([k,v,n])=>'<article class="ops-card"><div class="ops-kpi-label">'+E(k)+'</div><div class="ops-kpi-value">'+E(v)+'</div><div class="ops-kpi-foot">'+E(n)+'</div></article>').join('')+'</div>';
+  const jobs=card('Job pipeline',table(['Status','Jobs'],data.jobs.map(j=>row([pill(j.status),'<strong>'+E(j.n)+'</strong>']))));
+  const upcoming=card('Upcoming appointments',table(['When','Customer / job'],data.upcoming.map(b=>row([E(date(b.start_at)),E(b.customer_name||b.title)]))));
+  const services=card('Most requested job titles',table(['Job','Count'],data.byService.map(s=>row([E(s.title),E(s.jobs)]))));
+  wrap(hero('Business intelligence',name==='overview'?'Your business at a glance':'Performance & reporting',name==='overview'?'A clear view of what needs attention today.':'Job activity, invoices and service-request conversion.','Live business data')+kpis+'<div class="ops-columns">'+jobs+upcoming+'</div>'+services);
  }
  if(name==='dispatch'){
-  panel('<div class="panel"><h2>Dispatch</h2>'+data.orders.map(o=>'<p>'+E(o.title)+' — '+E(o.customer_name||'Customer')+' — '+E(date(o.start_at)||'Unscheduled')+'</p>').join('')+'</div>');
+  const active=data.orders.length,unassigned=data.orders.filter(o=>!data.assignments.some(a=>a.work_order_id===o.id)).length;
+  const entries=data.orders.map((o,i)=>{const tech=data.assignments.filter(a=>a.work_order_id===o.id).map(a=>a.name).join(', ');return row(['<div class="ops-title">'+E(o.title)+'</div><div class="ops-muted">'+E(o.status.replaceAll('_',' '))+'</div>',E(o.customer_name||'Unlinked'),E(date(o.start_at)||'Not scheduled'),tech?pill(tech,'good'):pill('Unassigned','warn'),'<button class="ops-btn" data-ops-job="'+i+'" '+(!o.customer_id?'disabled':'')+'>Manage</button>']);});
+  wrap(hero('Field operations','Dispatch board','Review active jobs, technicians and upcoming appointments.',active+' active jobs')+'<div class="ops-grid"><article class="ops-card"><div class="ops-kpi-label">Active jobs</div><div class="ops-kpi-value">'+active+'</div></article><article class="ops-card"><div class="ops-kpi-label">Unassigned</div><div class="ops-kpi-value">'+unassigned+'</div></article><article class="ops-card"><div class="ops-kpi-label">Available technicians</div><div class="ops-kpi-value">'+data.staff.length+'</div></article></div>'+card('Work queue',table(['Job','Customer','Appointment','Assigned technician','Action'],entries)));
+  document.querySelectorAll('[data-ops-job]').forEach(b=>b.onclick=run(async()=>{crmReturnCustomerId=data.orders[Number(b.dataset.opsJob)].customer_id;crmActiveStep='job';await load('customers');}));
  }
  if(name==='inventory'){
-  panel('<div class="panel"><h2>Inventory</h2>'+data.items.map(i=>'<p>'+E(i.name)+' — '+E(i.quantity)+' available</p>').join('')+'</div>');
+  const low=data.items.filter(i=>i.quantity<=i.reorder_level).length;
+  const entries=data.items.map(i=>row([E(i.sku),'<strong>'+E(i.name)+'</strong>',E(i.quantity),E(i.reorder_level),E(money(i.unit_cost_cents)),pill(i.quantity<=i.reorder_level?'Reorder':'In stock',i.quantity<=i.reorder_level?'warn':'good')]));
+  wrap(hero('Stock control','Inventory & supplies','Monitor on-hand quantities and reorder thresholds.',data.items.length+' items')+'<div class="ops-grid"><article class="ops-card"><div class="ops-kpi-label">Tracked products</div><div class="ops-kpi-value">'+data.items.length+'</div></article><article class="ops-card"><div class="ops-kpi-label">Low-stock alerts</div><div class="ops-kpi-value">'+low+'</div></article><article class="ops-card"><div class="ops-kpi-label">Usage entries</div><div class="ops-kpi-value">'+data.usage.length+'</div></article></div>'+card('Stock catalogue',table(['SKU','Product','On hand','Reorder at','Unit cost','Status'],entries)));
  }
  if(name==='communications'){
-  panel('<div class="panel"><h2>Message drafts</h2><p>Messages are not sent automatically.</p>'+data.map(x=>'<p>'+E(x.customer_name||'Customer')+' — '+E(x.template_key)+'</p>').join('')+'</div>');
+  const entries=data.map(d=>row([E(d.customer_name||'Customer'),pill(d.channel),E(d.template_key.replaceAll('_',' ')),pill(d.status),E(date(d.created_at))]));
+  wrap(hero('Customer experience','Communications center','Review saved customer messages. Sending is disabled.','Drafts only')+card('Message history',table(['Customer','Channel','Template','Status','Created'],entries)));
  }
  return;
 }
