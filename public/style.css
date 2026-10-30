@@ -424,3 +424,27 @@ textarea:focus-visible {
 .flyer-footer{max-width:1120px;width:calc(100% - 40px);margin:0 auto;padding:22px 0 30px;border-top:1px solid #dddcd6;display:flex;justify-content:space-between;gap:16px;color:#657168;font-size:12px}
 @media(max-width:850px){.flyer-main{padding:35px 0 55px}.flyer-layout{grid-template-columns:1fr;gap:26px;max-width:620px}.flyer-copy{padding-top:0}.flyer-copy h1{font-size:clamp(43px,9vw,60px)}.flyer-lead{font-size:16px;margin-bottom:20px}.flyer-benefits{gap:10px;margin-bottom:15px}.flyer-disclaimer{display:none}}
 @media(max-width:480px){.flyer-container{width:calc(100% - 28px)}.flyer-header .flyer-container{min-height:70px}.flyer-header span{font-size:10px}.flyer-form-card{padding:20px 16px;border-radius:15px}.flyer-copy h1{letter-spacing:-2px}.flyer-footer{width:calc(100% - 28px)}}
+
+/* Quiet mobile navigation: campaign landing pages intentionally have none. */
+@media(max-width:760px){
+  .mobile-bottom-nav{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid #e5e5e5;background:#fff;box-shadow:0 -2px 12px #0000000a;
+    font-size:12px;
+  }
+  .mobile-bottom-nav a{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;min-height:53px;padding:4px 2px;color:#73777c;
+    text-decoration:none;font-weight:500;line-height:1.2;text-align:center;
+    border-radius:8px;
+  }
+  .mobile-bottom-nav a svg{
+    width:23px;height:23px;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  }
+  .mobile-bottom-nav a[aria-current="page"]{color:#c92429;font-weight:700}
+  .mobile-bottom-nav a:hover,.mobile-bottom-nav a:focus-visible{color:#c92429}
+  .mobile-bottom-nav a:focus-visible{outline:2px solid #c92429;outline-offset:-2px}
+  .site-footer{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
+}
