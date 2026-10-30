@@ -71,6 +71,9 @@ const enhanceWorkspaceNavigation=()=>{
   nav=document.createElement('nav');nav.className='ops-section-nav';nav.setAttribute('aria-label',type==='communications'?'Communications sections':'Inventory sections');
   const hero=page.querySelector('.ops-hero'),summary=page.querySelector('.ops-grid');(summary||hero||page.firstElementChild)?.insertAdjacentElement('afterend',nav);
  }
+ const signature=available.map(x=>x.id).join('|');
+ if(nav.dataset.signature===signature)return;
+ nav.dataset.signature=signature;
  const selected=nav.dataset.active||available[0].id;
  nav.innerHTML=available.map(x=>'<button type="button" class="ops-section-tab" data-section="'+x.id+'" aria-pressed="'+(selected===x.id)+'">'+x.label+'</button>').join('');
  const show=id=>{
