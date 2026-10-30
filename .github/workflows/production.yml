@@ -1,5 +1,8 @@
 name: Production deploy (approved)
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 permissions:
   contents: read
