@@ -24,10 +24,10 @@ const exploreTables=()=>{
   const dateCol=dateColumns[0]??-1;
   const container=table.closest('.ops-table-wrap,.table-wrap')||table.parentElement;
   const shell=document.createElement('div');shell.className='explorer-shell';
-  shell.innerHTML='<div class="explorer-controls"><label class="explorer-field">Search all columns<input type="search" data-explorer-search placeholder="Search records…"></label><label class="explorer-field">Filter column<select data-explorer-column><option value="-1">All columns</option>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Sort by<select data-explorer-sort>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Order<select data-explorer-order><option value="desc">Newest / High to low</option><option value="asc">Oldest / Low to high</option></select></label>'+(dateCol>=0?'<label class="explorer-field">From<input type="date" data-explorer-from></label><label class="explorer-field">To<input type="date" data-explorer-to></label>':'')+'<button type="button" class="explorer-reset" data-explorer-reset>Clear filters</button></div><div class="explorer-meta"><span data-explorer-count></span><span>Click a column heading to sort</span></div>';
+  shell.innerHTML='<div class="explorer-controls"><label class="explorer-field">Search all columns<input type="search" data-explorer-search placeholder="Search records…"></label><label class="explorer-field">Filter column<select data-explorer-column><option value="-1">All columns</option>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Sort by<select data-explorer-sort>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Order<select data-explorer-order><option value="desc">Newest / High to low</option><option value="asc">Oldest / Low to high</option></select></label>'+(dateCol>=0?'<label class="explorer-field">Date field<select data-explorer-date-column>'+dateColumns.map(i=>'<option value="'+i+'">'+E(labels[i])+'</option>').join('')+'</select></label><label class="explorer-field">From<input type="date" data-explorer-from></label><label class="explorer-field">To<input type="date" data-explorer-to></label>':'')+'<button type="button" class="explorer-reset" data-explorer-reset>Clear filters</button></div><div class="explorer-meta"><span data-explorer-count></span><span>Click a column heading to sort</span></div>';
   container.parentElement.insertBefore(shell,container);
   shell.append(container);
-  const search=shell.querySelector('[data-explorer-search]'),column=shell.querySelector('[data-explorer-column]'),sort=shell.querySelector('[data-explorer-sort]'),order=shell.querySelector('[data-explorer-order]'),from=shell.querySelector('[data-explorer-from]'),to=shell.querySelector('[data-explorer-to]');
+  const dateField=shell.querySelector('[data-explorer-date-column]'),search=shell.querySelector('[data-explorer-search]'),column=shell.querySelector('[data-explorer-column]'),sort=shell.querySelector('[data-explorer-sort]'),order=shell.querySelector('[data-explorer-order]'),from=shell.querySelector('[data-explorer-from]'),to=shell.querySelector('[data-explorer-to]');
   const val=(tr,i)=>tr.cells[i]?.textContent.trim()||'';
   const numeric=s=>{const x=s.replace(/[,\s$£€%]/g,'');return /^-?\d+(\.\d+)?$/.test(x)?Number(x):null;};
   const timestamp=s=>{const d=Date.parse(s);return Number.isFinite(d)?d:null;};
@@ -37,7 +37,7 @@ const exploreTables=()=>{
    const begin=from?.value?new Date(from.value+'T00:00:00').getTime():null,finish=to?.value?new Date(to.value+'T23:59:59.999').getTime():null;
    const matches=original.filter(tr=>{
     if(q&&!(idx<0?[...tr.cells].map(c=>c.textContent).join(' '):val(tr,idx)).toLowerCase().includes(q))return false;
-    if(dateCol>=0&&(begin!==null||finish!==null)){const time=timestamp(val(tr,dateCol));if(time===null||(begin!==null&&time<begin)||(finish!==null&&time>finish))return false;}
+    if(dateCol>=0&&(begin!==null||finish!==null)){const time=timestamp(val(tr,Number(dateField?.value??dateCol)));if(time===null||(begin!==null&&time<begin)||(finish!==null&&time>finish))return false;}
     return true;
    });
    matches.sort((a,b)=>dir*compare(a,b,si)||original.indexOf(a)-original.indexOf(b));
@@ -46,7 +46,7 @@ const exploreTables=()=>{
    heads.forEach((h,i)=>{h.setAttribute('aria-sort',i===si?(dir===1?'ascending':'descending'):'none');});
   };
   const initial=dateCol>=0?dateCol:0;sort.value=String(initial);order.value='desc';
-  for(const el of [search,column,sort,order,from,to])if(el){el.addEventListener('input',apply);el.addEventListener('change',apply);}
+  for(const el of [search,column,sort,order,dateField,from,to])if(el){el.addEventListener('input',apply);el.addEventListener('change',apply);}
   heads.forEach((h,i)=>{h.tabIndex=0;h.setAttribute('role','button');h.title='Sort by '+labels[i];const activate=()=>{if(sort.value===String(i))order.value=order.value==='asc'?'desc':'asc';else{sort.value=String(i);order.value='asc';}apply();};h.addEventListener('click',activate);h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();}});});
   shell.querySelector('[data-explorer-reset]').onclick=()=>{search.value='';column.value='-1';if(from)from.value='';if(to)to.value='';sort.value=String(initial);order.value='desc';apply();};
   apply();
