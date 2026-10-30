@@ -363,6 +363,7 @@ if(route==='operations'){
   }
   if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
   if(view==='inventory')return {items:db.prepare('SELECT * FROM inventory_items ORDER BY name LIMIT 2000').all(),usage:db.prepare('SELECT * FROM inventory_usage ORDER BY created_at DESC LIMIT 500').all()};
+  if(view==='automation')return {rules:db.prepare('SELECT * FROM communication_automation_rules ORDER BY kind').all(),runs:db.prepare('SELECT r.*,o.status FROM communication_automation_runs r JOIN notification_outbox o ON o.id=r.outbox_id ORDER BY r.created_at DESC LIMIT 100').all(),sending_enabled:false};
   if(view==='communications')return db.prepare('SELECT o.*,c.name customer_name FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id ORDER BY o.created_at DESC LIMIT 1000').all();
   fail('Unknown operations view.');
  }
@@ -385,6 +386,35 @@ if(route==='operations'){
    db.prepare('INSERT INTO inventory_usage(id,work_order_id,item_id,quantity,unit_cost_cents,created_at) VALUES(?,?,?,?,?,?)').run(id,job.id,item.id,qty,item.unit_cost_cents,now);
    audit('inventory.used',job.id);db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,id};
+ }
+ if(action==='automation_rule'){
+  const kind=String(d.kind||''),channel=String(d.channel||''),hours=Number(d.lead_hours);
+  if(!['appointment_reminder','estimate_followup','payment_reminder'].includes(kind)||!['email','sms'].includes(channel)||!Number.isSafeInteger(hours)||hours<1||hours>720||typeof d.enabled!=='boolean')fail('Invalid automation settings.');
+  db.prepare('UPDATE communication_automation_rules SET enabled=?,channel=?,lead_hours=?,updated_at=? WHERE kind=?').run(d.enabled?1:0,channel,hours,now,kind);
+  audit('automation.rule_updated',kind);return {ok:true};
+ }
+ if(action==='automation_generate_drafts'){
+  const kind=String(d.kind||''),rule=db.prepare('SELECT * FROM communication_automation_rules WHERE kind=?').get(kind);
+  if(!rule)fail('Unknown automation rule.',404);
+  if(!rule.enabled)fail('Enable the rule before generating drafts.',409);
+  const horizon=now+rule.lead_hours*3600000;
+  let candidates=[];
+  if(kind==='appointment_reminder')candidates=db.prepare("SELECT b.id source_id,o.customer_id,b.title,b.start_at due_at FROM bookings b JOIN work_orders o ON o.booking_id=b.id JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>? AND b.start_at<=? AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY b.start_at LIMIT 100").all(now,horizon);
+  if(kind==='estimate_followup')candidates=db.prepare("SELECT e.id source_id,e.customer_id,o.title,e.created_at due_at FROM estimates e LEFT JOIN work_orders o ON o.id=e.work_order_id JOIN customers c ON c.id=e.customer_id WHERE e.status='draft' AND e.created_at<=? AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY e.created_at LIMIT 100").all(now-rule.lead_hours*3600000);
+  if(kind==='payment_reminder')candidates=db.prepare("SELECT i.id source_id,i.customer_id,o.title,i.created_at due_at FROM invoices i LEFT JOIN work_orders o ON o.id=i.work_order_id JOIN customers c ON c.id=i.customer_id WHERE i.status NOT IN ('void','paid') AND i.created_at<=? AND i.total_cents>COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY i.created_at LIMIT 100").all(now-rule.lead_hours*3600000);
+  let created=0,skipped=0;db.exec('BEGIN');try{
+   for(const item of candidates){
+    if(db.prepare('SELECT 1 FROM communication_automation_runs WHERE rule_id=? AND source_id=?').get(kind,item.source_id)){skipped++;continue;}
+    const customer=db.prepare('SELECT email,phone FROM customers WHERE id=?').get(item.customer_id);
+    if(!(rule.channel==='email'?customer?.email:customer?.phone)){skipped++;continue;}
+    const id=randomUUID(),title=String(item.title||'your service');
+    const message=kind==='appointment_reminder'?'Reminder: your appointment for '+title+' is scheduled for '+new Date(item.due_at).toLocaleString('en-CA')+'. Please contact us if you need to reschedule.':kind==='estimate_followup'?'Following up about your estimate for '+title+'. Please contact us if you have questions.':'A payment may be outstanding for '+title+'. Please contact us to review your invoice.';
+    db.prepare("INSERT INTO notification_outbox(id,customer_id,channel,template_key,payload_json,status,consent_recorded,created_at,updated_at) VALUES(?,?,?,?,?,'draft',0,?,?)").run(id,item.customer_id,rule.channel,kind,JSON.stringify({message,subject:kind.replaceAll('_',' '),invoice_id:kind==='payment_reminder'?item.source_id:''}),now,now);
+    db.prepare('INSERT INTO communication_automation_runs(id,rule_id,source_id,outbox_id,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),kind,item.source_id,id,now);created++;
+   }
+   audit('automation.drafts_generated',kind+':'+created);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,created,skipped,delivery_enabled:false};
  }
  if(action==='communication_delivery_preview'){
   const record=db.prepare('SELECT o.*,c.name customer_name,c.email customer_email,c.phone customer_phone FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(String(d.id||''));
