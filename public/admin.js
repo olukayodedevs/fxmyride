@@ -58,8 +58,7 @@ const enhanceWorkspaceNavigation=()=>{
   communications:[['compose','Compose message','Compose a customer message'],['templates','Message templates','Reusable message templates'],['invoices','Recent invoices','Recent invoices'],['history','Message history','Message history']],
   inventory:[['stock','Stock catalogue','Stock catalogue'],['add','Add stock','Add stock item'],['usage','Record parts used','Record parts used']]
  };
- const current=root.querySelector('[data-tab]')?.dataset.tab||'';
- const heading=page.querySelector('.ops-hero h1')?.textContent||'';
+ const heading=page.querySelector('.ops-hero h2')?.textContent||'';
  const type=heading.includes('Communications')?'communications':heading.includes('Inventory')?'inventory':null;
  if(!type)return;
  const sections=sectionSets[type];
