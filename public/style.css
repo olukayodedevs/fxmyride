@@ -476,3 +476,5 @@ textarea:focus-visible {
 #packages .package .btn{white-space:normal;text-align:center;min-height:52px;padding:12px 14px}
 @media(max-width:900px){#packages .packages{grid-template-columns:1fr;max-width:580px;margin-inline:auto}#packages .package{width:100%}#packages .package .price .price-amount{font-size:40px}}
 @media(min-width:761px) and (max-width:1100px){#packages .packages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.oil-compare-scroll{overflow-x:auto;max-width:100%}.oil-compare-table{border-collapse:collapse;width:100%;min-width:600px;text-align:center}.oil-compare-table th,.oil-compare-table td{padding:12px;border:1px solid #ddd}.oil-compare-table tbody th{text-align:left}.oil-compare-table thead,.oil-compare-table tfoot{background:#f5f5f5}.oil-compare-price{display:block;color:#c92429;font-weight:bold}.oil-compare-table .included{color:green}.oil-compare-table .excluded{color:#999;text-decoration:line-through}.oil-compare-mobile{display:none}.oil-compare-book{color:#c92429;font-weight:bold}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden}
