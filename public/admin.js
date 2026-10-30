@@ -164,6 +164,17 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
    select.onchange=()=>{const record=data.find(d=>d.id===select.value);f.hidden=!record;if(!record)return;let payload={};try{payload=JSON.parse(record.payload_json||'{}');}catch{}f.elements.channel.value=record.channel;f.elements.subject.value=payload.subject||'';f.elements.message.value=payload.message||'';f.elements.invoice_id.value=payload.invoice_id||'';f.elements.consent.checked=record.consent_recorded===1;};
    f.onsubmit=run(async e=>{const status=e.submitter?.value==='ready'?'ready':'draft';if(status==='ready'&&!f.elements.consent.checked)throw Error('Verify customer consent first.');await api('admin/operations',{action:'communication_update',id:select.value,channel:f.elements.channel.value,subject:f.elements.subject.value,message:f.elements.message.value,invoice_id:f.elements.invoice_id.value,status,consent_recorded:f.elements.consent.checked},'POST');await load('communications');msg('Message saved. No email or SMS sent.');});
   }
+  const deliveryPreview=document.createElement('section');
+  deliveryPreview.className='ops-card';
+  deliveryPreview.innerHTML='<h3>Delivery preview</h3><p class="ops-note">Review customer details and message readiness. Sending is disabled.</p><label>Saved message<select id="delivery-preview-select"><option value="">Choose a message</option>'+data.map(d=>'<option value="'+E(d.id)+'">'+E((d.customer_name||'Customer')+' · '+d.channel+' · '+d.status)+'</option>').join('')+'</select></label><div id="delivery-preview-output" role="status"></div>';
+  document.querySelector('#messages-results')?.after(deliveryPreview);
+  $('#delivery-preview-select').onchange=run(async()=>{
+   const id=$('#delivery-preview-select').value,out=$('#delivery-preview-output');
+   if(!id){out.innerHTML='';return;}
+   const p=await api('admin/operations',{action:'communication_delivery_preview',id},'POST');
+   const checks=Object.entries(p.checks).map(([name,pass])=>'<li>'+E(name)+': '+(pass?'Pass':'Needs attention')+'</li>').join('');
+   out.innerHTML='<p><strong>Customer:</strong> '+E(p.customer_name)+'</p><p><strong>Channel:</strong> '+E(p.channel)+'</p><p><strong>Recipient:</strong> '+E(p.destination||'Missing')+'</p><p><strong>Subject:</strong> '+E(p.subject)+'</p><pre class="ops-message-preview">'+E(p.message)+'</pre><p><strong>Attempts:</strong> '+E(p.attempts)+'</p><ul>'+checks+'</ul>'+(p.invoice_id?'<a class="ops-btn secondary" href="/api/admin/invoice-pdf?id='+encodeURIComponent(p.invoice_id)+'" target="_blank" rel="noopener">Preview linked invoice PDF</a>':'')+'<p class="ops-note">No email or SMS will be sent.</p>';
+  });
   const library=await api('admin/message-templates');
   const vars=library.parameters;
   const messageCategories=[["all","All messages"],["new_customer","New customers"],["estimates","Estimates"],["booking","Bookings"],["service_updates","Service updates"],["invoices","Invoices"],["payments","Payments"],["issues","Issues & delays"],["follow_ups","Follow-ups & reviews"],["marketing","Marketing"],["other","Other"]];
