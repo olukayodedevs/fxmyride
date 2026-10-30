@@ -386,6 +386,16 @@ if(route==='operations'){
    audit('inventory.used',job.id);db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,id};
  }
+ if(action==='communication_delivery_preview'){
+  const record=db.prepare('SELECT o.*,c.name customer_name,c.email customer_email,c.phone customer_phone FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(String(d.id||''));
+  if(!record)fail('Message not found.',404);
+  let payload={};try{payload=JSON.parse(record.payload_json||'{}');}catch{}
+  const destination=record.channel==='email'?record.customer_email:record.customer_phone;
+  const invoiceId=String(payload.invoice_id||'');
+  const invoiceValid=invoiceId?!!db.prepare('SELECT id FROM invoices WHERE id=? AND customer_id=?').get(invoiceId,record.customer_id):true;
+  return {id:record.id,status:record.status,channel:record.channel,customer_name:record.customer_name||'',destination:destination||'',subject:String(payload.subject||''),message:String(payload.message||''),invoice_id:invoiceValid?invoiceId:'',consent_recorded:record.consent_recorded===1,delivery_enabled:false,attempts:record.delivery_attempts||0,last_error:record.last_error||'',provider_message_id:record.provider_message_id||'',sent_at:record.sent_at||null,checks:{ready:record.status==='ready',consent:record.consent_recorded===1,destination:!!destination,content:!!String(payload.message||'').trim(),invoice:invoiceValid}};
+ }
+ if(action==='communication_send')fail('Customer message delivery is disabled. Preview and approve drafts only.',409);
  if(action==='communication_update'){
  const record=db.prepare('SELECT * FROM notification_outbox WHERE id=?').get(String(d.id||''));
  if(!record)fail('Message not found.',404);
