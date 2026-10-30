@@ -463,3 +463,16 @@ textarea:focus-visible {
 .service-guide label{display:block;font-weight:700;margin-bottom:12px}
 .service-guide select{width:100%;max-width:100%;padding:13px;border:1px solid #bcc3c9;border-radius:9px;background:#fff;color:#222}
 .service-guide p{margin:14px 0}.service-guide .btn{display:inline-flex}
+
+/* Oil package cards: fix price label collisions and prevent clipped details. */
+#packages .packages{align-items:stretch;grid-template-columns:repeat(3,minmax(0,1fr))}
+#packages .package{min-width:0;overflow-wrap:break-word;align-items:stretch}
+#packages .package h3{overflow-wrap:anywhere}
+#packages .package .price{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:14px 0 18px;line-height:1.15;letter-spacing:normal;min-width:0}
+#packages .package .price small{display:block;position:static;font-size:13px;line-height:1.4;font-weight:500;letter-spacing:normal;margin:0}
+#packages .package .price .price-amount{display:block;font-size:clamp(29px,3vw,43px);font-weight:800;line-height:1.15;letter-spacing:-1.3px;overflow-wrap:anywhere}
+#packages .package ul{padding:0;margin:12px 0 26px;list-style:none;flex:1;width:100%}
+#packages .package li{padding:12px 0;line-height:1.5;overflow-wrap:anywhere}
+#packages .package .btn{white-space:normal;text-align:center;min-height:52px;padding:12px 14px}
+@media(max-width:900px){#packages .packages{grid-template-columns:1fr;max-width:580px;margin-inline:auto}#packages .package{width:100%}#packages .package .price .price-amount{font-size:40px}}
+@media(min-width:761px) and (max-width:1100px){#packages .packages{grid-template-columns:repeat(2,minmax(0,1fr))}}
