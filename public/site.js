@@ -60,12 +60,43 @@ if (menuButton && navigation) {
   header.classList.add('menu-ready');
   menuButton.hidden = false;
 }
+const oilButtons=[...document.querySelectorAll('[data-oil-pick]')];
+if(oilButtons.length){
+  const descriptions={
+    'Essential Oil Change':'Full synthetic engine oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection.',
+    'Complete Maintenance':'Everything in Essential, plus engine air filter and cabin air filter replacement when appropriate for your vehicle.',
+    'Major Maintenance Service':'Everything in Complete, plus spark plug replacement when due for your engine and maintenance schedule.'
+  };
+  oilButtons.forEach(button=>button.addEventListener('click',()=>{
+    const selected=button.dataset.oilPick;
+    if(!Object.hasOwn(descriptions,selected))return;
+    oilButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    $('#oil-package-name').textContent=selected;
+    $('#oil-package-summary').textContent=descriptions[selected];
+    $('#oil-package-link').href='/booknow/oil-change?package='+encodeURIComponent(selected);
+  }));
+}
+const guide=$('#service-guide-issue');
+if(guide){
+  const routes={
+    oil:['/booknow/oil-change','Oil change enquiry — tell us your vehicle and maintenance history.'],
+    tires:['/booknow/tires','Tire service enquiry — tell us whether your tires are already on rims.'],
+    battery:['/booknow/battery','Battery assistance enquiry — tell us the symptoms and your location.'],
+    unsure:['/booknow','General enquiry — choose a service or ask us to help during the callback.']
+  };
+  guide.addEventListener('change',()=>{
+    const choice=routes[guide.value]||['/booknow','Choose an option to see where to start. This guide does not diagnose vehicle problems.'];
+    $('#service-guide-link').href=choice[0];
+    $('#service-guide-result').textContent=choice[1];
+  });
+}
 const f=$('#lead-form');if(!f)return;
 const service=$('#service'),feedback=$('#feedback'),stepOne=$('#step-one'),stepTwo=$('#step-two');
 const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=crypto.randomUUID(),done=false;
 const sync=()=>{for(const [name,show] of [['vehicle',true],['tire',service.value==='Tire'],['oil',service.value==='Oil Change'],['battery',service.value==='Battery']]){const el=$('#'+name+'-fields');if(!el)continue;el.hidden=!show;el.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=!show);}};
-service.onchange=sync;
-const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}sync();
+const updateBookingCta=()=>{const label=service.value==='Tire'?'Book My Tire Service':service.value==='Oil Change'?'Book My Oil Change':service.value==='Battery'?'Get Battery Help':'Request My Service';if(submit)submit.textContent=label;};
+service.onchange=()=>{sync();updateBookingCta();};
+const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}sync();updateBookingCta();
 $('#name').maxLength=100;$('#phone').maxLength=30;$('#phone').pattern='[+()0-9 .-]{10,30}';
 const choice=$('#appointment-choice'),appointment=$('#appointment-fields'),date=$('#preferred-date');
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};

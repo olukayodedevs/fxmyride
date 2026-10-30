@@ -393,3 +393,88 @@ textarea:focus-visible {
 #lead-form .appointment-section{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
 #lead-form [hidden]{display:none!important}
 @media(max-width:380px){#lead-form .form-pair{grid-template-columns:1fr;gap:0}}
+
+
+/* Dedicated QR flyer landing page — intentionally no site navigation. */
+.flyer-page{background:#f6f5f1;color:#18211e;min-height:100vh}
+.flyer-container{width:min(1120px,calc(100% - 40px));margin:auto}
+.flyer-header{background:#fff;border-bottom:1px solid #e8e7e1}
+.flyer-header .flyer-container{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:88px}
+.flyer-header span{font-size:12px;font-weight:700;color:#59615d}
+.flyer-main{padding:68px 0 84px}
+.flyer-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:72px;align-items:start}
+.flyer-copy{padding-top:40px}
+.flyer-kicker{font-size:12px;font-weight:900;letter-spacing:2px;color:#b65316;margin:0 0 22px}
+.flyer-copy h1{font-size:clamp(46px,5.2vw,76px);line-height:1.03;letter-spacing:-3px;margin:0 0 24px}
+.flyer-copy h1 span{color:#b65316}
+.flyer-lead{font-size:19px;line-height:1.65;color:#4c5751;max-width:480px;margin:0 0 32px}
+.flyer-benefits{padding:0;list-style:none;display:grid;gap:16px;margin:0 0 32px}
+.flyer-benefits li{position:relative;padding-left:31px;font-weight:650;font-size:15px}
+.flyer-benefits li:before{content:'✓';position:absolute;left:0;top:0;background:#e1efe2;color:#216638;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:14px}
+.flyer-disclaimer{font-size:12px;color:#63716a;max-width:430px}
+.flyer-form-card{background:#fff;border:1px solid #e6e5de;border-radius:20px;padding:30px;box-shadow:0 20px 60px rgba(25,36,29,.07)}
+.flyer-form-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:20px;font-size:11px;font-weight:800;letter-spacing:1px;color:#66736b}
+.flyer-form-top strong{color:#b65316}
+.flyer-form-card .request-panel{padding:0;border:0;background:transparent;box-shadow:none;max-width:none;margin:0}
+.flyer-form-card .request-panel .eyebrow{display:none}
+.flyer-form-card .request-panel h2{font-size:30px;letter-spacing:-1px;margin:0 0 8px}
+.flyer-form-card .form-intro{margin:0 0 22px;color:#626e67}
+.flyer-form-card .btn.form-submit,.flyer-form-card .step-actions .btn:not(.outline){width:100%;background:#18211e;color:#fff;min-height:54px}
+.flyer-assurance{text-align:center;font-size:12px;color:#607067;margin:20px 0 0}
+.flyer-footer{max-width:1120px;width:calc(100% - 40px);margin:0 auto;padding:22px 0 30px;border-top:1px solid #dddcd6;display:flex;justify-content:space-between;gap:16px;color:#657168;font-size:12px}
+@media(max-width:850px){.flyer-main{padding:35px 0 55px}.flyer-layout{grid-template-columns:1fr;gap:26px;max-width:620px}.flyer-copy{padding-top:0}.flyer-copy h1{font-size:clamp(43px,9vw,60px)}.flyer-lead{font-size:16px;margin-bottom:20px}.flyer-benefits{gap:10px;margin-bottom:15px}.flyer-disclaimer{display:none}}
+@media(max-width:480px){.flyer-container{width:calc(100% - 28px)}.flyer-header .flyer-container{min-height:70px}.flyer-header span{font-size:10px}.flyer-form-card{padding:20px 16px;border-radius:15px}.flyer-copy h1{letter-spacing:-2px}.flyer-footer{width:calc(100% - 28px)}}
+
+/* Quiet mobile navigation: campaign landing pages intentionally have none. */
+@media(max-width:760px){
+  .mobile-bottom-nav{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid #e5e5e5;background:#fff;box-shadow:0 -2px 12px #0000000a;
+    font-size:12px;
+  }
+  .mobile-bottom-nav a{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;min-height:53px;padding:4px 2px;color:#73777c;
+    text-decoration:none;font-weight:500;line-height:1.2;text-align:center;
+    border-radius:8px;
+  }
+  .mobile-bottom-nav a svg{
+    width:23px;height:23px;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  }
+  .mobile-bottom-nav a[aria-current="page"]{color:#c92429;font-weight:700}
+  .mobile-bottom-nav a:hover,.mobile-bottom-nav a:focus-visible{color:#c92429}
+  .mobile-bottom-nav a:focus-visible{outline:2px solid #c92429;outline-offset:-2px}
+  .site-footer{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Vehicle-care package comparison */
+.oil-package-picker{border:1px solid #dfe2e5;border-radius:18px;padding:clamp(16px,3vw,28px);background:#fff;max-width:900px}
+.oil-package-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:20px}
+.oil-package-tabs button{cursor:pointer;border:1px solid #d6d9dc;border-radius:10px;padding:14px 8px;background:#f7f7f7;color:#42464a;font:inherit;font-weight:700}
+.oil-package-tabs button[aria-pressed="true"]{background:#25292d;color:#fff;border-color:#25292d}
+.oil-package-tabs button:focus-visible{outline:3px solid #c92429;outline-offset:3px}
+.oil-package-result h3{margin:0 0 10px}.oil-package-result p{max-width:65ch}
+.oil-package-result .btn{display:inline-flex;margin:12px 0}
+@media(max-width:420px){.oil-package-tabs button{font-size:13px;padding:12px 3px}}
+
+.service-guide{max-width:720px;padding:clamp(18px,3vw,28px);background:#fff;border:1px solid #e0e2e5;border-radius:16px}
+.service-guide label{display:block;font-weight:700;margin-bottom:12px}
+.service-guide select{width:100%;max-width:100%;padding:13px;border:1px solid #bcc3c9;border-radius:9px;background:#fff;color:#222}
+.service-guide p{margin:14px 0}.service-guide .btn{display:inline-flex}
+
+/* Oil package cards: fix price label collisions and prevent clipped details. */
+#packages .packages{align-items:stretch;grid-template-columns:repeat(3,minmax(0,1fr))}
+#packages .package{min-width:0;overflow-wrap:break-word;align-items:stretch}
+#packages .package h3{overflow-wrap:anywhere}
+#packages .package .price{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:14px 0 18px;line-height:1.15;letter-spacing:normal;min-width:0}
+#packages .package .price small{display:block;position:static;font-size:13px;line-height:1.4;font-weight:500;letter-spacing:normal;margin:0}
+#packages .package .price .price-amount{display:block;font-size:clamp(29px,3vw,43px);font-weight:800;line-height:1.15;letter-spacing:-1.3px;overflow-wrap:anywhere}
+#packages .package ul{padding:0;margin:12px 0 26px;list-style:none;flex:1;width:100%}
+#packages .package li{padding:12px 0;line-height:1.5;overflow-wrap:anywhere}
+#packages .package .btn{white-space:normal;text-align:center;min-height:52px;padding:12px 14px}
+@media(max-width:900px){#packages .packages{grid-template-columns:1fr;max-width:580px;margin-inline:auto}#packages .package{width:100%}#packages .package .price .price-amount{font-size:40px}}
+@media(min-width:761px) and (max-width:1100px){#packages .packages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.oil-compare-scroll{overflow-x:auto;max-width:100%}.oil-compare-table{border-collapse:collapse;width:100%;min-width:600px;text-align:center}.oil-compare-table th,.oil-compare-table td{padding:12px;border:1px solid #ddd}.oil-compare-table tbody th{text-align:left}.oil-compare-table thead,.oil-compare-table tfoot{background:#f5f5f5}.oil-compare-price{display:block;color:#c92429;font-weight:bold}.oil-compare-table .included{color:green}.oil-compare-table .excluded{color:#999;text-decoration:line-through}.oil-compare-mobile{display:none}.oil-compare-book{color:#c92429;font-weight:bold}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden}

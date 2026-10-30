@@ -20,6 +20,9 @@ const formTemplate=readFileSync(
 export const publicPaths=[
   '/',
   '/booknow',
+  '/booknow/tires',
+  '/booknow/oil-change',
+  '/booknow/battery',
   '/services',
   ...services.map(s=>'/services/'+s.slug),
   '/service-areas',
@@ -255,13 +258,69 @@ function shell(
   </footer>
 
   ${admin?'':`
-    <div class="mobile-bar">
-      ${callButton(s,s.phoneLive?s.mobileCallLabel:'Email us')}
-      ${link('/#request',s.mobileQuoteLabel,'btn')}
-    </div>
+    <nav class="mobile-bar mobile-bottom-nav" aria-label="Mobile quick navigation">
+      <a href="/" ${path==='/'?'aria-current="page"':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </a>
+      <a href="/services" ${path.startsWith('/services')?'aria-current="page"':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18a2.1 2.1 0 0 0 3 3l5.3-5.3a5 5 0 0 0 6.4-6.4l-3.1 3.1-3-3z"/></svg>
+        <span>Services</span>
+      </a>
+      <a href="/booknow" ${path==='/booknow'?'aria-current="page"':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg>
+        <span>Book Now</span>
+      </a>
+      <a href="${s.phoneLive?'tel:'+esc(s.phone.replace(/[^+\\d]/g,'')):'mailto:'+esc(s.email)}" ${s.phoneLive?'data-call':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.1 10a16 16 0 0 0 6.9 6.9l1.5-1.9a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2z"/></svg>
+        <span>${s.phoneLive?'Call Us':'Email Us'}</span>
+      </a>
+    </nav>
   `}
 </body>
 </html>`;
+}
+
+function expandedPackageItems(packages,index){
+  const current=packages[index]?.items||[];
+  const prior=index>0?expandedPackageItems(packages,index-1):[];
+  const inherited=current.some(item=>/^everything in (essential|complete)/i.test(item));
+  return inherited
+    ? [...prior,...current.filter(item=>!/^everything in (essential|complete)/i.test(item))]
+    : current;
+}
+
+function oilPackageComparison(s){
+  const packages=s.packages.slice(0,3);
+  const allItems=[...new Set(packages.flatMap((p,i)=>expandedPackageItems(packages,i)))];
+  const head=packages.map(p=>`
+    <th scope="col">
+      <strong>${esc(p.name)}</strong>
+      <span class="oil-compare-price">From ${Number(p.price).toFixed(2)} CAD</span>
+    </th>`).join('');
+  const rows=allItems.map(item=>`
+    <tr><th scope="row">${esc(item)}</th>
+    ${packages.map((p,i)=>{
+      const included=expandedPackageItems(packages,i).includes(item);
+      return `<td class="${included?'included':'excluded'}">
+        <span class="oil-compare-mark" aria-label="${included?'Included':'Not included'}">${included?'✓':'×'}</span>
+        <span class="oil-compare-mobile">${included?'Included':'Not included'}</span>
+      </td>`;
+    }).join('')}</tr>`).join('');
+  const actions=packages.map(p=>`
+    <td><a class="oil-compare-book" href="/booknow/oil-change?package=${encodeURIComponent(p.name)}">Choose ${esc(p.name.split(' ')[0])}</a></td>
+  `).join('');
+  return `
+    <div class="oil-compare-scroll" tabindex="0" role="region" aria-label="Oil change package comparison table">
+      <table class="oil-compare-table">
+        <caption class="visually-hidden">Included services and starting prices for all three oil change packages</caption>
+        <thead><tr><th scope="col">Included services</th>${head}</tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row">Request a package</th>${actions}</tr></tfoot>
+      </table>
+    </div>
+    <p class="small">A check means included in the listed package; a cross means not included. Prices are starting prices, not guaranteed quotes. Parts, compatibility, service scope and total cost are confirmed before booking.</p>
+  `;
 }
 
 export function packageCards(s){
@@ -285,13 +344,13 @@ export function packageCards(s){
               ${i===1?'<span class="badge">Recommended</span>':''}
               <h3>${esc(p.name)}</h3>
               <p>${esc(p.intro)}</p>
-              <p class="price">
-                <small>Starting at</small>
-                $${Number(p.price).toFixed(2)}
-                <small>CAD</small>
-              </p>
+              <div class="price" aria-label="Starting at ${Number(p.price).toFixed(2)} Canadian dollars">
+                <small class="price-from">Starting at</small>
+                <strong class="price-amount">${Number(p.price).toFixed(2)}</strong>
+                <small class="price-currency">CAD</small>
+              </div>
               <ul>
-                ${p.items.map(t=>`<li>${esc(t)}</li>`).join('')}
+                ${expandedPackageItems(s.packages,i).map(t=>`<li>${esc(t)}</li>`).join('')}
               </ul>
               ${link(
                 '/services/mobile-oil-change?package='+
@@ -675,6 +734,87 @@ function serviceDetail(x,s){
           'Everything in Complete, plus spark plug replacement. Suitability, parts and maintenance timing depend on the vehicle; this is not a fixed replacement interval for every car.'
         ]
       ])
+    )+detailSection(
+      'Compare your oil change packages',
+      'See exactly what each package includes.',
+      oilPackageComparison(s)
+    )+detailSection(
+      'What goes into an oil change',
+      'More than just draining old oil.',
+      `
+        <p class="detail-intro">Your engine needs the correct oil grade, the right quantity and a compatible filter. We use your vehicle details to confirm the appropriate service before the appointment.</p>
+      `+detailCards([
+        [
+          'Engine oil',
+          'The right specification',
+          'Oil viscosity and manufacturer requirements vary by engine. We confirm the correct specification and quantity rather than assuming one oil suits every vehicle.'
+        ],
+        [
+          'Oil filter',
+          'A compatible replacement',
+          'The oil filter is replaced as part of the Essential package. Filter design and access vary by vehicle, so we check the correct part in advance.'
+        ],
+        [
+          'Routine checks',
+          'Useful observations',
+          'Essential includes a fluid-level inspection, tire-pressure check and basic visual inspection. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
+        ]
+      ])
+    )+detailSection(
+      'When to plan your next service',
+      'Follow your vehicle, not a one-size-fits-all schedule.',
+      `
+        <div class="detail-split">
+          <article class="detail-card">
+            <h3>Check your maintenance schedule</h3>
+            <p>Your owner's manual or vehicle maintenance reminder is the best starting point for oil-change timing. The interval depends on the engine, approved oil and driving conditions.</p>
+            <p>Frequent short trips, stop-and-go driving and other severe-use conditions can change the recommended schedule. Share your mileage and any dashboard reminder when requesting service.</p>
+          </article>
+          <article class="detail-card">
+            <h3>Signs worth mentioning</h3>
+            ${detailList([
+              'An oil-change or maintenance reminder on the dashboard.',
+              'You are unsure when the oil or filter was last changed.',
+              'You recently purchased a used vehicle with limited service records.',
+              'You have noticed a leak, unusual noise or warning light; these may need diagnosis rather than a routine oil change.'
+            ])}
+          </article>
+        </div>
+      `
+    )+detailSection(
+      'Compare your options',
+      'Choose the work your vehicle actually needs.',
+      `
+        <p class="detail-intro">Not every filter or spark plug needs replacement at every oil change. Use these packages as a starting point and tell us about recent maintenance so we can avoid quoting unnecessary work.</p>
+        `+detailCards([
+          [
+            'Essential',
+            'For routine oil maintenance',
+            'Choose this when your main goal is fresh engine oil and an oil filter, along with the included basic checks.'
+          ],
+          [
+            'Complete',
+            'When filters are due',
+            'Ask about this option if your engine air filter and cabin air filter are due according to the maintenance schedule or their condition.'
+          ],
+          [
+            'Major',
+            'When spark plugs are due',
+            'This option adds spark plug service. We confirm the manufacturer interval, engine type and parts before recommending it.'
+          ]
+        ])+`
+        <p class="detail-intro"><a class="btn" href="/booknow/oil-change">Request my oil change</a></p>
+      `
+    )+detailSection(
+      'How mobile service works',
+      'Three steps, no shop waiting room.',
+      `
+        `+detailCards([
+          ['1. Tell us about your car','Send a service request','Choose your preferred package and share your vehicle and location details.'],
+          ['2. Confirm the details','Agree on a quote and time','We confirm vehicle compatibility, service scope, price and a suitable appointment window.'],
+          ['3. We come to you','Service at an approved location','Have the vehicle accessible at the agreed location. The technician performs the confirmed work.']
+        ])+`
+      `
     )+detailSection(
       'Understand your quote',
       'Why the starting price can vary.',
@@ -1121,44 +1261,107 @@ function contactDetail(s){
   );
 }
 
-function flyerBookingPage(s){
-  const title='Request Mobile Auto Service';
-  const description='Request mobile oil changes, tire service or battery assistance in Kitchener, Waterloo and Cambridge.';
+const bookingCampaigns={
+  '/booknow':{
+    title:'Book Mobile Auto Service',
+    description:'Request convenient mobile auto care in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE AUTO CARE, AT YOUR LOCATION',
+    headline:'Your car.',
+    highlight:'Your schedule.',
+    lead:'Oil changes, tire service and battery help at your location. Tell us what you need and we’ll help arrange the right service.',
+    benefits:['Service at your home or workplace','Oil changes, tire services and battery assistance','Serving Kitchener, Waterloo & Cambridge'],
+    service:''
+  },
+  '/booknow/tires':{
+    title:'Book Mobile Tire Service',
+    description:'Request convenient mobile tire service in Kitchener, Waterloo and Cambridge.',
+    kicker:'TIRE SERVICE, AT YOUR LOCATION',
+    headline:'Your tires.',
+    highlight:'Your driveway.',
+    lead:'Skip the trip to the shop. Tell us what your vehicle needs and we’ll help arrange convenient mobile tire service.',
+    benefits:['Service at your home or workplace','Seasonal tire changes, mounting & balancing enquiries','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Tire'
+  },
+  '/booknow/oil-change':{
+    title:'Book a Mobile Oil Change',
+    description:'Request a mobile oil change at your home or workplace in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE OIL CHANGES',
+    headline:'Fresh oil.',
+    highlight:'No shop visit.',
+    lead:'Make your next oil change more convenient. Tell us about your vehicle and we’ll help arrange service at your location.',
+    benefits:['Oil changes at your home or workplace','Choose a package or ask us to help','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Oil Change'
+  },
+  '/booknow/battery':{
+    title:'Get Mobile Battery Help',
+    description:'Request mobile battery assistance in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE BATTERY ASSISTANCE',
+    headline:'Battery trouble?',
+    highlight:'We can help.',
+    lead:'Tell us what’s happening with your vehicle. We’ll contact you to discuss battery assistance and available service options.',
+    benefits:['Battery boost and replacement enquiries','Help at home, work or another accessible location','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Battery'
+  }
+};
+
+function flyerBookingPage(s,path){
+  const campaign=bookingCampaigns[path];
+  if(!campaign)return null;
+  const selected=campaign.service;
+  const bookingForm=form()
+    .replace(
+      selected?'<option value="'+selected+'">':'<option value="">',
+      selected?'<option value="'+selected+'" selected>':'<option value="" selected>'
+    )
+    .replace('<h2>Request your callback.</h2>','<h2>Tell us about your vehicle.</h2>')
+    .replace('<p class="form-intro">A few details now. The right service next.</p>','<p class="form-intro">A few quick details and we’ll help arrange your service.</p>');
   return `<!doctype html>
 <html lang="en-CA" data-theme="${esc(s.theme)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${esc(title)} | FxMyRide</title>
-  <meta name="description" content="${esc(description)}">
+  <title>${esc(campaign.title)} | FxMyRide</title>
+  <meta name="description" content="${esc(campaign.description)}">
   <meta name="robots" content="noindex,follow">
-  <link rel="canonical" href="${esc(config.url+'/booknow')}">
+  <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <script src="/site.js" defer></script>
 </head>
-<body>
+<body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
-  <main id="main" class="section wrap">
-    <div class="request-panel" style="max-width:640px;margin:0 auto">
-      <div class="heading">
-        <img src="/logo-black.svg" alt="FxMyRide" width="160" height="40">
+  <header class="flyer-header">
+    <div class="flyer-container">
+      <img src="/logo-black.svg" alt="FxMyRide" width="170" height="44">
+      <span>Mobile auto care · KWC</span>
+    </div>
+  </header>
+  <main id="main" class="flyer-main">
+    <div class="flyer-container flyer-layout">
+      <section class="flyer-copy" aria-labelledby="flyer-heading">
+        <p class="flyer-kicker">${esc(campaign.kicker)}</p>
+        <h1 id="flyer-heading">${esc(campaign.headline)}<br><span>${esc(campaign.highlight)}</span></h1>
+        <p class="flyer-lead">${esc(campaign.lead)}</p>
+        <ul class="flyer-benefits">
+          ${campaign.benefits.map(item=>`<li>${esc(item)}</li>`).join('')}
+        </ul>
+        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking.${selected==='Battery'?' Battery enquiries are not emergency dispatch.':''}</p>
+      </section>
+      <div class="flyer-form-card">
+        <div class="flyer-form-top"><span>START HERE</span><strong>Step 1 of 2</strong></div>
+        ${bookingForm}
+        <p class="flyer-assurance">No payment required to request service.</p>
       </div>
-      <p class="eyebrow">Mobile auto care · Kitchener, Waterloo & Cambridge</p>
-      <h1>Car service at your doorstep.</h1>
-      <p class="lead">Oil changes, tire service and battery assistance. Tell us what you need and we'll contact you to confirm the details.</p>
-      ${form()}
-      <p class="small">Submitting this form requests a callback, not a confirmed booking. No payment required.</p>
-      <p class="small"><a href="/privacy">Privacy policy</a> · <a href="/booking-cancellation">Booking terms</a></p>
     </div>
   </main>
+  <footer class="flyer-footer"><span>© ${new Date().getFullYear()} FxMyRide</span><span><a href="/privacy">Privacy</a> · <a href="/booking-cancellation">Booking terms</a></span></footer>
 </body>
 </html>`;
 }
 
 export function publicPage(path,db){
   const s=settings(db);
-  if(path==='/booknow')return flyerBookingPage(s);
+  if(Object.hasOwn(bookingCampaigns,path))return flyerBookingPage(s,path);
 
   const posts=db.prepare(
     'SELECT * FROM posts ORDER BY COALESCE(publish_at,created_at) DESC'
@@ -1200,7 +1403,24 @@ export function publicPage(path,db){
           Choose your service below.
         </p>
       </div>
-    `+serviceCards(s)+packageCards(s)+visitSteps()+nextStep(
+    `+detailSection(
+      'Not sure where to start?',
+      'Find the right service request.',
+      `
+        <div class="service-guide">
+          <label for="service-guide-issue">What do you need help with?</label>
+          <select id="service-guide-issue">
+            <option value="">Choose what best describes your situation</option>
+            <option value="oil">Routine oil or filter maintenance</option>
+            <option value="tires">Seasonal tires, mounting or balancing</option>
+            <option value="battery">Car will not start or battery concern</option>
+            <option value="unsure">Not sure — I would like advice</option>
+          </select>
+          <p id="service-guide-result" role="status" aria-live="polite">Choose an option to see where to start. This guide does not diagnose vehicle problems.</p>
+          <a id="service-guide-link" class="btn" href="/booknow">Request service</a>
+        </div>
+      `
+    )+serviceCards(s)+packageCards(s)+visitSteps()+nextStep(
       'Not sure which service to choose?',
       '/contact'
     );
