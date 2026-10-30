@@ -186,6 +186,40 @@ if(route==='crm'){
   }catch(e){db.exec('ROLLBACK');throw e;}
   return {ok:true,count};
  }
+ if(action==='create_customer_from_request'){
+  const lead=db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(String(d.lead_id||''));
+  if(!lead)fail('Service request not found.',404);
+  if(lead.status==='incomplete')fail('Finish the service request before creating a customer.',409);
+  let info={};try{info=JSON.parse(lead.details||'{}');}catch{}
+  const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
+  const phone=norm(lead.phone),email=String(lead.email||'').trim().toLowerCase();
+  const customers=db.prepare('SELECT * FROM customers WHERE deleted_at IS NULL').all();
+  let customer=customers.find(c=>phone&&norm(c.phone)===phone)||customers.find(c=>email&&String(c.email||'').toLowerCase()===email);
+  if(customer?.archived_at)fail('A matching customer is archived. Restore the profile first.',409);
+  const prior=db.prepare('SELECT * FROM work_orders WHERE lead_id=?').get(lead.id);
+  if(prior)return {ok:true,customer_id:prior.customer_id,work_order_id:prior.id,existing:true};
+  const year=String(info['vehicle-year']||info.year||'').trim();
+  const make=String(info['vehicle-make']||info.make||'').trim();
+  const model=String(info['vehicle-model']||info.model||'').trim();
+  const validVehicle=/^\\d{4}$/.test(year)&&+year>=1900&&+year<=new Date().getFullYear()+2&&make&&model;
+  const notes=[info.unit?'Unit: '+info.unit:'',info.apartment?'Apartment: '+info.apartment:'',info['preferred-time']?'Preferred time: '+info['preferred-time']:'',info['tire-size']?'Tire size: '+info['tire-size']:''].filter(Boolean).join(' | ').slice(0,2000);
+  const customerId=customer?.id||randomUUID(),jobId=randomUUID();
+  let vehicleId=null;
+  db.exec('BEGIN');try{
+   if(!customer)db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city) VALUES(?,?,?,?,?,?,?,?,?)').run(customerId,lead.name,lead.phone,lead.email||'',notes,now,now,String(info.address||'').slice(0,250),String(lead.city||'').slice(0,100));
+   if(validVehicle){
+    const existing=db.prepare('SELECT id FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) LIMIT 1').get(customerId,year,make,model);
+    vehicleId=existing?.id||randomUUID();
+    if(!existing)db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,notes,created_at) VALUES(?,?,?,?,?,?,?)').run(vehicleId,customerId,year,make.slice(0,100),model.slice(0,100),notes,now);
+   }
+   const title=(String(info['tire-service']||lead.service||'Service')+' — '+lead.name).slice(0,150);
+   const description=['Imported from service request '+lead.id,info['tire-service']||'',info.notes||'',lead.notes||'',notes].filter(Boolean).join('\\n').slice(0,5000);
+   db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)').run(jobId,customerId,vehicleId,lead.id,title,'draft',description,now,now);
+   audit('request.customer_created',lead.id);
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,customer_id:customerId,vehicle_id:vehicleId,work_order_id:jobId,existing:!!customer};
+ }
  if(action==='convert'){
   const l=db.prepare('SELECT * FROM leads WHERE id=?').get(d.lead_id);if(!l)fail('Service request not found.',404);
   const existing=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(l.id);if(existing)return {ok:true,id:existing.id,existing:true};
