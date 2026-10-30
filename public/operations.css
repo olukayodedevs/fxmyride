@@ -118,3 +118,12 @@
 .admin-app #crm-list table td,.admin-app .lead-dashboard table td{border-bottom:1px solid #edf0f4;font-size:12px}
 .admin-app #crm-list table tr:hover td,.admin-app .lead-dashboard table tr:hover td{background:#fafbfe}
 @media(max-width:700px){.admin-app .lead-dashboard .lead-page-title{padding:22px}.admin-app .calendar-cell{min-height:76px;padding:4px}.admin-app .calendar-event{font-size:9px;padding:3px}.admin-app .lead-dashboard .lead-toolbar{padding:13px}}
+
+.admin-app .ops-token-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.admin-app .ops-token{border:1px solid #dce5f1;background:#f0f5fb;color:#285d86;border-radius:8px;padding:7px 10px;font:inherit;font-size:11px;font-weight:750;cursor:pointer;transition:background .15s,transform .15s}
+.admin-app .ops-token:hover{background:#e2edf9;transform:translateY(-1px)}
+.admin-app .ops-token:focus-visible{outline:3px solid #bbd4ee}
+.admin-app .ops a.ops-btn{display:inline-flex;text-decoration:none;align-items:center;justify-content:center}
+.admin-app .ops a.ops-btn:hover{text-decoration:none}
+.admin-app .ops-form textarea{line-height:1.65;resize:vertical}
+.admin-app .ops-form .ops-wide{grid-column:1/-1}
