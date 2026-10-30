@@ -116,8 +116,9 @@ function shell(
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
+  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=saas-20261030">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=menu-dismiss-20261030" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=saas-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
