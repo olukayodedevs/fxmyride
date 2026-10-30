@@ -1,4 +1,4 @@
-(()=>{const $=s=>document.querySelector(s);const theme=t=>{if(!['orange','red','yellow'].includes(t))return;document.documentElement.dataset.theme=t;document.body.dataset.theme=t;document.querySelectorAll('button[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===t)));};try{theme(document.documentElement.dataset.theme);}catch{}document.querySelectorAll('button[data-theme]').forEach(b=>b.onclick=()=>theme(b.dataset.theme));
+(()=>{const $=s=>document.querySelector(s);document.documentElement.dataset.theme='red';document.body.dataset.theme='red';
 const intro=$('#intro');if(intro&&!matchMedia('(prefers-reduced-motion: reduce)').matches){try{if(!sessionStorage.getItem('fx-intro-seen')){intro.classList.add('play');sessionStorage.setItem('fx-intro-seen','1');}}catch{}setTimeout(()=>intro.remove(),1100);}
 document.querySelectorAll('[data-call]').forEach(a=>a.addEventListener('click',()=>{fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'phone_click'}),keepalive:true}).catch(()=>{});}));
 // Set up navigation before the callback-form code.
