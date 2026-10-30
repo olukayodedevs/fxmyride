@@ -97,7 +97,7 @@ if(route==='finance'){
   const i=db.prepare('SELECT * FROM invoices WHERE id=?').get(d.id);if(!i)fail('Invoice not found.',404);
   if(!['draft','sent','void'].includes(d.status))fail('Invalid invoice status.');
   if(db.prepare("SELECT id FROM payment_records WHERE invoice_id=? AND status='received'").get(i.id))fail('Cannot change status of an invoice with received payments.');
-  db.prepare('UPDATE invoices SET status=?,updated_at=? WHERE id=?').run(d.status,now,i.id);audit('invoice.status',i.id);return {ok:true};
+  db.prepare('UPDATE invoices SET status=?,updated_at=? WHERE id=?').run(d.status,now,i.id);db.prepare('DELETE FROM invoice_pdf_cache WHERE invoice_id=?').run(i.id);audit('invoice.status',i.id);return {ok:true};
  }
  if(action==='payment'){
   const i=db.prepare('SELECT * FROM invoices WHERE id=?').get(d.invoice_id);if(!i||i.status==='void')fail('Choose an active invoice.');
@@ -106,7 +106,7 @@ if(route==='finance'){
   if(d.amount_cents>i.total_cents-paid)fail('Payment exceeds the outstanding invoice balance.');
   const provider=String(d.provider||'').trim(),reference=String(d.provider_reference||'').trim();
   if(!['cash','etransfer','card','cheque','other'].includes(provider)||reference.length>150)fail('Choose a payment method.');
-  const id=randomUUID();db.prepare('INSERT INTO payment_records(id,invoice_id,provider,provider_reference,status,amount_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(id,i.id,provider,reference,'received',d.amount_cents,now,now);audit('payment.recorded',id);return {ok:true,id};
+  const id=randomUUID();db.prepare('INSERT INTO payment_records(id,invoice_id,provider,provider_reference,status,amount_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(id,i.id,provider,reference,'received',d.amount_cents,now,now);db.prepare('DELETE FROM invoice_pdf_cache WHERE invoice_id=?').run(i.id);audit('payment.recorded',id);return {ok:true,id};
  }
  fail('Unknown finance action.');
 }
