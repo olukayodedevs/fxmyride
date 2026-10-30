@@ -756,3 +756,24 @@ body:has(.admin-app) .skip:focus{z-index:100}
 @media(max-width:1100px){.admin-app .crm-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.admin-app .crm-record{flex-wrap:wrap;gap:11px;padding:14px}.admin-app .crm-record-main{flex-basis:calc(100% - 60px)}.admin-app .crm-record-amount{margin-left:53px}.admin-app .crm-record .btn.outline{margin-left:auto}.admin-app .crm-finance-intro{align-items:flex-start;flex-direction:column}.admin-app #crm-detail>.crm-detail{padding:20px}.admin-app .crm-detail form .row{grid-template-columns:1fr}.admin-app .crm-profile-head{gap:12px}.admin-app .crm-avatar{width:48px;height:48px;border-radius:13px;font-size:20px}.admin-app .crm-profile-head h2{font-size:22px}}
 @media(max-width:440px){.admin-app .crm-summary{gap:9px}.admin-app .crm-summary .panel{padding:14px;min-height:90px}.admin-app .crm-summary strong{font-size:25px}.admin-app .crm-record-amount{font-size:13px}.admin-app .crm-record .btn.outline{font-size:11px}.admin-app #crm-detail>.crm-detail{padding:15px}.admin-app .crm-detail form{padding:15px}}
+
+/* Guided customer profile navigation */
+.admin-app .crm-step-nav{display:flex;align-items:stretch;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-bottom:1px solid #e4e9ef;padding:5px 0 15px;margin:0 0 25px;position:relative}
+.admin-app .crm-step-tab{display:flex;align-items:center;justify-content:center;gap:9px;flex:1 0 auto;min-width:112px;border:1px solid transparent;background:transparent;color:#718092;border-radius:10px;padding:11px 12px;font-size:12px;font-weight:800;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.admin-app .crm-step-tab:hover{background:#f4f6f9;color:#263343}
+.admin-app .crm-step-tab.is-active{background:#fff2f2;border-color:#f0d5d7;color:#a72630}
+.admin-app .crm-step-number{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;background:#edf0f4;color:#687586;font-size:11px}
+.admin-app .crm-step-tab.is-active .crm-step-number{background:#b82b35;color:white}
+.admin-app .crm-step-panel[hidden]{display:none!important}
+.admin-app .crm-step-panel{animation:crmStepEnter .16s ease}
+.admin-app .crm-step-panel>h3:first-child{margin:0 0 18px;padding:0;border:0;font-size:19px;font-weight:850;letter-spacing:-.03em}
+.admin-app .crm-step-panel>p{font-size:13px;color:#6f7c8b}
+.admin-app .crm-step-panel>form{border:1px solid #e6eaf0;border-radius:14px;background:#fafbfd;padding:22px;margin:14px 0 20px}
+.admin-app .crm-step-panel>.table-wrap{margin:15px 0 22px}
+.admin-app .crm-step-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:28px;padding-top:22px;border-top:1px solid #e8edf2}
+.admin-app .crm-step-actions .btn{min-width:115px}
+.admin-app .crm-step-panel:has(#crm-finance) #crm-finance{margin:0}
+.admin-app .crm-detail{scroll-margin-top:20px}
+@keyframes crmStepEnter{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:750px){.admin-app .crm-step-tab{flex:0 0 auto;min-width:103px;padding:10px}.admin-app .crm-step-nav{margin-bottom:18px}.admin-app .crm-step-panel>form{padding:15px}}
+@media(prefers-reduced-motion:reduce){.admin-app .crm-step-panel{animation:none}}
