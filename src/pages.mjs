@@ -1345,7 +1345,20 @@ export function publicPage(path,db){
       .replace('{{CALL_BUTTON}}',callButton(s))
       .replace('{{FORM}}',form())
       .replace('{{SERVICES}}',serviceCards(s))
-      .replace('{{PACKAGES}}',packageCards(s))
+      .replace('{{PACKAGES}}',`
+        <section class="section package-section" id="packages">
+          <div class="wrap">
+            <div class="heading">
+              <div>
+                <p class="eyebrow">Oil changes & maintenance</p>
+                <h2>Compare oil change packages.</h2>
+              </div>
+              <p>See starting prices and what's included. We'll confirm the right package and full quote for your vehicle.</p>
+            </div>
+            ${oilPackageComparison(s)}
+          </div>
+        </section>
+      `)
       .replace('{{REVIEWS}}',reviews(db,s));
   }
 
