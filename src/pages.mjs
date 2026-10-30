@@ -1706,7 +1706,9 @@ export function adminPage(s={}){
     'Private FxMyRide management.',
     `
       <section class="admin-app admin">
+        <div class="admin-menu-backdrop" id="admin-menu-backdrop" hidden></div>
         <aside class="admin-sidebar" id="admin-sidebar">
+          <button type="button" class="admin-sidebar-close" id="admin-sidebar-close" aria-label="Close navigation menu">✕ <span>Close menu</span></button>
           <div class="admin-brand"><span class="admin-brand-icon">F<span>×</span></span><div><strong>FxMyRide</strong><small>BUSINESS MANAGER</small></div></div>
           <div class="admin-nav-heading">WORKSPACE</div>
           <nav class="admin-tabs" id="admin-tabs" aria-label="Dashboard sections"></nav>
