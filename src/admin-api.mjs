@@ -51,9 +51,9 @@ if(route==='leads'){
  audit('lead.updated',d.id);return {ok:true};
 }
 if(route==='finance'){
- check('leads.view');
+ check('finance.view');
  if(method==='GET')return {estimates:db.prepare('SELECT * FROM estimates ORDER BY created_at DESC LIMIT 2000').all(),invoices:db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 2000').all(),payments:db.prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 3000').all()};
- check('leads.edit');
+ check('finance.manage');
  const now=Date.now(),action=String(d.action||'');
  const money=x=>Number.isSafeInteger(x)&&x>=0&&x<=100000000;
  if(action==='estimate'){
@@ -328,10 +328,10 @@ if(route==='crm'){
  fail('Unknown customer action.');
 }
 if(route==='message-templates'){
- check('leads.view');
+ check('communications.view');
  const allowed=['customer_name','customer_email','customer_phone','service_location','job_title','job_price','invoice_number','invoice_total','invoice_balance','appointment_date','appointment_time','vehicle','company_name'];
  if(method==='GET')return {templates:db.prepare('SELECT * FROM message_templates ORDER BY updated_at DESC LIMIT 1000').all(),parameters:allowed};
- check('leads.edit');
+ check('communications.manage');
  const action=String(d.action||'save');
  if(action==='delete'){
   if(!db.prepare('DELETE FROM message_templates WHERE id=?').run(String(d.id||'')).changes)fail('Template not found.',404);
@@ -349,8 +349,14 @@ if(route==='message-templates'){
  audit('message_template.saved',id);return {ok:true,id};
 }
 if(route==='operations'){
- check('leads.view');
- const now=Date.now(),action=String(d?.action||'');
+ const view=query?.get('view')||'overview';
+ const action=String(d?.action||'');
+ const viewPermission={overview:'reports.view',reports:'reports.view',dispatch:'dispatch.view',inventory:'inventory.view',communications:'communications.view',automation:'communications.view'};
+ if(method==='GET'){check(viewPermission[view]||'leads.view');}
+ else if(action.startsWith('communication_')||action.startsWith('automation_'))check(action==='automation_rule'||action==='automation_generate_drafts'?'communications.automations':'communications.manage');
+ else if(action.startsWith('inventory_'))check('inventory.manage');
+ else if(action.includes('dispatch')||action.includes('assignment'))check('dispatch.manage');
+ else const now=Date.now(),action=String(d?.action||'');
  if(method==='GET'){
   const view=query?.get('view')||'overview';
   if(view==='overview'||view==='reports'){
