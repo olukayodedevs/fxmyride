@@ -327,6 +327,54 @@ if(route==='crm'){
  }
  fail('Unknown customer action.');
 }
+if(route==='operations'){
+ check('leads.view');
+ const now=Date.now(),action=String(d?.action||'');
+ if(method==='GET'){
+  const view=query?.get('view')||'overview';
+  if(view==='overview'||view==='reports'){
+   const count=sql=>db.prepare(sql).get().n;
+   const jobs=db.prepare('SELECT status,COUNT(*) n FROM work_orders GROUP BY status').all();
+   const invoices=db.prepare("SELECT i.id,i.total_cents,i.status,COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) paid_cents FROM invoices i").all();
+   const payments=db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM payment_records WHERE status='received'").get().n;
+   const byService=db.prepare('SELECT title,COUNT(*) jobs FROM work_orders GROUP BY title ORDER BY jobs DESC LIMIT 15').all();
+   return {jobs,byService,payments_cents:payments,outstanding_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+Math.max(0,i.total_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+i.total_cents,0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
+  }
+  if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
+  if(view==='inventory')return {items:db.prepare('SELECT * FROM inventory_items ORDER BY name LIMIT 2000').all(),usage:db.prepare('SELECT * FROM inventory_usage ORDER BY created_at DESC LIMIT 500').all()};
+  if(view==='communications')return db.prepare('SELECT o.*,c.name customer_name FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id ORDER BY o.created_at DESC LIMIT 1000').all();
+  fail('Unknown operations view.');
+ }
+ if(method!=='POST')fail('Method not allowed.',405);
+ check('leads.edit');
+ if(action==='inventory_item'){
+  const name=String(d.name||'').trim(),sku=String(d.sku||'').trim(),qty=Number(d.quantity),level=Number(d.reorder_level),cost=Number(d.unit_cost_cents);
+  if(!name||name.length>150||!sku||sku.length>80||![qty,level,cost].every(x=>Number.isSafeInteger(x)&&x>=0)||qty>1000000||level>1000000||cost>100000000)fail('Check inventory item details.');
+  const id=String(d.id||randomUUID());
+  if(d.id&&!db.prepare('SELECT id FROM inventory_items WHERE id=?').get(id))fail('Inventory item not found.',404);
+  db.prepare('INSERT INTO inventory_items(id,sku,name,quantity,reorder_level,unit_cost_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET sku=excluded.sku,name=excluded.name,quantity=excluded.quantity,reorder_level=excluded.reorder_level,unit_cost_cents=excluded.unit_cost_cents,updated_at=excluded.updated_at').run(id,sku,name,qty,level,cost,now,now);
+  audit('inventory.item_saved',id);return {ok:true,id};
+ }
+ if(action==='inventory_use'){
+  const item=db.prepare('SELECT * FROM inventory_items WHERE id=?').get(d.item_id),job=db.prepare('SELECT id FROM work_orders WHERE id=?').get(d.work_order_id),qty=Number(d.quantity);
+  if(!item||!job)fail('Choose a valid item and work order.',404);
+  if(!Number.isSafeInteger(qty)||qty<1||qty>100000)fail('Enter a valid quantity.');
+  const id=randomUUID();db.exec('BEGIN');try{
+   if(!db.prepare('UPDATE inventory_items SET quantity=quantity-?,updated_at=? WHERE id=? AND quantity>=?').run(qty,now,item.id,qty).changes)fail('Not enough inventory in stock.',409);
+   db.prepare('INSERT INTO inventory_usage(id,work_order_id,item_id,quantity,unit_cost_cents,created_at) VALUES(?,?,?,?,?,?)').run(id,job.id,item.id,qty,item.unit_cost_cents,now);
+   audit('inventory.used',job.id);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,id};
+ }
+ if(action==='communication_draft'){
+  const customer=db.prepare('SELECT id FROM customers WHERE id=? AND deleted_at IS NULL').get(d.customer_id),channel=String(d.channel||''),template=String(d.template_key||'');
+  if(!customer)fail('Choose a customer.',404);
+  if(!['email','sms'].includes(channel)||!['appointment_confirmation','appointment_reminder','estimate_followup','service_completed','custom'].includes(template))fail('Invalid message template.');
+  const message=String(d.message||'').trim();if(!message||message.length>3000)fail('Message must be 1–3,000 characters.');
+  const id=randomUUID();db.prepare("INSERT INTO notification_outbox(id,customer_id,channel,template_key,payload_json,status,consent_recorded,created_at,updated_at) VALUES(?,?,?,?,?,'draft',0,?,?)").run(id,customer.id,channel,template,JSON.stringify({message}),now,now);
+  audit('communication.drafted',id);return {ok:true,id};
+ }
+ fail('Unknown operations action.');
+}
 if(route==='metrics'){check('leads.view');return db.prepare('SELECT * FROM metrics ORDER BY day DESC LIMIT 180').all();}
 if(route==='bookings'){check('bookings.manage');if(method==='GET')return db.prepare('SELECT * FROM bookings ORDER BY start_at DESC LIMIT 1000').all();if(typeof d.title!=='string'||d.title.length<2||d.title.length>150||!Number.isFinite(d.start_at)||!Number.isFinite(d.end_at)||d.end_at<=d.start_at||!['job','block'].includes(d.kind)||!['confirmed','completed','cancelled'].includes(d.status))fail('Enter a title and valid start/end times.');if(d.status!=='cancelled'&&db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(d.id||'',d.end_at,d.start_at))fail('This overlaps another booking or blocked time.',409);const id=d.id||randomUUID();db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,lead_id=excluded.lead_id,start_at=excluded.start_at,end_at=excluded.end_at,kind=excluded.kind,status=excluded.status,notes=excluded.notes').run(id,d.title,String(d.lead_id||'').slice(0,100),d.start_at,d.end_at,d.kind,d.status,String(d.notes||'').slice(0,3000));audit('booking.saved',id);return {ok:true,id};}
 if(route==='posts'){
