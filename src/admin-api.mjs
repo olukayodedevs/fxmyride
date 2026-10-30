@@ -489,9 +489,10 @@ if(route==='business-preferences'){
   jobs:{default_priority:['normal','high','urgent'],require_completion_notes:[false,true],require_completion_checklist:[false,true]},
   customers:{duplicate_phone_warning:[false,true],require_email:[false,true],archive_retention_days:[30,90,180,365]},
   inventory:{default_reorder_level:[1,2,5,10,20],low_stock_alerts:[false,true],stock_adjustment_approval:[false,true]},
-  billing:{currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]}
+  billing:{currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]},
+  documents:{invoice_pdf_cache_days:[1,7,30,90]}
  };
- const defaults={scheduling:{timezone:'America/Toronto',week_start:'monday',booking_buffer_minutes:15,default_job_minutes:60},jobs:{default_priority:'normal',require_completion_notes:false,require_completion_checklist:false},customers:{duplicate_phone_warning:true,require_email:false,archive_retention_days:90},inventory:{default_reorder_level:5,low_stock_alerts:true,stock_adjustment_approval:false},billing:{currency:'CAD',estimate_valid_days:30,payment_terms_days:14,default_labour_rate_cents:10000}};
+ const defaults={scheduling:{timezone:'America/Toronto',week_start:'monday',booking_buffer_minutes:15,default_job_minutes:60},jobs:{default_priority:'normal',require_completion_notes:false,require_completion_checklist:false},customers:{duplicate_phone_warning:true,require_email:false,archive_retention_days:90},inventory:{default_reorder_level:5,low_stock_alerts:true,stock_adjustment_approval:false},billing:{currency:'CAD',estimate_valid_days:30,payment_terms_days:14,default_labour_rate_cents:10000},documents:{invoice_pdf_cache_days:30}};
  const read=()=>Object.fromEntries(Object.keys(definitions).map(group=>{let saved={};try{saved=JSON.parse(db.prepare('SELECT value FROM settings WHERE key=?').get('business_preferences.'+group)?.value||'{}');}catch{}return [group,Object.fromEntries(Object.keys(definitions[group]).map(key=>[key,definitions[group][key].includes(saved[key])?saved[key]:defaults[group][key]]))];}));
  if(method==='GET')return {preferences:read(),operational_enforcement:false};
  if(method!=='POST')fail('Method not allowed.',405);
