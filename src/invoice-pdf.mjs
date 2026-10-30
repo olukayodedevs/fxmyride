@@ -6,7 +6,7 @@ const dollars=n=>'$'+(Number(n||0)/100).toFixed(2);
 const split=(value,max=78)=>{const words=safe(value).split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}if(word.length>max){if(line){out.push(line);line='';}for(let k=0;k<word.length;k+=max)out.push(word.slice(k,k+max));}else line+=(line?' ':'')+word;}if(line)out.push(line);return out.length?out:[''];};
 export function invoicePdf({invoice,customer,vehicle,job,payments=[]}){
  const lines=JSON.parse(invoice.lines_json||'[]');const items=Array.isArray(lines)?lines:lines.items||[];
- const received=payments.reduce((n,p)=>n+Number(p.amount_cents||0),0);
+ const received=payments.filter(p=>p.status==='received').reduce((n,p)=>n+Number(p.amount_cents||0),0);
  const balance=Math.max(0,invoice.total_cents-received);
  const invoiceNo='FX-'+invoice.id.slice(0,8).toUpperCase();
  const pages=[];let cmds=[],y=0;
