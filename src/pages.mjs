@@ -20,6 +20,9 @@ const formTemplate=readFileSync(
 export const publicPaths=[
   '/',
   '/booknow',
+  '/booknow/tires',
+  '/booknow/oil-change',
+  '/booknow/battery',
   '/services',
   ...services.map(s=>'/services/'+s.slug),
   '/service-areas',
@@ -1121,9 +1124,58 @@ function contactDetail(s){
   );
 }
 
-function flyerBookingPage(s){
-  const bookingForm=form('Tire')
-    .replace('<option value="Tire">Tire Service</option>','<option value="Tire" selected>Tire Service</option>')
+const bookingCampaigns={
+  '/booknow':{
+    title:'Book Mobile Auto Service',
+    description:'Request convenient mobile auto care in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE AUTO CARE, AT YOUR LOCATION',
+    headline:'Your car.',
+    highlight:'Your schedule.',
+    lead:'Oil changes, tire service and battery help at your location. Tell us what you need and we’ll help arrange the right service.',
+    benefits:['Service at your home or workplace','Oil changes, tire services and battery assistance','Serving Kitchener, Waterloo & Cambridge'],
+    service:''
+  },
+  '/booknow/tires':{
+    title:'Book Mobile Tire Service',
+    description:'Request convenient mobile tire service in Kitchener, Waterloo and Cambridge.',
+    kicker:'TIRE SERVICE, AT YOUR LOCATION',
+    headline:'Your tires.',
+    highlight:'Your driveway.',
+    lead:'Skip the trip to the shop. Tell us what your vehicle needs and we’ll help arrange convenient mobile tire service.',
+    benefits:['Service at your home or workplace','Seasonal tire changes, mounting & balancing enquiries','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Tire'
+  },
+  '/booknow/oil-change':{
+    title:'Book a Mobile Oil Change',
+    description:'Request a mobile oil change at your home or workplace in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE OIL CHANGES',
+    headline:'Fresh oil.',
+    highlight:'No shop visit.',
+    lead:'Make your next oil change more convenient. Tell us about your vehicle and we’ll help arrange service at your location.',
+    benefits:['Oil changes at your home or workplace','Choose a package or ask us to help','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Oil Change'
+  },
+  '/booknow/battery':{
+    title:'Get Mobile Battery Help',
+    description:'Request mobile battery assistance in Kitchener, Waterloo and Cambridge.',
+    kicker:'MOBILE BATTERY ASSISTANCE',
+    headline:'Battery trouble?',
+    highlight:'We can help.',
+    lead:'Tell us what’s happening with your vehicle. We’ll contact you to discuss battery assistance and available service options.',
+    benefits:['Battery boost and replacement enquiries','Help at home, work or another accessible location','Serving Kitchener, Waterloo & Cambridge'],
+    service:'Battery'
+  }
+};
+
+function flyerBookingPage(s,path){
+  const campaign=bookingCampaigns[path];
+  if(!campaign)return null;
+  const selected=campaign.service;
+  const bookingForm=form()
+    .replace(
+      selected?'<option value="'+selected+'">':'<option value="">',
+      selected?'<option value="'+selected+'" selected>':'<option value="" selected>'
+    )
     .replace('<h2>Request your callback.</h2>','<h2>Tell us about your vehicle.</h2>')
     .replace('<p class="form-intro">A few details now. The right service next.</p>','<p class="form-intro">A few quick details and we’ll help arrange your service.</p>');
   return `<!doctype html>
@@ -1131,10 +1183,10 @@ function flyerBookingPage(s){
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Book Mobile Tire Service | FxMyRide</title>
-  <meta name="description" content="Arrange mobile tire service in Kitchener, Waterloo and Cambridge. Request a convenient appointment with FxMyRide.">
+  <title>${esc(campaign.title)} | FxMyRide</title>
+  <meta name="description" content="${esc(campaign.description)}">
   <meta name="robots" content="noindex,follow">
-  <link rel="canonical" href="${esc(config.url+'/booknow')}">
+  <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <script src="/site.js" defer></script>
@@ -1150,15 +1202,13 @@ function flyerBookingPage(s){
   <main id="main" class="flyer-main">
     <div class="flyer-container flyer-layout">
       <section class="flyer-copy" aria-labelledby="flyer-heading">
-        <p class="flyer-kicker">TIRE SERVICE, AT YOUR LOCATION</p>
-        <h1 id="flyer-heading">Your tires.<br><span>Your driveway.</span></h1>
-        <p class="flyer-lead">Skip the trip to the shop. Tell us what your vehicle needs and we'll help arrange convenient mobile tire service.</p>
+        <p class="flyer-kicker">${esc(campaign.kicker)}</p>
+        <h1 id="flyer-heading">${esc(campaign.headline)}<br><span>${esc(campaign.highlight)}</span></h1>
+        <p class="flyer-lead">${esc(campaign.lead)}</p>
         <ul class="flyer-benefits">
-          <li>Service at your home or workplace</li>
-          <li>Seasonal tire changes, mounting & balancing enquiries</li>
-          <li>Serving Kitchener, Waterloo & Cambridge</li>
+          ${campaign.benefits.map(item=>`<li>${esc(item)}</li>`).join('')}
         </ul>
-        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking.</p>
+        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking. Battery enquiries are not emergency dispatch.</p>
       </section>
       <div class="flyer-form-card">
         <div class="flyer-form-top"><span>START HERE</span><strong>Step 1 of 2</strong></div>
@@ -1174,7 +1224,7 @@ function flyerBookingPage(s){
 
 export function publicPage(path,db){
   const s=settings(db);
-  if(path==='/booknow')return flyerBookingPage(s);
+  if(Object.hasOwn(bookingCampaigns,path))return flyerBookingPage(s,path);
 
   const posts=db.prepare(
     'SELECT * FROM posts ORDER BY COALESCE(publish_at,created_at) DESC'
