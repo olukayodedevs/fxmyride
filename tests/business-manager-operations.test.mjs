@@ -210,3 +210,20 @@ test('delivery preview is read-only and sending is disabled',()=>{
   assert.equal(record.delivery_attempts,0);
  });
 });
+
+test('automation rules start disabled and manual draft generation is idempotent',()=>{
+ fixture(({api,db})=>{
+  const initial=api('operations','GET',{}, {view:'automation'});
+  assert.equal(initial.rules.length,3);
+  assert.ok(initial.rules.every(rule=>rule.enabled===0));
+  assert.throws(()=>api('operations','POST',{action:'automation_generate_drafts',kind:'appointment_reminder'}),{status:409});
+  api('operations','POST',{action:'automation_rule',kind:'appointment_reminder',enabled:true,channel:'email',lead_hours:24});
+  const first=api('operations','POST',{action:'automation_generate_drafts',kind:'appointment_reminder'});
+  const second=api('operations','POST',{action:'automation_generate_drafts',kind:'appointment_reminder'});
+  assert.equal(first.created,0);
+  assert.equal(second.created,0);
+  assert.equal(first.delivery_enabled,false);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM notification_outbox').get().n,0);
+  assert.throws(()=>api('operations','POST',{action:'automation_rule',kind:'appointment_reminder',enabled:true,channel:'email',lead_hours:0}),{status:400});
+ });
+});
