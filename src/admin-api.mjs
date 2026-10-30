@@ -1,3 +1,4 @@
+import {apartmentEvents,validateApartmentEvent} from './apartment-events.mjs';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,16 @@ db.exec('BEGIN');try{if(old)db.prepare('INSERT INTO revisions VALUES(?,?,?,?,?)'
 if(route==='revisions'){const p=get(query.get('id'));if(!allowed(p)&&!(p&&can(u,'posts.publish')))fail('No access to this article.',403);return db.prepare('SELECT * FROM revisions WHERE post_id=? ORDER BY created_at DESC LIMIT 30').all(p.id);}
 if(route==='media'){check('media.upload');if(method==='GET')return db.prepare('SELECT * FROM media ORDER BY created_at DESC LIMIT 500').all();const b=Buffer.from(String(d.data||''),'base64');if(b.length>3*1024*1024||b.length<12)fail('Image must be under 3 MB.',413);let ext='';if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(b[0]===255&&b[1]===216&&b[2]===255)ext='jpg';else if(b.subarray(0,4).toString()==='RIFF'&&b.subarray(8,12).toString()==='WEBP')ext='webp';if(!ext)fail('Use a PNG, JPEG or WebP image.');if(!String(d.alt||'').trim())fail('Describe the image for accessibility.');const id=randomUUID(),url='/uploads/'+id+'.'+ext;mkdirSync(path.join(config.dataDir,'uploads'),{recursive:true});writeFileSync(path.join(config.dataDir,'uploads',id+'.'+ext),b,{flag:'wx'});db.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(id,url,String(d.alt).slice(0,300),String(d.filename||'image').slice(0,150),u.id,Date.now());audit('image.uploaded',id);return {ok:true,path:url,alt:d.alt};}
 if(route==='reviews'){check('reviews.manage');if(method==='GET')return db.prepare('SELECT * FROM reviews ORDER BY created_at DESC').all();if(d.permission!==true||typeof d.name!=='string'||d.name.length<2||d.name.length>100||typeof d.quote!=='string'||d.quote.length<10||d.quote.length>2000||!Number.isInteger(d.rating)||d.rating<1||d.rating>5)fail('Enter genuine feedback and confirm permission.');if(d.id&&db.prepare('SELECT is_demo FROM reviews WHERE id=?').get(d.id)?.is_demo)fail('Create a new real review; samples cannot be relabelled.');const id=d.id||randomUUID();db.prepare('INSERT INTO reviews VALUES(?,?,?,?,?,?,0,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,quote=excluded.quote,rating=excluded.rating,source=excluded.source,published=excluded.published').run(id,d.name,d.quote,d.rating,String(d.source||'').slice(0,150),d.published?1:0,Date.now());audit('review.saved',id);return {ok:true};}
+if(route==='apartment-events'){
+ check('settings.edit');
+ if(method==='GET')return {events:apartmentEvents(db)};
+ if(!Array.isArray(d.events)||d.events.length>30)fail('Check apartment events.');
+ const events=d.events.map(validateApartmentEvent);
+ if(new Set(events.map(e=>e.slug)).size!==events.length)fail('Each apartment URL must be unique.');
+ const reserved=new Set(['admin','api','services','booknow','contact','about','privacy','terms','blog','reviews','faq','sitemap','health','accessibility','service-areas']);
+ if(events.some(e=>reserved.has(e.slug)))fail('This URL is reserved.');
+ saveSetting(db,'apartmentEvents',events);audit('apartment-events.updated');return {ok:true};
+}
 if(route==='settings'||route==='services'){check(route==='settings'?'settings.edit':'services.edit');if(method==='GET')return settings(db);if(route==='settings'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)||!['orange','red','yellow'].includes(d.theme)||typeof d.phone!=='string'||d.phone.length>30||typeof d.hours!=='string'||d.hours.length>300)fail('Check the email, phone, colours and hours.');if(d.phoneLive&&!/^1?\d{10}$/.test(d.phone.replace(/\D/g,'')))fail('Enter a valid phone number.');if(d.phoneLive&&d.phone.replace(/\D/g,'').includes('55501'))fail('Replace the reserved demo number before enabling calls.');if(d.googleReviews){try{if(new URL(d.googleReviews).protocol!=='https:')fail('Use an HTTPS review URL.');}catch{fail('Use a valid HTTPS review URL.');}}
 const editableSettings = [
   'email',
