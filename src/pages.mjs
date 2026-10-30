@@ -267,13 +267,13 @@ function shell(
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18a2.1 2.1 0 0 0 3 3l5.3-5.3a5 5 0 0 0 6.4-6.4l-3.1 3.1-3-3z"/></svg>
         <span>Services</span>
       </a>
-      <a href="${s.phoneLive?'tel:'+esc(s.phone.replace(/[^+\\d]/g,'')):'mailto:'+esc(s.email)}" ${s.phoneLive?'data-call':''}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.1 10a16 16 0 0 0 6.9 6.9l1.5-1.9a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2z"/></svg>
-        <span>${s.phoneLive?'Call Us':'Email Us'}</span>
-      </a>
       <a href="/booknow" ${path==='/booknow'?'aria-current="page"':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg>
         <span>Book Now</span>
+      </a>
+      <a href="${s.phoneLive?'tel:'+esc(s.phone.replace(/[^+\\d]/g,'')):'mailto:'+esc(s.email)}" ${s.phoneLive?'data-call':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.1 10a16 16 0 0 0 6.9 6.9l1.5-1.9a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2z"/></svg>
+        <span>${s.phoneLive?'Call Us':'Email Us'}</span>
       </a>
     </nav>
   `}
@@ -302,11 +302,11 @@ export function packageCards(s){
               ${i===1?'<span class="badge">Recommended</span>':''}
               <h3>${esc(p.name)}</h3>
               <p>${esc(p.intro)}</p>
-              <p class="price">
-                <small>Starting at</small>
-                $${Number(p.price).toFixed(2)}
-                <small>CAD</small>
-              </p>
+              <div class="price" aria-label="Starting at ${Number(p.price).toFixed(2)} Canadian dollars">
+                <small class="price-from">Starting at</small>
+                <strong class="price-amount">${Number(p.price).toFixed(2)}</strong>
+                <small class="price-currency">CAD</small>
+              </div>
               <ul>
                 ${p.items.map(t=>`<li>${esc(t)}</li>`).join('')}
               </ul>
