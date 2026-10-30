@@ -413,3 +413,23 @@ body .fx-trust-strip{background:#c9252d;color:#fff}
  body .hero-band .inner-hero .eyebrow{font-size:11px;letter-spacing:.1em}
  body .hero-band .inner-hero .headline-accent{display:block}
 }
+
+/* Service-page brand color: override legacy red-theme/yellow hero declarations. */
+html[data-theme="red"] body .hero-band .hero.inner-hero h1 span.headline-accent,
+body[data-theme="red"] .hero-band .hero.inner-hero h1 span.headline-accent,
+body .hero-band .hero.inner-hero h1 span.headline-accent{color:#e45a63!important}
+body .hero-band .hero.inner-hero .eyebrow{color:#f07a81!important}
+/* Mobile package comparison: full-width vertical cards, no horizontal table scrolling. */
+.oil-compare-cards{display:none}
+@media(max-width:700px){
+ body .oil-compare-scroll{display:none!important}
+ body .oil-compare-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+ body .oil-compare-card{min-width:0;padding:20px;border:1px solid #d9dedc;border-radius:14px;background:#fff;color:#191d21}
+ body .oil-compare-card h3{font-size:21px;line-height:1.2;margin:0 0 8px;color:#191d21}
+ body .oil-compare-card .oil-card-price{font-size:20px;font-weight:800;color:#b92730;margin:0 0 14px}
+ body .oil-compare-card ul{list-style:none;padding:0;margin:0 0 20px}
+ body .oil-compare-card li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #e8ebea;font-size:14px;line-height:1.4}
+ body .oil-compare-card li span{flex:none;font-weight:800;color:#187347}
+ body .oil-compare-card li span.excluded{color:#8b9397}
+ body .oil-compare-card .btn{display:block;text-align:center;max-width:100%;white-space:normal}
+}
