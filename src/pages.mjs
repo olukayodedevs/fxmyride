@@ -679,6 +679,73 @@ function serviceDetail(x,s){
         ]
       ])
     )+detailSection(
+      'What goes into an oil change',
+      'More than just draining old oil.',
+      `
+        <p class="detail-intro">Your engine needs the correct oil grade, the right quantity and a compatible filter. We use your vehicle details to confirm the appropriate service before the appointment.</p>
+      `+detailCards([
+        [
+          'Engine oil',
+          'The right specification',
+          'Oil viscosity and manufacturer requirements vary by engine. We confirm the correct specification and quantity rather than assuming one oil suits every vehicle.'
+        ],
+        [
+          'Oil filter',
+          'A compatible replacement',
+          'The oil filter is replaced as part of the Essential package. Filter design and access vary by vehicle, so we check the correct part in advance.'
+        ],
+        [
+          'Routine checks',
+          'Useful observations',
+          'Essential includes a fluid-level inspection, tire-pressure check and basic visual inspection. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
+        ]
+      ])
+    )+detailSection(
+      'When to plan your next service',
+      'Follow your vehicle, not a one-size-fits-all schedule.',
+      `
+        <div class="detail-split">
+          <article class="detail-card">
+            <h3>Check your maintenance schedule</h3>
+            <p>Your owner's manual or vehicle maintenance reminder is the best starting point for oil-change timing. The interval depends on the engine, approved oil and driving conditions.</p>
+            <p>Frequent short trips, stop-and-go driving and other severe-use conditions can change the recommended schedule. Share your mileage and any dashboard reminder when requesting service.</p>
+          </article>
+          <article class="detail-card">
+            <h3>Signs worth mentioning</h3>
+            ${detailList([
+              'An oil-change or maintenance reminder on the dashboard.',
+              'You are unsure when the oil or filter was last changed.',
+              'You recently purchased a used vehicle with limited service records.',
+              'You have noticed a leak, unusual noise or warning light; these may need diagnosis rather than a routine oil change.'
+            ])}
+          </article>
+        </div>
+      `
+    )+detailSection(
+      'Compare your options',
+      'Choose the work your vehicle actually needs.',
+      `
+        <p class="detail-intro">Not every filter or spark plug needs replacement at every oil change. Use these packages as a starting point and tell us about recent maintenance so we can avoid quoting unnecessary work.</p>
+        `+detailCards([
+          [
+            'Essential',
+            'For routine oil maintenance',
+            'Choose this when your main goal is fresh engine oil and an oil filter, along with the included basic checks.'
+          ],
+          [
+            'Complete',
+            'When filters are due',
+            'Ask about this option if your engine air filter and cabin air filter are due according to the maintenance schedule or their condition.'
+          ],
+          [
+            'Major',
+            'When spark plugs are due',
+            'This option adds spark plug service. We confirm the manufacturer interval, engine type and parts before recommending it.'
+          ]
+        ])+`
+        <p class="detail-intro"><a class="btn" href="/booknow/oil-change">Request my oil change</a></p>
+      `
+    )+detailSection(
       'Understand your quote',
       'Why the starting price can vary.',
       `
