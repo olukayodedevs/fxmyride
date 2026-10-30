@@ -130,9 +130,6 @@ function shell(
       <small>Auto care at your doorstep.</small>
     </div>
   `}
-<div style="background:#dcfce7;color:#166534;padding:16px;text-align:center;font-weight:bold;border-radius:8px;margin:16px">
-  🚀 FxMyRide Deployment Test — October 2026
-</div>
   <div class="topbar">
     <div class="wrap">
       <span>Roadside assistance</span>
