@@ -41,8 +41,20 @@ if(route==='finance'){
  if(action==='invoice'){
   const e=db.prepare('SELECT * FROM estimates WHERE id=?').get(d.estimate_id);if(!e)fail('Estimate not found.',404);
   const prior=db.prepare('SELECT id FROM invoices WHERE estimate_id=?').get(e.id);if(prior)return {ok:true,id:prior.id,existing:true};
-  if(e.status!=='accepted')fail('Mark the estimate accepted before creating an invoice.');
   const id=randomUUID();db.prepare('INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,e.id,e.work_order_id,e.customer_id,'draft',e.currency,e.lines_json,e.subtotal_cents,e.tax_cents,e.total_cents,now,now);audit('invoice.created',id);return {ok:true,id};
+ }
+ if(action==='invoice_direct'){
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(d.work_order_id);
+  if(!job)fail('Choose a valid work order.');
+  const lines=Array.isArray(d.lines)?d.lines:[],taxRate=Number(d.tax_rate);
+  if(!lines.length||lines.length>40||!Number.isFinite(taxRate)||taxRate<0||taxRate>0.3)fail('Check invoice lines and tax rate.');
+  let subtotal=0;
+  for(const l of lines){if(typeof l.description!=='string'||!l.description.trim()||l.description.length>250||!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>10000||!money(l.unit_cents))fail('Check invoice line items.');subtotal+=l.quantity*l.unit_cents;}
+  const tax=Math.round(subtotal*taxRate),total=subtotal+tax;
+  if(!money(subtotal)||!money(tax)||!money(total))fail('Invoice total is too large.');
+  const id=randomUUID();
+  db.prepare('INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,null,job.id,job.customer_id,'draft','CAD',JSON.stringify({items:lines,tax_rate:taxRate}),subtotal,tax,total,now,now);
+  audit('invoice.created',id);return {ok:true,id};
  }
  if(action==='invoice_status'){
   const i=db.prepare('SELECT * FROM invoices WHERE id=?').get(d.id);if(!i)fail('Invoice not found.',404);
