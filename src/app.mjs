@@ -67,8 +67,19 @@ if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(invoice.work_order_id);
  const vehicle=job?.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
  const payments=db.prepare('SELECT * FROM payment_records WHERE invoice_id=?').all(id);
- const pdf=invoicePdf({invoice,customer,job,vehicle,payments});
- return send(res,200,pdf,'application/pdf',{'Content-Disposition':'attachment; filename="FxMyRide-'+id.slice(0,8).toUpperCase()+'.pdf"','X-Content-Type-Options':'nosniff'});
+ const now=Date.now(),ttl=7*24*60*60*1000;
+ db.prepare('DELETE FROM invoice_pdf_cache WHERE expires_at<=?').run(now);
+ let cached=db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
+ if(!cached){
+  const generated=invoicePdf({invoice,customer,job,vehicle,payments});
+  db.prepare('INSERT OR REPLACE INTO invoice_pdf_cache(invoice_id,pdf,created_at,expires_at) VALUES(?,?,?,?)').run(id,generated,now,now+ttl);
+  cached={pdf:generated};
+ }
+ const number='FX-'+id.slice(0,8).toUpperCase();
+ const safeName=String(customer?.name||'Customer').normalize('NFKD').replace(/[^a-zA-Z0-9 -]/g,'').trim().replace(/\\s+/g,'_').slice(0,70)||'Customer';
+ const filename=safeName+'_'+number+'.pdf';
+ const download=url.searchParams.get('download')==='1';
+ return send(res,200,cached.pdf,'application/pdf',{'Content-Disposition':(download?'attachment':'inline')+'; filename="'+filename+'"','X-Content-Type-Options':'nosniff'});
 }
 if(route.startsWith('/api/admin/')){if(!user)return send(res,401,{error:'Please sign in again.'});const name=route.slice(11);const methods={operations:['GET','POST'],finance:['GET','POST'],crm:['GET','POST'],me:['GET'],leads:['GET','POST','PATCH'],metrics:['GET'],bookings:['GET','POST','PATCH'],posts:['GET','POST','PATCH'],revisions:['GET'],media:['GET','POST'],reviews:['GET','POST','PATCH'],settings:['GET','PATCH'],'apartment-events':['GET','PATCH'],services:['GET','PATCH'],users:['GET','POST','PATCH'],account:['POST'],audit:['GET'],export:['GET']};if(!methods[name]?.includes(req.method))return send(res,405,{error:'Method not allowed.'});const d=mutation?await readJson(req,name==='media'?4300000:100000):{};const result=adminAPI(db,user,name,req.method,d,url.searchParams,config);if(name==='export'&&url.searchParams.get('type')==='csv'){const cols=['id','name','phone','email','service','city','status','notes','details','follow_up_at','created_at'];const cell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';return send(res,200,[cols.join(','),...result.leads.map(r=>cols.map(c=>cell(r[c])).join(','))].join('\r\n'),'text/csv',{'Content-Disposition':'attachment; filename="fxmyride-leads.csv"'});}return send(res,200,result,'application/json',name==='export'?{'Content-Disposition':'attachment; filename="fxmyride-export.json"'}:{});}
 if(route.startsWith('/admin/preview/')&&req.method==='GET'){const p=db.prepare('SELECT * FROM posts WHERE id=?').get(route.slice(15));if(!user||!p||!(can(user,'posts.editAll')||can(user,'posts.publish')||(p.author_id===user.id&&(can(user,'posts.editOwn')||can(user,'posts.create')))))return send(res,403,'Not authorised','text/plain');return send(res,200,articlePage(p,settings(db),true),'text/html',{'X-Robots-Tag':'noindex, nofollow'});}
