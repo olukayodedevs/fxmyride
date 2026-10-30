@@ -39,6 +39,11 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS url_redirects(old_path TEXT PRIMARY KEY,new_path TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
+// Business Manager lifecycle and customer contact migrations are additive.
+for(const [table,fields] of [
+ ['leads',[['archived_at','INTEGER'],['deleted_at','INTEGER']]],
+ ['customers',[['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"],['archived_at','INTEGER'],['deleted_at','INTEGER']]]
+])for(const [field,type] of fields)add(table,field,type);
 // Delivery tracking metadata; existing draft records remain unchanged.
 const outboxFields=db.prepare('PRAGMA table_info(notification_outbox)').all().map(col=>col.name);
 const deliveryFields=[
