@@ -42,6 +42,44 @@ function init(root=document){
   syncOther(make,otherMake,originalMakeName);
   syncOther(model,otherModel,originalModelName);
   refreshModels();syncCombined();
+  // Replace the limited bundled fallback with the complete NHTSA make list.
+  // If the network is unavailable, retain the existing options and manual-entry path.
+  const message=document.createElement('p');message.className='small';message.setAttribute('role','status');message.setAttribute('aria-live','polite');
+  group.append(message);
+  let makeIds=new Map(),requestNumber=0;
+  const option=(value,label)=>{const el=document.createElement('option');el.value=value;el.textContent=label;return el;};
+  const get=async params=>{const response=await fetch('/api/vehicle-catalog?'+new URLSearchParams(params),{headers:{Accept:'application/json'}});if(!response.ok)throw Error('Catalog unavailable');return response.json();};
+  const loadModels=async()=>{
+   const ticket=++requestNumber;
+   const id=makeIds.get(make.value),yearValue=year.value;
+   if(!id||!yearValue)return;
+   message.textContent='Loading models…';
+   try{
+    const data=await get({kind:'models',makeId:id,year:yearValue});
+    if(ticket!==requestNumber)return;
+    const items=data.items||[];
+    model.replaceChildren(option('','Choose model'),...items.map(x=>option(x,x)),option('Other','Other / not listed'));
+    model.value='';syncOther(model,otherModel,originalModelName);syncCombined();
+    message.textContent=items.length?'':'Model not listed? Choose Other and type it.';
+   }catch{
+    if(ticket!==requestNumber)return;
+    message.textContent='Live model list unavailable. You can choose Other and type your model.';
+   }
+  };
+  make.addEventListener('change',loadModels);
+  year.addEventListener('change',loadModels);
+  if(make.tagName==='SELECT'){
+   message.textContent='Loading full vehicle catalog…';
+   get({kind:'makes'}).then(data=>{
+    if(!Array.isArray(data.items)||!data.items.length)throw Error('Empty catalog');
+    const selected=make.value;
+    makeIds=new Map(data.items.map(x=>[x.name,x.id]));
+    make.replaceChildren(option('','Choose make'),...data.items.map(x=>option(x.name,x.name)),option('Other','Other / not listed'));
+    if([...make.options].some(x=>x.value===selected))make.value=selected;
+    message.textContent='Full vehicle catalog loaded. If your vehicle is missing, choose Other.';
+    loadModels();
+   }).catch(()=>{message.textContent='Live catalog unavailable. Choose Other to enter an unlisted make or model.';});
+  }
  });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>init());else init();
