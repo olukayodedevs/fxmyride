@@ -186,3 +186,48 @@ body .site-footer .footer-preferences{background:transparent}
 body .site-footer .footer-legal{border-color:#444b50}
 body .mobile-bottom-nav>a[aria-current="page"]{color:#c9252d!important}
 @media(max-width:760px){body .detail-banner{flex-direction:column;align-items:stretch}body .detail-banner .btn{width:100%}body .detail-grid{grid-template-columns:1fr}body .detail-section{padding-top:47px;padding-bottom:47px}body .detail-table th,body .detail-table td{padding:12px}}
+
+/* Contrast correction: old nth-child rules were painting white text on light cards.
+   Keep every informational card light with dark, readable type. */
+body .detail-section .detail-card,
+body .detail-section .detail-grid .detail-card,
+body .detail-section .detail-split .detail-card,
+body .detail-section .detail-card:nth-child(2),
+body .detail-section .detail-card:nth-child(3){
+ background:#fff!important;color:#191d21!important;
+ border:1px solid #d9dedd!important;border-top:4px solid #c9252d!important;
+ box-shadow:0 8px 25px rgba(19,26,31,.045)!important;
+}
+body .detail-section .detail-card h3,
+body .detail-section .detail-card h2,
+body .detail-section .detail-card strong,
+body .detail-section .detail-card b{color:#191d21!important}
+body .detail-section .detail-card p,
+body .detail-section .detail-card li,
+body .detail-section .detail-card span:not(.eyebrow){color:#454f55!important}
+body .detail-section .detail-card .eyebrow,
+body .detail-section .detail-card:nth-child(2) .eyebrow,
+body .detail-section .detail-card:nth-child(3) .eyebrow{
+ color:#a9212a!important;font-weight:800!important;
+}
+body .detail-section .detail-card a:not(.btn){color:#a9212a!important}
+body .detail-section .detail-card .btn{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+body .fx-hero .fx-hero-copy .eyebrow,
+body .fx-story-art-label,
+body .fx-final-inner .eyebrow,
+body .fx-process .eyebrow,
+body .fx-process .steps .num{color:#fff!important}
+body .fx-hero h1 em{color:#fff!important;text-decoration:underline;text-decoration-color:#c9252d;text-decoration-thickness:5px;text-underline-offset:10px}
+body .fx-trust-strip{background:#e9ecea!important;color:#191d21!important;border-bottom:1px solid #d8dedd}
+body .fx-story-art-label{color:#fff!important}
+body .fx-story-orbit{border-color:#c9252d}
+body .fx-process .steps .num{color:#fff!important}
+body .fx-final-inner .eyebrow{color:#fff!important}
+body #packages .package.featured .badge{background:#c9252d!important;color:#fff!important}
+body #packages .package.featured .btn{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+body .oil-compare-table thead th:nth-child(3){box-shadow:inset 0 4px 0 #c9252d!important}
+body .premium-service-card--1::before{background:#c9252d!important}
+body .premium-service-card--1 .premium-service-index,
+body .premium-service-card--1 .premium-service-symbol{color:#fff!important}
+body .premium-service-card--1 .premium-service-link{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+body .palette button[aria-pressed=true]{border-color:#c9252d!important}
