@@ -70,7 +70,7 @@ if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(invoice.work_order_id);
  const vehicle=job?.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
  const payments=db.prepare('SELECT * FROM payment_records WHERE invoice_id=?').all(id);
- const now=Date.now(),ttl=7*24*60*60*1000;
+ const now=Date.now(),ttl=30*24*60*60*1000;
  db.prepare('DELETE FROM invoice_pdf_cache WHERE expires_at<=?').run(now);
  let cached=db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
  if(!cached){
