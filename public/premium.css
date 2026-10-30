@@ -795,3 +795,12 @@ body:has(.admin-app) .skip:focus{z-index:100}
  .admin-app .admin-sidebar-close{display:flex;align-items:center;justify-content:flex-end;gap:9px;width:100%;min-height:42px;padding:9px 12px;margin-bottom:8px;background:transparent;color:#f5f6fa;border:1px solid #49505b;border-radius:9px;font-size:13px;font-weight:750;cursor:pointer}
  .admin-app .admin-sidebar-close:hover{background:#303640}
 }
+
+/* New customer setup modal */
+body.crm-modal-body{overflow:hidden}
+.admin-app #crm-detail.crm-modal-open{position:fixed;inset:0;z-index:1000;background:rgba(13,19,29,.72);display:flex;align-items:center;justify-content:center;padding:22px;overflow:auto}
+.admin-app #crm-detail.crm-modal-open>.crm-detail{position:relative;width:min(100%,1040px);max-height:calc(100dvh - 44px);overflow:auto;margin:auto;padding:35px;background:#fff;border-radius:20px;box-shadow:0 25px 90px rgba(0,0,0,.25);scroll-margin-top:0}
+.admin-app .crm-modal-close{position:sticky;top:0;float:right;z-index:4;border:1px solid #e1e5eb;border-radius:9px;background:#fff;color:#354052;padding:9px 14px;font-size:12px;font-weight:800;cursor:pointer}
+.admin-app .crm-modal-close:hover{background:#f3f5f8}
+.admin-app #crm-detail.crm-modal-open .crm-profile-head{padding-right:80px}
+@media(max-width:650px){.admin-app #crm-detail.crm-modal-open{padding:0}.admin-app #crm-detail.crm-modal-open>.crm-detail{max-height:100dvh;min-height:100dvh;border-radius:0;padding:18px}.admin-app #crm-detail.crm-modal-open .crm-profile-head{padding-right:0;clear:both}}
