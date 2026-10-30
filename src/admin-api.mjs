@@ -110,6 +110,21 @@ if(route==='finance'){
  }
  fail('Unknown finance action.');
 }
+if(route==='service-history') {
+ check('leads.view');
+ if(method!=='GET')fail('Method not allowed.',405);
+ const customerId=String(query?.get('customer_id')||'');
+ if(!customerId||customerId.length>100)fail('Choose a customer.');
+ const customer=db.prepare('SELECT * FROM customers WHERE id=? AND deleted_at IS NULL').get(customerId);
+ if(!customer)fail('Customer not found.',404);
+ const vehicles=db.prepare('SELECT * FROM vehicles WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
+ const orders=db.prepare('SELECT * FROM work_orders WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
+ const estimates=db.prepare('SELECT * FROM estimates WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
+ const invoices=db.prepare('SELECT * FROM invoices WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
+ const payments=db.prepare('SELECT p.* FROM payment_records p JOIN invoices i ON i.id=p.invoice_id WHERE i.customer_id=? ORDER BY p.created_at DESC').all(customerId);
+ const bookings=db.prepare('SELECT b.* FROM bookings b JOIN work_orders w ON w.booking_id=b.id WHERE w.customer_id=? ORDER BY b.start_at DESC').all(customerId);
+ return {customer,vehicles,orders,estimates,invoices,payments,bookings};
+}
 if(route==='crm'){
  check('leads.view');
  if(method==='GET'){
@@ -219,14 +234,14 @@ if(route==='crm'){
   db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,address=excluded.address,city=excluded.city,postal_code=excluded.postal_code,updated_at=excluded.updated_at').run(id,name,phone,email,notes,now,now,address,city,postal);audit('customer.saved',id);return {ok:true,id};
  }
  if(action==='vehicle'){
-  if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
+  if(!db.prepare('SELECT id FROM customers WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL').get(d.customer_id))fail('Choose an active customer.',404);
   const year=String(d.year||'').trim(),make=String(d.make||'').trim(),model=String(d.model||'').trim(),plate=String(d.plate||'').trim(),notes=String(d.notes||'').trim();
   if(!/^\d{4}$/.test(year)||+year<1900||+year>new Date().getFullYear()+2||!make||!model||make.length>100||model.length>100||plate.length>30||notes.length>2000)fail('Check vehicle details.');
   const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM vehicles WHERE id=? AND customer_id=?').get(id,d.customer_id))fail('Vehicle not found.',404);
   db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET year=excluded.year,make=excluded.make,model=excluded.model,plate=excluded.plate,notes=excluded.notes').run(id,d.customer_id,year,make,model,plate,notes,now);audit('vehicle.saved',id);return {ok:true,id};
  }
  if(action==='order'){
-  if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
+  if(!db.prepare('SELECT id FROM customers WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL').get(d.customer_id))fail('Choose an active customer.',404);
   if(d.vehicle_id&&!db.prepare('SELECT id FROM vehicles WHERE id=? AND customer_id=?').get(d.vehicle_id,d.customer_id))fail('Vehicle does not belong to this customer.',400);
   if(d.lead_id&&!db.prepare('SELECT id FROM leads WHERE id=?').get(d.lead_id))fail('Service request not found.',404);
   const title=String(d.title||'').trim(),description=String(d.description||'').trim(),status=String(d.status||'draft');
