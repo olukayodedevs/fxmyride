@@ -168,7 +168,7 @@ function shell(
   <nav class="links" id="main-navigation" aria-label="Main navigation">
     ${link('/services','Our services')}
     ${link('/service-areas','Service areas')}
-    ${link('/blog','Car care blog')}
+    ${link('/blog','Blog')}
     ${link('/contact','Request a callback','btn dark')}
   </nav>
   </header>
@@ -201,7 +201,7 @@ function shell(
           <h3>Explore</h3>
           ${[
             ['/about','About FxMyRide'],
-            ['/blog','Car care blog'],
+            ['/blog','Blog'],
             ['/reviews','Customer reviews'],
             ['/faq','Frequently asked questions']
           ].map(x=>link(...x)).join('')}
@@ -323,7 +323,7 @@ export function packageCards(s){
         <div class="grid packages">
           ${s.packages.map((p,i)=>`
             <article class="card package ${i===1?'featured':''}">
-              ${i===1?'<span class="badge">Includes both air filters</span>':''}
+              ${i===1?'<span class="badge">Most Popular</span>':''}
               <h3>${esc(p.name)}</h3>
               <p>${esc(p.intro)}</p>
               <div class="price" aria-label="Starting at ${Number(p.price).toFixed(2)} Canadian dollars">
