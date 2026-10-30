@@ -152,3 +152,45 @@ test('estimate, invoice and manual payment remain linked to the job',()=>{
   assert.throws(()=>api('finance','POST',{action:'payment',invoice_id:invoice.id,provider:'cash',amount_cents:100}),{status:400});
  });
 });
+
+test('operations overview and reports summarize linked business records',()=>{
+ fixture(({api})=>{
+  const id=api('crm','POST',customer).id;
+  api('crm','POST',order(id,null));
+  const summary=api('operations','GET',{}, {view:'overview'});
+  assert.ok(summary.jobs.some(x=>x.status==='draft'));
+  assert.ok(summary.unassigned>=1);
+  assert.ok(summary.customers>=1);
+  assert.ok(Array.isArray(api('operations','GET',{}, {view:'reports'}).byService));
+ });
+});
+test('inventory usage is transactional and cannot consume beyond stock',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const jobId=api('crm','POST',order(customerId,null)).id;
+  const itemId=api('operations','POST',{action:'inventory_item',sku:'VALVE-01',name:'Valve stem',quantity:5,reorder_level:2,unit_cost_cents:125}).id;
+  api('operations','POST',{action:'inventory_use',item_id:itemId,work_order_id:jobId,quantity:3});
+  assert.equal(db.prepare('SELECT quantity FROM inventory_items WHERE id=?').get(itemId).quantity,2);
+  assert.throws(()=>api('operations','POST',{action:'inventory_use',item_id:itemId,work_order_id:jobId,quantity:3}),{status:409});
+  assert.equal(db.prepare('SELECT quantity FROM inventory_items WHERE id=?').get(itemId).quantity,2);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM inventory_usage WHERE work_order_id=?').get(jobId).n,1);
+ });
+});
+test('communication drafts are saved without outbound delivery or consent assumptions',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const id=api('operations','POST',{action:'communication_draft',customer_id:customerId,channel:'sms',template_key:'appointment_reminder',message:'Your appointment is tomorrow.'}).id;
+  const record=db.prepare('SELECT * FROM notification_outbox WHERE id=?').get(id);
+  assert.equal(record.status,'draft');
+  assert.equal(record.consent_recorded,0);
+  assert.equal(JSON.parse(record.payload_json).message,'Your appointment is tomorrow.');
+  assert.throws(()=>api('operations','POST',{action:'communication_draft',customer_id:customerId,channel:'push',template_key:'custom',message:'Hello'}),{status:400});
+ });
+});
+test('operations writes require editing permission',()=>{
+ fixture(({db,api})=>{
+  assert.throws(()=>adminAPI(db,staff,'operations','POST',{action:'inventory_item',sku:'A',name:'B',quantity:1,reorder_level:0,unit_cost_cents:100},new URLSearchParams(),{}),{status:403});
+  assert.throws(()=>adminAPI(db,staff,'operations','GET',{},new URLSearchParams({view:'dispatch'}),{}),{status:403});
+  assert.ok(Array.isArray(api('operations','GET',{}, {view:'dispatch'}).orders));
+ });
+});
