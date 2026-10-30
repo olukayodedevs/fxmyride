@@ -22,8 +22,9 @@ if(route==='crm'){
   const name=String(d.name||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim(),notes=String(d.notes||'').trim();
   if(name.length<2||name.length>120||phone.length>40||email.length>180||notes.length>5000)fail('Check customer information.');
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail('Check customer email.');
+  const address=String(d.address||'').trim(),city=String(d.city||'').trim(),postal=String(d.postal_code||'').trim();if(address.length>250||city.length>100||postal.length>20)fail('Check customer address.');
   const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM customers WHERE id=?').get(id))fail('Customer not found.',404);
-  db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,updated_at=excluded.updated_at').run(id,name,phone,email,notes,now,now);audit('customer.saved',id);return {ok:true,id};
+  db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,address=excluded.address,city=excluded.city,postal_code=excluded.postal_code,updated_at=excluded.updated_at').run(id,name,phone,email,notes,now,now,address,city,postal);audit('customer.saved',id);return {ok:true,id};
  }
  if(action==='vehicle'){
   if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
