@@ -194,3 +194,19 @@ test('operations writes require editing permission',()=>{
   assert.ok(Array.isArray(api('operations','GET',{}, {view:'dispatch'}).orders));
  });
 });
+
+test('delivery preview is read-only and sending is disabled',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const id=api('operations','POST',{action:'communication_draft',customer_id:customerId,channel:'email',template_key:'custom',message:'Hello',subject:'Update'}).id;
+  const preview=api('operations','POST',{action:'communication_delivery_preview',id});
+  assert.equal(preview.delivery_enabled,false);
+  assert.equal(preview.subject,'Update');
+  assert.equal(preview.checks.ready,false);
+  assert.equal(preview.checks.destination,true);
+  assert.throws(()=>api('operations','POST',{action:'communication_send',id}),{status:409});
+  const record=db.prepare('SELECT status,delivery_attempts FROM notification_outbox WHERE id=?').get(id);
+  assert.equal(record.status,'draft');
+  assert.equal(record.delivery_attempts,0);
+ });
+});
