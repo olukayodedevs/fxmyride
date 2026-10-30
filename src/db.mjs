@@ -39,6 +39,21 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS url_redirects(old_path TEXT PRIMARY KEY,new_path TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
+// Template categories are editable and persist independently of default content.
+const columns=db.prepare('PRAGMA table_info(message_templates)').all().map(x=>x.name);
+if(!columns.includes('category'))db.exec("ALTER TABLE message_templates ADD COLUMN category TEXT NOT NULL DEFAULT 'other'");
+const categoryByName={
+ 'New Inquiry Acknowledgement':'new_customer','Request More Details':'new_customer',
+ 'Estimate Ready':'estimates','Estimate Follow-up':'estimates',
+ 'Booking Confirmation':'booking','Appointment Reminder':'booking','Reschedule Request':'booking','Customer Reschedule Confirmation':'booking','Missed Appointment Follow-up':'booking',
+ 'Technician On The Way':'service_updates','Technician Delayed':'issues','Service Started':'service_updates','Service Completed':'service_updates',
+ 'Additional Work Approval':'issues','Weather or Safety Delay':'issues','Customer Support Follow-up':'issues',
+ 'Invoice Ready':'invoices','Payment Reminder':'payments','Payment Received':'payments',
+ 'Post-service Check-in':'follow_ups','Review Request':'follow_ups','Thank You':'follow_ups',
+ 'Seasonal Tire Change Reminder':'marketing','Fleet or Group Service Inquiry':'new_customer'
+};
+const categorize=db.prepare("UPDATE message_templates SET category=? WHERE id=? AND category='other'");
+for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
 // Seed built-in message drafts once. Never overwrite customer-created edits.
 const seedVersion='default_message_templates_v1';
 if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
@@ -51,6 +66,7 @@ if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');throw e;}
 }
+for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
 for(const [name,type] of [['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"]])add('customers',name,type);
 // Reversible lifecycle states: archived records are hidden from active lists; deleted records live in Trash.
 for(const table of ['leads','customers']){
