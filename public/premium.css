@@ -327,3 +327,44 @@ body .site-footer .footer-legal{padding-top:20px}
  body .detail-card{padding:20px}
  body .fx-story-points>div{padding:11px 0}
 }
+
+/* Service decision system: shared interaction and clear visual hierarchy */
+.service-quick-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 22px}
+.service-quick-choices a{display:flex;flex-direction:column;gap:8px;min-width:0;padding:22px;border:1px solid #d9dedc;border-top:4px solid #c9252d;border-radius:16px;background:#fff;color:#191d21;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.035);transition:transform .18s ease,border-color .18s ease}
+.service-quick-choices a:hover{transform:translateY(-2px);border-color:#c9252d}
+.service-quick-choices a:focus-visible{outline:3px solid #c9252d;outline-offset:3px}
+.service-quick-choices strong{font-size:clamp(17px,1.8vw,22px);line-height:1.25;color:#191d21}
+.service-quick-choices span{font-size:14px;line-height:1.5;color:#a9232b;font-weight:700}
+body .detail-section .oil-compare-scroll{border:1px solid #d8ddda;border-radius:16px;background:#fff}
+body .detail-section .oil-compare-table{background:#fff}
+body .detail-section .oil-compare-table th,
+body .detail-section .oil-compare-table td{color:#191d21}
+body .detail-section .oil-compare-table thead th{background:#f0f2f0;color:#191d21}
+body .detail-section .oil-compare-table thead th:nth-child(3){background:#f9eeee;color:#191d21}
+body .detail-section .oil-compare-table .oil-compare-price{color:#a9232b}
+body .detail-section .oil-compare-book{display:inline-block;background:#c9252d;color:#fff!important;padding:11px 13px;border-radius:9px;font-weight:800;text-decoration:none}
+body .detail-section .oil-compare-book:hover{background:#9f1c25}
+body .detail-section .oil-compare-mark{font-weight:800}
+body .detail-section .oil-compare-table .excluded .oil-compare-mark{color:#687077}
+body .detail-section .oil-compare-table .included .oil-compare-mark{color:#167344}
+body .detail-section .oil-compare-scroll:focus-visible{outline:3px solid #c9252d;outline-offset:3px}
+body .fx-story-points>div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+body .fx-hero-proof{display:flex;flex-wrap:wrap;gap:12px 24px}
+body .fx-hero-proof span{display:inline-flex;gap:7px;align-items:baseline}
+body .fx-final-inner h2{max-width:18ch;overflow-wrap:break-word}
+body .fx-final-inner{min-width:0}
+body .fx-final-inner .btn{width:auto}
+body .package-section .package.featured{background:#fff!important;color:#191d21!important}
+body .package-section .package.featured h3,body .package-section .package.featured p,body .package-section .package.featured li,body .package-section .package.featured .price{color:#191d21!important}
+body .package-section .package.featured .badge{background:#c9252d!important;color:#fff!important}
+body .package-section .package.featured .btn{background:#c9252d!important;color:#fff!important}
+@media(max-width:760px){
+ .service-quick-choices{grid-template-columns:1fr;gap:10px}
+ .service-quick-choices a{padding:16px}
+ body .fx-hero-proof{gap:8px 14px}
+ body .fx-story-points>div{align-items:flex-start;flex-direction:column;gap:3px}
+ body .fx-final-inner h2{font-size:clamp(30px,8vw,43px);max-width:100%}
+ body .detail-section .oil-compare-table{font-size:13px}
+ body .detail-section .oil-compare-table th,body .detail-section .oil-compare-table td{padding:11px 8px}
+}
+@media(prefers-reduced-motion:reduce){.service-quick-choices a{transition:none}.service-quick-choices a:hover{transform:none}}
