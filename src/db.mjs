@@ -34,4 +34,10 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
 for(const [name,type] of [['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"]])add('customers',name,type);
+// Reversible lifecycle states: archived records are hidden from active lists; deleted records live in Trash.
+for(const table of ['leads','customers']){
+ add(table,'archived_at','INTEGER');
+ add(table,'deleted_at','INTEGER');
+ db.exec('CREATE INDEX IF NOT EXISTS idx_'+table+'_lifecycle ON '+table+'(deleted_at,archived_at)');
+}
 return db;}
