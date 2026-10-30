@@ -134,15 +134,14 @@ else if(name==='customers'){
   // Keep the existing working forms and handlers; present them as a guided horizontal workspace.
   const detailRoot=$('#crm-detail .crm-detail');
   const stepNames=['Customer','Vehicle','Job','Billing','Schedule','History'];
-  const sections=[...detailRoot.children].filter(el=>el.tagName==='H3');
+  const originalChildren=[...detailRoot.children],sections=originalChildren.filter(el=>el.tagName==='H3');
   const stepPanels=[];
-  for(let k=sections.length-1;k>=0;k--){
-   const heading=sections[k],until=sections[k+1]||null;
+  sections.forEach((heading,k)=>{
+   const first=originalChildren.indexOf(heading),last=k+1<sections.length?originalChildren.indexOf(sections[k+1]):originalChildren.length;
    const content=document.createElement('section');content.className='crm-step-panel';content.dataset.step=String(k);
-   let node=heading;
-   while(node&&node!==until){const next=node.nextElementSibling;content.appendChild(node);node=next;}
-   detailRoot.appendChild(content);stepPanels[k]=content;
-  }
+   originalChildren.slice(first,last).forEach(el=>content.appendChild(el));
+   detailRoot.appendChild(content);stepPanels.push(content);
+  });
   const nav=document.createElement('nav');nav.className='crm-step-nav';nav.setAttribute('aria-label','Customer profile steps');
   nav.innerHTML=stepNames.map((name,index)=>'<button type="button" class="crm-step-tab" data-crm-step="'+index+'" aria-label="Step '+(index+1)+': '+name+'"><span class="crm-step-number">'+(index+1)+'</span><span>'+name+'</span></button>').join('');
   const header=detailRoot.querySelector('.crm-profile-head');header.after(nav);
