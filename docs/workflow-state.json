@@ -1,0 +1,12 @@
+{
+  "branch": "feature/phase4-9-platform-completion",
+  "pull_request": 13,
+  "remote_checkpoint": "bc5c0fb86a5b721ac804de9295e650d7075f9a9e",
+  "last_verified": {"tests_passed": 64, "syntax_files": 44},
+  "current_batch": "A",
+  "next_action": "Wire credit-note PDF authorization and add financial/custom-role controls with regression tests.",
+  "batches": {"A": "in_progress", "B": "pending", "C": "pending", "D": "pending", "E": "pending", "F": "blocked_browser_binary"},
+  "blockers": ["Chromium download previously failed; no local browser executable.", "External provider credentials and offsite destination are not configured; no live actions authorized."],
+  "main_merge_allowed": false,
+  "deployment_allowed": false
+}
