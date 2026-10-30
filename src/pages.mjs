@@ -1375,7 +1375,24 @@ export function publicPage(path,db){
           Choose your service below.
         </p>
       </div>
-    `+serviceCards(s)+packageCards(s)+visitSteps()+nextStep(
+    `+detailSection(
+      'Not sure where to start?',
+      'Find the right service request.',
+      `
+        <div class="service-guide">
+          <label for="service-guide-issue">What do you need help with?</label>
+          <select id="service-guide-issue">
+            <option value="">Choose what best describes your situation</option>
+            <option value="oil">Routine oil or filter maintenance</option>
+            <option value="tires">Seasonal tires, mounting or balancing</option>
+            <option value="battery">Car will not start or battery concern</option>
+            <option value="unsure">Not sure — I would like advice</option>
+          </select>
+          <p id="service-guide-result" role="status" aria-live="polite">Choose an option to see where to start. This guide does not diagnose vehicle problems.</p>
+          <a id="service-guide-link" class="btn" href="/booknow">Request service</a>
+        </div>
+      `
+    )+serviceCards(s)+packageCards(s)+visitSteps()+nextStep(
       'Not sure which service to choose?',
       '/contact'
     );
