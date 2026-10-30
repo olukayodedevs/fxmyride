@@ -717,7 +717,7 @@ function serviceDetail(x,s){
         [
           'Routine checks',
           'Useful observations',
-          'Essential includes a fluid-level inspection, tire-pressure check and basic visual inspection. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
+          'Essential includes a fluid-level inspection and basic visual inspection. A tire-pressure check is included only with Major Maintenance. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
         ]
       ])
     )+detailSection(
