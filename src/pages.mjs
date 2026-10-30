@@ -544,7 +544,7 @@ function serviceDetail(x,s){
           balancing at suitable locations across Kitchener,
           Waterloo and Cambridge.
         </p>
-      `+detailCards([
+      `<nav class="service-quick-choices" aria-label="Choose a tire service"><a href="/booknow/tires?request=Seasonal%20on-rim%20swap"><strong>Already on rims</strong><span>Seasonal wheel swap →</span></a><a href="/booknow/tires?request=Tire%20mounting%20and%20balancing"><strong>Loose tires</strong><span>Mounting and balancing →</span></a><a href="/booknow/tires?request=Wheel%20balancing"><strong>Wheel balancing</strong><span>Request balancing →</span></a></nav>`+detailCards([
         [
           'Already on rims',
           'Seasonal wheel swaps',
