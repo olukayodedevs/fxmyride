@@ -340,7 +340,7 @@ if(route==='message-templates'){
  if(action!=='save')fail('Unknown template action.');
  const name=String(d.name||'').trim(),channel=String(d.channel||''),subject=String(d.subject||'').trim(),body=String(d.body||'').trim();
  if(!name||name.length>100||!['email','sms'].includes(channel)||subject.length>180||!body||body.length>5000)fail('Check template details.');
- const params=[...subject.matchAll(/{{\\s*([a-z_]+)\\s*}}/g),...body.matchAll(/{{\\s*([a-z_]+)\\s*}}/g)].map(x=>x[1]);
+ const params=[...subject.matchAll(/{{\s*([a-z_]+)\s*}}/g),...body.matchAll(/{{\s*([a-z_]+)\s*}}/g)].map(x=>x[1]);
  if(params.some(p=>!allowed.includes(p)))fail('Template contains an unknown parameter.');
  const id=String(d.id||randomUUID()),now=Date.now();
  if(d.id&&!db.prepare('SELECT id FROM message_templates WHERE id=?').get(id))fail('Template not found.',404);
