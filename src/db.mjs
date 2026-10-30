@@ -56,6 +56,20 @@ for(const [field,definition] of deliveryFields){
  if(!outboxFields.includes(field))db.exec('ALTER TABLE notification_outbox ADD COLUMN '+field+' '+definition);
 }
 db.exec('CREATE INDEX IF NOT EXISTS idx_outbox_status_created ON notification_outbox(status,created_at)');
+// Automation rules are disabled by default; generated messages are drafts only.
+db.exec(`CREATE TABLE IF NOT EXISTS communication_automation_rules(
+ id TEXT PRIMARY KEY,kind TEXT NOT NULL UNIQUE,enabled INTEGER NOT NULL DEFAULT 0,
+ lead_hours INTEGER NOT NULL DEFAULT 24,channel TEXT NOT NULL DEFAULT 'email',
+ updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS communication_automation_runs(
+ id TEXT PRIMARY KEY,rule_id TEXT NOT NULL REFERENCES communication_automation_rules(id),
+ source_id TEXT NOT NULL,outbox_id TEXT NOT NULL REFERENCES notification_outbox(id),
+ created_at INTEGER NOT NULL,UNIQUE(rule_id,source_id)
+);`);
+for(const [kind,hours] of [['appointment_reminder',24],['estimate_followup',72],['payment_reminder',168]]){
+ db.prepare('INSERT OR IGNORE INTO communication_automation_rules(id,kind,lead_hours,channel) VALUES(?,?,?,?)').run(kind,kind,hours,'email');
+}
 // Template categories are editable and persist independently of default content.
 const columns=db.prepare('PRAGMA table_info(message_templates)').all().map(x=>x.name);
 if(!columns.includes('category'))db.exec("ALTER TABLE message_templates ADD COLUMN category TEXT NOT NULL DEFAULT 'other'");
