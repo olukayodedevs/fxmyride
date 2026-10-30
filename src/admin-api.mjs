@@ -12,6 +12,7 @@ const check=p=>requirePermission(u,p),audit=(action,target='')=>db.prepare('INSE
 const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
 if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigured:!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM)};
+if(route==='leads'&&method==='POST'&&d.action==='bulk_close'){check('leads.edit');const ids=d.ids;if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=='string'||id.length>100))fail('Select up to 100 valid requests.');const update=db.prepare("UPDATE leads SET status='closed' WHERE id=?");let count=0;db.exec('BEGIN');try{for(const id of new Set(ids)){count+=update.run(id).changes;}audit('leads.bulk_closed',String(count));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,count};}
 if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
 if(route==='finance'){
  check('leads.view');
@@ -104,6 +105,13 @@ if(route==='crm'){
  }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
+ if(action==='bulk_delete_customers'){
+  const ids=d.ids;if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>typeof id!=='string'||id.length>100))fail('Select up to 50 customers.');
+  const remove=db.prepare('DELETE FROM customers WHERE id=?');
+  const related=[['vehicles','customer_id'],['work_orders','customer_id'],['estimates','customer_id'],['invoices','customer_id']];
+  let count=0;db.exec('BEGIN');
+  try{for(const id of new Set(ids)){for(const [table,col] of related){if(db.prepare('SELECT 1 FROM '+table+' WHERE '+col+'=? LIMIT 1').get(id))fail('Cannot delete customers with vehicles, jobs or billing history. Remove them from your selection.');}count+=remove.run(id).changes;}audit('customers.bulk_deleted',String(count));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,count};
+ }
  if(action==='convert'){
   const l=db.prepare('SELECT * FROM leads WHERE id=?').get(d.lead_id);if(!l)fail('Service request not found.',404);
   const existing=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(l.id);if(existing)return {ok:true,id:existing.id,existing:true};
