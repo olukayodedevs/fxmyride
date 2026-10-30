@@ -80,6 +80,15 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
  if(name==='communications'){
   const rows=data.map(d=>row(['<div class="ops-title">'+E(d.customer_name||'Customer')+'</div>',pill(d.channel,'info'),E(pretty(d.template_key)),status(d.status),E(date(d.created_at))]));
   wrap(hero('Customer experience','Communications center','Create and organize customer messages before sending.','Draft only')+'<div class="ops-grid ops-three">'+kpi('Saved messages',data.length,'All saved message records')+kpi('Drafts',data.filter(d=>d.status==='draft').length,'Not sent')+kpi('Channels',2,'Email and SMS templates')+'</div>'+'<div class="ops-highlight">Messages are saved as drafts only. No email or SMS is sent from this page.</div>'+card('Message history',table(['Customer','Channel','Template','Status','Created'],rows),'Recent customer communications'));
+  if(has('leads.edit')){
+   const crm=await api('admin/crm?view=active');
+   if(crm.customers.length){
+    const templates=[['appointment_confirmation','Appointment Confirmation'],['appointment_reminder','Appointment Reminder'],['estimate_followup','Estimate Follow-up'],['service_completed','Service Completed'],['custom','Custom Message']];
+    const formBody='<form id="ops-draft-form" class="ops-form">'+choice('Customer','customer_id',crm.customers.map(x=>[x.id,x.name]))+choice('Channel','channel',[['email','Email'],['sms','SMS']])+choice('Message type','template_key',templates)+'<label class="ops-field ops-wide">Message<textarea name="message" required maxlength="3000" rows="5" placeholder="Write a clear, helpful message to your customer…"></textarea></label>'+actions('<button class="ops-btn">Save message draft</button>')+'</form>';
+    $('.ops').insertAdjacentHTML('beforeend',card('Compose a message',formBody,'Save a draft for future review. No message will be delivered.'));
+    $('#ops-draft-form').onsubmit=run(async e=>{await api('admin/operations',{action:'communication_draft',...fields(e.target)},'POST');await load('communications');});
+   }
+  }
  }
  return;
 }
