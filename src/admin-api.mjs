@@ -327,6 +327,26 @@ if(route==='crm'){
  }
  fail('Unknown customer action.');
 }
+if(route==='message-templates'){
+ check('leads.view');
+ const allowed=['customer_name','customer_email','customer_phone','service_location','job_title','job_price','invoice_number','invoice_total','invoice_balance','appointment_date','appointment_time','vehicle','company_name'];
+ if(method==='GET')return {templates:db.prepare('SELECT * FROM message_templates ORDER BY updated_at DESC LIMIT 1000').all(),parameters:allowed};
+ check('leads.edit');
+ const action=String(d.action||'save');
+ if(action==='delete'){
+  if(!db.prepare('DELETE FROM message_templates WHERE id=?').run(String(d.id||'')).changes)fail('Template not found.',404);
+  audit('message_template.deleted',String(d.id));return {ok:true};
+ }
+ if(action!=='save')fail('Unknown template action.');
+ const name=String(d.name||'').trim(),channel=String(d.channel||''),subject=String(d.subject||'').trim(),body=String(d.body||'').trim();
+ if(!name||name.length>100||!['email','sms'].includes(channel)||subject.length>180||!body||body.length>5000)fail('Check template details.');
+ const params=[...subject.matchAll(/{{\\s*([a-z_]+)\\s*}}/g),...body.matchAll(/{{\\s*([a-z_]+)\\s*}}/g)].map(x=>x[1]);
+ if(params.some(p=>!allowed.includes(p)))fail('Template contains an unknown parameter.');
+ const id=String(d.id||randomUUID()),now=Date.now();
+ if(d.id&&!db.prepare('SELECT id FROM message_templates WHERE id=?').get(id))fail('Template not found.',404);
+ db.prepare('INSERT INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,channel=excluded.channel,subject=excluded.subject,body=excluded.body,updated_at=excluded.updated_at').run(id,name,channel,subject,body,now,now);
+ audit('message_template.saved',id);return {ok:true,id};
+}
 if(route==='operations'){
  check('leads.view');
  const now=Date.now(),action=String(d?.action||'');
