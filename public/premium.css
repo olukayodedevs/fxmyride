@@ -444,3 +444,10 @@ body .hero-band .hero.inner-hero .eyebrow,
 body .detail-banner .eyebrow{color:#b73535!important}
 body .fx-hero .dot,body .fx-trust-strip{background:#b73535}
 body .fx-trust-strip{color:#fff}
+
+/* Oil package comparison: clearer but restrained exclusions and featured package badge. */
+body .oil-compare-table td.excluded .oil-compare-mark{color:#737c82;font-size:26px;font-weight:900;line-height:1;display:inline-block;transform:scale(1.12)}
+body .oil-compare-cards li span.excluded{color:#737c82;font-size:22px;font-weight:900;line-height:1.1;min-width:18px;text-align:center}
+body .oil-popular-badge{display:inline-block;vertical-align:middle;background:#b73535;color:#fff;border-radius:999px;padding:4px 10px;margin:6px 0 8px;font-size:11px;font-weight:800;letter-spacing:.025em;line-height:1.25;white-space:nowrap}
+body .oil-compare-table thead th .oil-popular-badge{display:table;margin:7px auto}
+body .oil-compare-card .oil-popular-badge{margin:0 0 10px}
