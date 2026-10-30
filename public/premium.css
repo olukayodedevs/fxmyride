@@ -368,3 +368,21 @@ body .package-section .package.featured .btn{background:#c9252d!important;color:
  body .detail-section .oil-compare-table th,body .detail-section .oil-compare-table td{padding:11px 8px}
 }
 @media(prefers-reduced-motion:reduce){.service-quick-choices a{transition:none}.service-quick-choices a:hover{transform:none}}
+
+/* Featured package uses a white surface; explicitly reset all legacy dark-card text. */
+body #packages .package.featured{background:#fff!important;color:#191d21!important;border-color:#252a2e}
+body #packages .package.featured h3,
+body #packages .package.featured p,
+body #packages .package.featured li,
+body #packages .package.featured .price,
+body #packages .package.featured .price .price-from,
+body #packages .package.featured .price .price-amount,
+body #packages .package.featured .price .price-currency{color:#191d21!important;opacity:1!important;visibility:visible!important}
+body #packages .package.featured .price{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:18px 0 20px}
+body #packages .package.featured .price .price-from{font-size:14px;font-weight:650;letter-spacing:0}
+body #packages .package.featured .price .price-amount{display:block;font-size:clamp(35px,3.8vw,49px);line-height:1.12;letter-spacing:-.04em}
+body #packages .package.featured .price .price-currency{font-size:13px;font-weight:700;letter-spacing:.06em}
+body #packages .package.featured li{border-color:#d8ddda!important}
+body #packages .package.featured li::before{color:#167344!important}
+body #packages .package.featured .badge{background:#b93232!important;color:#fff!important}
+body #packages .package.featured .btn{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
