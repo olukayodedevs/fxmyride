@@ -115,9 +115,9 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/premium.css${admin?'?v=admin-layout-20261030':''}">
+  <link rel="stylesheet" href="/premium.css${admin?'?v=business-manager-20261030b':''}">
   <script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=admin-layout-20261030" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=business-manager-20261030b" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
@@ -138,7 +138,7 @@ function shell(
       <small>Auto care at your doorstep.</small>
     </div>
   `}
-  <div class="topbar">
+  ${admin?'':`<div class="topbar">
     <div class="wrap">
       <span>Roadside assistance</span>
       <div>
@@ -176,9 +176,10 @@ function shell(
   </nav>
   </header>
 
+  `}
   <main id="main">${body}</main>
 
-  <footer class="site-footer">
+  ${admin?'':`<footer class="site-footer">
     <div class="wrap">
       <div class="footer-intro">
         <div>
@@ -241,8 +242,8 @@ function shell(
       </div>
     </div>
   </footer>
-
-  ${admin?'':`
+  `}
+${admin?'':`
     <nav class="mobile-bar mobile-bottom-nav" aria-label="Mobile quick navigation">
       <a href="/" ${path==='/'?'aria-current="page"':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
