@@ -67,6 +67,15 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
   const add=has('leads.edit')?card('Add stock item','<form id="ops-inventory-add" class="ops-form">'+field('SKU','sku','text','','required maxlength="80"')+field('Item name','name','text','','required maxlength="150"')+field('Starting quantity','quantity','number','0','required min="0" step="1"')+field('Reorder level','reorder_level','number','3','required min="0" step="1"')+field('Unit cost (CAD)','cost','number','0','required min="0" step="0.01"')+actions('<button class="ops-btn">Add item</button>')+'</form>','Track new parts and consumables'):'';
   wrap(hero('Stock management','Inventory & supplies','Track stock levels, costs and reorder alerts without spreadsheets.','Stock control')+'<div class="ops-grid ops-three">'+kpi('Tracked items',data.items.length,'Products in catalogue')+kpi('Low-stock items',low,'Needs replenishment')+kpi('Usage records',data.usage.length,'Recent material allocations')+'</div>'+card('Stock catalogue',table(['Product / SKU','On hand','Reorder at','Unit cost','Availability'],entries),'Live inventory balances')+add);
   if($('#ops-inventory-add'))$('#ops-inventory-add').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/operations',{action:'inventory_item',sku:d.sku,name:d.name,quantity:Number(d.quantity),reorder_level:Number(d.reorder_level),unit_cost_cents:Math.round(Number(d.cost)*100)},'POST');await load('inventory');});
+  if(has('leads.edit')&&data.items.length){
+   const crm=await api('admin/crm?view=active');
+   const jobs=crm.orders.filter(o=>!['completed','cancelled'].includes(o.status));
+   const itemOptions=data.items.filter(i=>i.quantity>0).map(i=>[i.id,i.name+' ('+i.quantity+' available)']);
+   if(jobs.length&&itemOptions.length){
+    $('.ops').insertAdjacentHTML('beforeend',card('Record parts used','<form id="ops-stock-use" class="ops-form">'+choice('Inventory item','item_id',itemOptions)+choice('Work order','work_order_id',jobs.map(o=>[o.id,o.title]))+field('Quantity used','quantity','number','1','required min="1" step="1"')+actions('<button class="ops-btn">Record usage</button>')+'</form>','Stock is deducted when you record usage against a work order.'));
+    $('#ops-stock-use').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/operations',{action:'inventory_use',...d,quantity:Number(d.quantity)},'POST');await load('inventory');});
+   }
+  }
  }
  if(name==='communications'){
   const rows=data.map(d=>row(['<div class="ops-title">'+E(d.customer_name||'Customer')+'</div>',pill(d.channel,'info'),E(pretty(d.template_key)),status(d.status),E(date(d.created_at))]));
