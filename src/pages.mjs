@@ -693,6 +693,24 @@ function serviceDetail(x,s){
         ]
       ])
     )+detailSection(
+      'Find your package',
+      'Compare your options at a glance.',
+      `
+        <div class="oil-package-picker" aria-label="Compare oil change packages">
+          <div class="oil-package-tabs" role="group" aria-label="Oil change package">
+            <button type="button" data-oil-pick="Essential Oil Change" aria-pressed="true">Essential</button>
+            <button type="button" data-oil-pick="Complete Maintenance" aria-pressed="false">Complete</button>
+            <button type="button" data-oil-pick="Major Maintenance Service" aria-pressed="false">Major</button>
+          </div>
+          <div class="oil-package-result" aria-live="polite">
+            <h3 id="oil-package-name">Essential Oil Change</h3>
+            <p id="oil-package-summary">Full synthetic engine oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection.</p>
+            <a class="btn" id="oil-package-link" href="/booknow/oil-change?package=Essential%20Oil%20Change">Request this package</a>
+            <p class="small">Package availability, vehicle-specific parts and the final price are confirmed before booking.</p>
+          </div>
+        </div>
+      `
+    )+detailSection(
       'What goes into an oil change',
       'More than just draining old oil.',
       `
@@ -758,6 +776,16 @@ function serviceDetail(x,s){
           ]
         ])+`
         <p class="detail-intro"><a class="btn" href="/booknow/oil-change">Request my oil change</a></p>
+      `
+    )+detailSection(
+      'How mobile service works',
+      'Three steps, no shop waiting room.',
+      `
+        `+detailCards([
+          ['1. Tell us about your car','Send a service request','Choose your preferred package and share your vehicle and location details.'],
+          ['2. Confirm the details','Agree on a quote and time','We confirm vehicle compatibility, service scope, price and a suitable appointment window.'],
+          ['3. We come to you','Service at an approved location','Have the vehicle accessible at the agreed location. The technician performs the confirmed work.']
+        ])+`
       `
     )+detailSection(
       'Understand your quote',
