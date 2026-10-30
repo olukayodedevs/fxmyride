@@ -98,7 +98,7 @@ function shell(
   ).replaceAll('<','\\u003c');
 
   return `<!doctype html>
-<html lang="en-CA" data-theme="${esc(s.theme)}">
+<html lang="en-CA" data-theme="red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -220,25 +220,6 @@ function shell(
           ${link('mailto:'+s.email,s.email,'contact-main')}
           ${phone(s)}
           <p>${esc(s.hours)}</p>
-        </div>
-      </div>
-
-      <div class="footer-preferences">
-        <div>
-          <h3>Make yourself at home.</h3>
-          <p>Choose the colours you prefer.</p>
-        </div>
-
-        <div class="palette" aria-label="Website colour palette">
-          ${[
-            ['orange','Black + Yellow'],
-            ['red','Black + Red'],
-            ['yellow','Red + Yellow']
-          ].map(([x,t])=>`
-            <button data-theme="${x}" aria-pressed="${s.theme===x}">
-              <i class="swatch ${x}"></i>${t}
-            </button>
-          `).join('')}
         </div>
       </div>
 
