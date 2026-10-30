@@ -309,6 +309,11 @@ if(name==='inventory'){
  if($('#inventory-add'))$('#inventory-add').onsubmit=run(async e=>{const v=fields(e.target);await api('admin/operations',{action:'inventory_item',sku:v.sku,name:v.name,quantity:Number(v.quantity),reorder_level:Number(v.reorder_level),unit_cost_cents:Math.round(Number(v.cost)*100)},'POST');await load('inventory');});
  if($('#inventory-use'))$('#inventory-use').onsubmit=run(async e=>{const v=fields(e.target);await api('admin/operations',{action:'inventory_use',...v,quantity:Number(v.quantity)},'POST');await load('inventory');});return;
 }
+if(name==='communications'){
+ const [d,crm]=await Promise.all([api('admin/operations?view=communications'),api('admin/crm?view=active')]);
+ panel('<div class="panel"><h2>Message drafts</h2><p>Nothing is sent automatically.</p>'+d.map(x=>'<p>'+E(x.customer_name||'Customer')+' · '+E(x.channel)+' · '+E(x.template_key)+'</p>').join('')+'</div>'+(has('leads.edit')?form('new-message','<label>Customer<select name="customer_id">'+crm.customers.map(x=>'<option value="'+E(x.id)+'">'+E(x.name)+'</option>').join('')+'</select></label>'+select('Channel','channel',['email','sms'])+select('Template','template_key',['appointment_confirmation','appointment_reminder','estimate_followup','service_completed','custom'])+area('Message','message','','required maxlength="3000"')+save):''));
+ if($('#new-message'))$('#new-message').onsubmit=run(async e=>{await api('admin/operations',{action:'communication_draft',...fields(e.target)},'POST');await load('communications');});return;
+}
 if(name==='jobs'){
  const crm=await api('admin/crm?view=active'),orders=crm.orders||[],customers=crm.customers||[],vehicles=crm.vehicles||[],assignments=crm.assignments||[],bookings=crm.bookings||[];
  panel('<div class="panel"><h2>All jobs</h2><p>Search all work orders and open the customer workspace to manage scheduling, technicians, notes and billing.</p><div class="lead-toolbar"><label>Search<input id="jobs-search" placeholder="Job, customer, vehicle…"></label><label>Status<select id="jobs-status"><option value="">All statuses</option>'+['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].map(s=>'<option value="'+s+'">'+s.replaceAll('_',' ')+'</option>').join('')+'</select></label></div><p id="jobs-count"></p><div id="jobs-list"></div></div>');
