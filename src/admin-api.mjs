@@ -21,14 +21,14 @@ if(route==='crm'){
  if(action==='customer'){
   const name=String(d.name||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim(),notes=String(d.notes||'').trim();
   if(name.length<2||name.length>120||phone.length>40||email.length>180||notes.length>5000)fail('Check customer information.');
-  if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))fail('Check customer email.');
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail('Check customer email.');
   const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM customers WHERE id=?').get(id))fail('Customer not found.',404);
   db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,updated_at=excluded.updated_at').run(id,name,phone,email,notes,now,now);audit('customer.saved',id);return {ok:true,id};
  }
  if(action==='vehicle'){
   if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
   const year=String(d.year||'').trim(),make=String(d.make||'').trim(),model=String(d.model||'').trim(),plate=String(d.plate||'').trim(),notes=String(d.notes||'').trim();
-  if(!/^\\d{4}$/.test(year)||+year<1900||+year>new Date().getFullYear()+2||!make||!model||make.length>100||model.length>100||plate.length>30||notes.length>2000)fail('Check vehicle details.');
+  if(!/^\d{4}$/.test(year)||+year<1900||+year>new Date().getFullYear()+2||!make||!model||make.length>100||model.length>100||plate.length>30||notes.length>2000)fail('Check vehicle details.');
   const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM vehicles WHERE id=? AND customer_id=?').get(id,d.customer_id))fail('Vehicle not found.',404);
   db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET year=excluded.year,make=excluded.make,model=excluded.model,plate=excluded.plate,notes=excluded.notes').run(id,d.customer_id,year,make,model,plate,notes,now);audit('vehicle.saved',id);return {ok:true,id};
  }
