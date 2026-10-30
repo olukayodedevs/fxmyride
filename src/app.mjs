@@ -3,7 +3,8 @@ import {vehicleCatalog} from './vehicle-catalog.mjs';
 import {createServer} from 'node:http';import {readFileSync,existsSync} from 'node:fs';import path from 'node:path';
 import {config as defaults,checkConfig} from './config.mjs';import {openDatabase} from './db.mjs';import {publicPage,loginPage,adminPage,notFound,esc,publicPaths,articlePage} from './pages.mjs';import {verifyPassword,createSession,sessionKey,tokenFrom,rateLimit,sameOrigin,readJson,validateLead,validatePartialLead,digest,currentUser,verifySecondFactor} from './security.mjs';import {adminAPI} from './admin-api.mjs';import {invoicePdf} from './invoice-pdf.mjs';import {can} from './permissions.mjs';import {settings} from './settings.mjs';import {publicPost} from './content.mjs';
 export function createApp({db=openDatabase(),config=defaults}={}){
-const pruneInvoiceCache=()=>db.prepare('DELETE FROM invoice_pdf_cache WHERE expires_at<=?').run(Date.now());
+const invoiceCacheDays=()=>{try{const raw=JSON.parse(db.prepare("SELECT value FROM settings WHERE key='business_preferences.documents'").get()?.value||'{}');return [1,7,30,90].includes(raw.invoice_pdf_cache_days)?raw.invoice_pdf_cache_days:30;}catch{return 30;}};
+const pruneInvoiceCache=()=>{const now=Date.now(),cutoff=now-invoiceCacheDays()*86400000;return db.prepare('DELETE FROM invoice_pdf_cache WHERE expires_at<=? OR created_at<=?').run(now,cutoff);};
 pruneInvoiceCache();
 const pruneTimer=setInterval(pruneInvoiceCache,3600000);pruneTimer.unref();
 if(config.passwordHash){const boot=db.prepare("SELECT value FROM settings WHERE key='bootstrapHash'").get();if(!boot||JSON.parse(boot.value)!==config.passwordHash){db.prepare("INSERT INTO users(id,username,name,password_hash,is_owner,created_at) VALUES('owner','owner','FxMyRide',?,1,?) ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash,active=1").run(config.passwordHash,Date.now());db.prepare("INSERT INTO settings VALUES('bootstrapHash',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(config.passwordHash));db.prepare("DELETE FROM sessions WHERE user_id='owner'").run();}}
@@ -61,7 +62,7 @@ if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(i
 const user=currentUser(db,req,config.sessionSecret);
 if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  if(!user)return send(res,401,{error:'Please sign in again.'});
- if(!can(user,'leads.view'))return send(res,403,{error:'Permission denied.'});
+ if(!can(user,'finance.view'))return send(res,403,{error:'Permission denied.'});
  const id=url.searchParams.get('id');
  if(!id||!/^[a-f0-9-]{36}$/i.test(id))return send(res,400,{error:'Invalid invoice ID.'});
  const invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(id);
@@ -70,8 +71,8 @@ if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(invoice.work_order_id);
  const vehicle=job?.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
  const payments=db.prepare('SELECT * FROM payment_records WHERE invoice_id=?').all(id);
- const now=Date.now(),ttl=30*24*60*60*1000;
- db.prepare('DELETE FROM invoice_pdf_cache WHERE expires_at<=?').run(now);
+ const now=Date.now(),ttl=invoiceCacheDays()*86400000;
+ pruneInvoiceCache();
  let cached=db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
  if(!cached){
   const generated=invoicePdf({invoice,customer,job,vehicle,payments});
