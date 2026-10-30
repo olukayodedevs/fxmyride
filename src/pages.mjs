@@ -323,7 +323,7 @@ export function packageCards(s){
         <div class="grid packages">
           ${s.packages.map((p,i)=>`
             <article class="card package ${i===1?'featured':''}">
-              ${i===1?'<span class="badge">Recommended</span>':''}
+              ${i===1?'<span class="badge">Includes both air filters</span>':''}
               <h3>${esc(p.name)}</h3>
               <p>${esc(p.intro)}</p>
               <div class="price" aria-label="Starting at ${Number(p.price).toFixed(2)} Canadian dollars">
@@ -335,8 +335,7 @@ export function packageCards(s){
                 ${expandedPackageItems(s.packages,i).map(t=>`<li>${esc(t)}</li>`).join('')}
               </ul>
               ${link(
-                '/services/mobile-oil-change?package='+
-                  encodeURIComponent(p.name)+'#request',
+                '/booknow/oil-change?package='+encodeURIComponent(p.name),
                 s.oilCta,
                 'btn'
               )}
@@ -681,35 +680,9 @@ function serviceDetail(x,s){
 
   if(x.name==='Oil Change'){
     return detailSection(
-      'Choose your level of care',
-      'Three packages. One clear conversation.',
-      `
-        <p class="detail-intro">
-          Start with an oil change, add air and cabin filters, or
-          enquire about a more involved maintenance visit.
-          Choose according to your vehicle’s needs and maintenance
-          history. We help you confirm the scope before booking.
-        </p>
-      `+detailCards([
-        [
-          'Essential',
-          'Oil and filter care',
-          'Full synthetic oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection. Your vehicle’s required oil specification and capacity are confirmed for the quote.'
-        ],
-        [
-          'Complete / Recommended',
-          'Add air and cabin filters',
-          'Everything in Essential, plus engine air filter and cabin air filter replacement. Tell us when those filters were last changed if you know.'
-        ],
-        [
-          'Major',
-          'Discuss spark plug service',
-          'Everything in Complete, plus spark plug replacement. Suitability, parts and maintenance timing depend on the vehicle; this is not a fixed replacement interval for every car.'
-        ]
-      ])
-    )+detailSection(
-      'Compare your oil change packages',
-      'See exactly what each package includes.',
+      'Compare oil change packages',
+      'Find the right level of care for your vehicle.',
+      `<p class="detail-intro">Compare starting prices and included services, then request the package that fits your maintenance needs. We confirm compatibility and the full quote before booking.</p>`+
       oilPackageComparison(s)
     )+detailSection(
       'What goes into an oil change',
@@ -1289,7 +1262,7 @@ function flyerBookingPage(s,path){
     .replace('<h2>Request your callback.</h2>','<h2>Tell us about your vehicle.</h2>')
     .replace('<p class="form-intro">A few details now. The right service next.</p>','<p class="form-intro">A few quick details and we’ll help arrange your service.</p>');
   return `<!doctype html>
-<html lang="en-CA" data-theme="${esc(s.theme)}">
+<html lang="en-CA" data-theme="red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1299,6 +1272,7 @@ function flyerBookingPage(s,path){
   <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/premium.css">
   <script src="/site.js" defer></script>
 </head>
 <body class="flyer-page">
@@ -1360,7 +1334,6 @@ export function publicPage(path,db){
       .replace('{{FORM}}',form())
       .replace('{{SERVICES}}',serviceCards(s))
       .replace('{{PACKAGES}}',packageCards(s))
-      .replace('{{BLOG}}',blogCards(posts.slice(0,3)))
       .replace('{{REVIEWS}}',reviews(db,s));
   }
 
@@ -1420,7 +1393,7 @@ export function publicPage(path,db){
           ${form(x.name)}
         </div>
       </section>
-      ${x.name==='Oil Change'?packageCards(s):''}
+      
       ${serviceDetail(x,s)}
     `;
   }
