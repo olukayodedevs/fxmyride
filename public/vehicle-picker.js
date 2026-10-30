@@ -6,18 +6,42 @@ Acura:['ILX','Integra','MDX','RDX','TLX'],Audi:['A3','A4','A5','A6','Q3','Q5','Q
 const names=Object.keys(catalog).map(k=>({key:k,label:k==='LandRover'?'Land Rover':k==='MercedesBenz'?'Mercedes-Benz':k}));
 function init(root=document){
  root.querySelectorAll('[data-vehicle-picker]').forEach(group=>{
- if(group.dataset.vehicleReady)return;group.dataset.vehicleReady='1';
- const year=group.querySelector('[data-vehicle-year]'),make=group.querySelector('[data-vehicle-make]'),model=group.querySelector('[data-vehicle-model]');
- if(!year||!make||!model)return;
- const key='fx-vehicle-'+Math.random().toString(36).slice(2);
- const makeList=document.createElement('datalist'),modelList=document.createElement('datalist');makeList.id=key+'-makes';modelList.id=key+'-models';
- names.forEach(n=>{const o=document.createElement('option');o.value=n.label;makeList.append(o);});
- group.append(makeList,modelList);make.setAttribute('list',makeList.id);model.setAttribute('list',modelList.id);
- if(year.tagName==='SELECT'&&year.options.length<=1){const current=new Date().getFullYear();for(let y=current+1;y>=1950;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);year.append(o);}year.value='';}
- const refresh=()=>{const found=names.find(n=>n.label.toLowerCase()===make.value.trim().toLowerCase());modelList.replaceChildren();if(found)for(const name of catalog[found.key]){const o=document.createElement('option');o.value=name;modelList.append(o);}};
- make.addEventListener('input',()=>{model.value='';refresh();});refresh();
- const combined=group.querySelector('[data-vehicle-combined]');
- if(combined){const sync=()=>{combined.value=[year.value,make.value.trim(),model.value.trim()].filter(Boolean).join(' ');};for(const el of [year,make,model])el.addEventListener('input',sync);sync();}
+  if(group.dataset.vehicleReady)return;
+  const year=group.querySelector('[data-vehicle-year]'),make=group.querySelector('[data-vehicle-make]'),model=group.querySelector('[data-vehicle-model]');
+  if(!year||!make||!model)return;
+  group.dataset.vehicleReady='1';
+  const otherMake=group.querySelector('[data-vehicle-other-make]'),otherModel=group.querySelector('[data-vehicle-other-model]');
+  const originalMakeName=make.name,originalModelName=model.name;
+  const syncOther=(select,input,name)=>{
+   if(!input)return;
+   const active=select.value==='Other';
+   input.hidden=!active;input.disabled=!active;
+   input.required=active&&select.required;
+   input.name=active?name:'';
+   select.name=active?'':name;
+  };
+  const refreshModels=()=>{
+   if(model.tagName!=='SELECT')return;
+   const found=names.find(n=>n.label===make.value);
+   const available=found?catalog[found.key]:[];
+   for(const option of model.options){
+    if(!option.value||option.value==='Other'){option.hidden=false;continue;}
+    option.hidden=!!found&&!available.includes(option.value);
+   }
+   if(found&&!available.includes(model.value))model.value='';
+  };
+  const combined=group.querySelector('[data-vehicle-combined]');
+  const syncCombined=()=>{
+   if(combined)combined.value=[year.value,make.value==='Other'?otherMake?.value.trim():make.value,model.value==='Other'?otherModel?.value.trim():model.value].filter(Boolean).join(' ');
+  };
+  make.addEventListener('change',()=>{model.value='';syncOther(make,otherMake,originalMakeName);syncOther(model,otherModel,originalModelName);refreshModels();syncCombined();});
+  model.addEventListener('change',()=>{syncOther(model,otherModel,originalModelName);syncCombined();});
+  year.addEventListener('change',syncCombined);
+  otherMake?.addEventListener('input',syncCombined);
+  otherModel?.addEventListener('input',syncCombined);
+  syncOther(make,otherMake,originalMakeName);
+  syncOther(model,otherModel,originalModelName);
+  refreshModels();syncCombined();
  });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>init());else init();
