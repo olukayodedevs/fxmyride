@@ -26,15 +26,15 @@ body .fx-hero::after{content:"";position:absolute;right:-100px;top:-125px;width:
 body .fx-hero .hero{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(30px,5vw,76px);align-items:center;padding:clamp(44px,6vw,85px) 0}
 body .fx-hero .fx-hero-copy{position:relative;z-index:1;padding:0}
 body .fx-hero h1{font-size:clamp(48px,5.7vw,82px);font-weight:850;line-height:1.02;letter-spacing:-.065em;color:#fff!important;max-width:730px;margin-bottom:25px}
-body .fx-hero h1 em{font-style:normal;color:#df5961}
-body .fx-hero .eyebrow{color:#df5961}
-body .fx-hero .dot{background:#df5961}
+body .fx-hero h1 em{font-style:normal;color:#b73535}
+body .fx-hero .eyebrow{color:#b73535}
+body .fx-hero .dot{background:#b73535}
 body .fx-hero .lead{font-size:clamp(16px,1.45vw,19px);line-height:1.72;color:#e0e4e5!important;max-width:530px}
 body .fx-hero .actions{margin:28px 0 33px;gap:23px}
-body .fx-hero .fx-text-link{font-size:14px;color:#fff!important;font-weight:750;text-decoration:none;border-bottom:1px solid #df5961;padding-bottom:4px}
+body .fx-hero .fx-text-link{font-size:14px;color:#fff!important;font-weight:750;text-decoration:none;border-bottom:1px solid #b73535;padding-bottom:4px}
 .fx-hero-proof{display:flex;gap:18px;flex-wrap:wrap;padding-top:22px;border-top:1px solid rgba(255,255,255,.2);color:#d7dddf;font-size:12px}
 .fx-hero-proof span{display:flex;align-items:center;gap:7px}
-.fx-hero-proof b{color:#df5961;font-size:11px}
+.fx-hero-proof b{color:#b73535;font-size:11px}
 body .fx-hero-form{min-width:0;position:relative;z-index:1}
 body .fx-hero .request-panel{background:#fff;color:#191d21;border:0;border-radius:18px;box-shadow:0 25px 75px rgba(0,0,0,.25);padding:clamp(22px,3vw,36px)}
 body .fx-hero .request-panel h2{font-size:clamp(24px,2.4vw,34px);line-height:1.1;color:#191d21}
@@ -43,7 +43,7 @@ body .fx-hero .request-panel p,body .fx-hero .request-panel label{color:#3f484e}
 body .fx-hero .request-panel input,body .fx-hero .request-panel select,body .fx-hero .request-panel textarea{color:#191d21;background:#fff;border:1px solid #cbd0d0;border-radius:9px;min-height:44px}
 body .fx-hero .request-panel input:focus-visible,body .fx-hero .request-panel select:focus-visible{outline:2px solid #c9252d;outline-offset:1px}
 body .fx-hero .request-panel .form-submit{background:#c9252d;color:#fff;min-height:50px}
-.fx-trust-strip{background:#df5961;color:#1a1c1e}
+.fx-trust-strip{background:#b73535;color:#1a1c1e}
 .fx-trust-strip .wrap{display:flex;align-items:center;gap:clamp(14px,3vw,44px);padding:16px 0;flex-wrap:wrap}
 .fx-trust-strip span{font-size:10px;font-weight:900;letter-spacing:.15em}
 .fx-trust-strip strong{font-size:13px;font-weight:750}
@@ -63,7 +63,7 @@ body .premium-service-link{width:100%;margin-top:auto}
 .fx-story-art::before{content:"";position:absolute;inset:11%;border:1px solid rgba(255,255,255,.13);border-radius:50%}
 .fx-story-art::after{content:"";position:absolute;inset:21%;border:1px solid rgba(255,255,255,.11);border-radius:50%}
 .fx-story-art-label,.fx-story-art-bottom{position:absolute;left:28px;font-size:11px;font-weight:800;letter-spacing:.16em}
-.fx-story-art-label{top:28px;color:#df5961}
+.fx-story-art-label{top:28px;color:#b73535}
 .fx-story-art-bottom{bottom:28px;color:#bfc7ca}
 .fx-story-orbit{width:210px;height:210px;border:1px solid rgba(244,196,48,.7);border-radius:50%;display:grid;place-items:center;transform:rotate(-18deg)}
 .fx-story-inner{width:145px;height:145px;background:#c9252d;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:60px;letter-spacing:-.12em;transform:rotate(18deg);padding-right:10px}
@@ -77,21 +77,21 @@ body #packages{background:#f7f7f5}
 body #packages .packages{gap:19px;background:transparent}
 body #packages .package{border-radius:16px;padding:clamp(23px,3vw,34px);box-shadow:none}
 body #packages .package.featured{background:#24292d;color:#fff;border:2px solid #24292d;box-shadow:0 16px 40px rgba(20,24,28,.13)}
-body #packages .package.featured .badge{background:#df5961;color:#17191b}
+body #packages .package.featured .badge{background:#b73535;color:#17191b}
 body #packages .package.featured h3,body #packages .package.featured .price{color:#fff}
 body #packages .package.featured p{color:#dbe0e2}
 body #packages .package .price-amount{font-size:clamp(36px,3.8vw,51px)}
 body #packages .package li{padding-left:27px!important}
 body #packages .package li::before{content:"✓";color:#197a4b}
 body #packages .package.featured li{color:#fff;border-color:#51585d}
-body #packages .package.featured li::before{color:#df5961}
-body #packages .package.featured .btn{background:#df5961;color:#191d21;border-color:#df5961}
+body #packages .package.featured li::before{color:#b73535}
+body #packages .package.featured .btn{background:#b73535;color:#191d21;border-color:#b73535}
 body .fx-process{background:#252a2e;color:#fff;border:0}
-body .fx-process .eyebrow{color:#df5961}
+body .fx-process .eyebrow{color:#b73535}
 body .fx-process .heading p{color:#d5dbdc}
 body .fx-process .steps{gap:18px}
 body .fx-process .steps>article{padding:clamp(23px,3vw,34px);background:#30363a;border:1px solid #4c5458;border-radius:14px;min-height:250px}
-body .fx-process .steps .num{color:#df5961;border-color:#50585b}
+body .fx-process .steps .num{color:#b73535;border-color:#50585b}
 body .fx-process .steps h3{color:#fff;font-size:25px;margin:22px 0 10px}
 body .fx-process .steps p{color:#d7ddde}
 body .fx-areas{background:#eeefed}
@@ -112,7 +112,7 @@ body .fx-faq .faq-list p{color:#555e64}
 .fx-final-inner{display:flex;align-items:center;justify-content:space-between;gap:30px}
 .fx-final-inner h2{color:#fff;max-width:600px}
 .fx-final-inner p:not(.eyebrow){color:#d7dede}
-.fx-final-inner .eyebrow{color:#df5961}
+.fx-final-inner .eyebrow{color:#b73535}
 .fx-final-inner .btn{white-space:nowrap}
 body .site-footer{background:#191d21;color:#fff}
 body .site-footer a,body .site-footer h3{color:#fff}
@@ -120,7 +120,7 @@ body .site-footer .footer-legal a{color:#d6dddf}
 body .oil-compare-scroll{border-radius:14px;overflow-x:auto}
 body .oil-compare-table{table-layout:fixed;min-width:630px}
 body .oil-compare-table thead th{background:#30353a;color:#fff}
-body .oil-compare-table thead th:nth-child(3){background:#191d21;box-shadow:inset 0 4px 0 #df5961}
+body .oil-compare-table thead th:nth-child(3){background:#191d21;box-shadow:inset 0 4px 0 #b73535}
 body .oil-compare-table .oil-compare-price{color:#fff}
 body .oil-compare-table tbody tr:nth-child(even){background:#f3f4f2}
 body .oil-compare-table tbody th{color:#252b2f}
@@ -141,7 +141,7 @@ body .request-panel #feedback{line-height:1.5}
 body .palette{position:static;transform:none;box-shadow:none;background:transparent;border:0;padding:0;max-width:100%;justify-content:flex-start}
 body .footer-preferences{gap:20px}
 body .palette button{background:#343b3f;color:#fff;border-color:#535b60}
-body .palette button[aria-pressed=true]{border-color:#df5961}
+body .palette button[aria-pressed=true]{border-color:#b73535}
 body .mobile-bottom-nav{background:#fff}
 @media(max-width:1000px){.fx-story-grid{gap:30px}.fx-story-art{min-height:390px}.fx-story-points>div{grid-template-columns:1fr;gap:5px}}
 @media(max-width:850px){body .fx-hero .hero{grid-template-columns:1fr;gap:28px;padding:40px 0}body .fx-hero h1{max-width:700px;font-size:clamp(43px,8vw,67px)}body .fx-hero-form{max-width:650px;width:100%}.fx-story-grid{grid-template-columns:1fr}.fx-story-art{min-height:300px}.fx-story-orbit{width:160px;height:160px}.fx-story-inner{width:110px;height:110px;font-size:44px}.fx-faq-layout{grid-template-columns:1fr}.fx-faq-layout>div:first-child{position:static}body .premium-service-grid{grid-template-columns:1fr}body .premium-service-card{min-height:235px}.fx-final-inner{align-items:flex-start;flex-direction:column}}
@@ -161,7 +161,7 @@ body .detail-grid .detail-card:nth-child(3){background:#fff}
 body .detail-banner{background:#24292d;color:#fff;border-radius:17px;padding:clamp(25px,4vw,49px);display:flex;align-items:center;justify-content:space-between;gap:25px}
 body .detail-banner h2{color:#fff}
 body .detail-banner p{color:#d7ddde}
-body .detail-banner .eyebrow{color:#df5961}
+body .detail-banner .eyebrow{color:#b73535}
 body .detail-banner .btn{flex-shrink:0}
 body .detail-table{overflow-x:auto;border:1px solid #dfe2e1;border-radius:14px;background:#fff}
 body .detail-table table{width:100%;border-collapse:collapse;min-width:570px}
@@ -391,14 +391,14 @@ body #packages .package.featured .btn{background:#c9252d!important;color:#fff!im
 body .hero-band .inner-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,440px);gap:clamp(24px,4vw,58px);align-items:start}
 body .hero-band .inner-hero>div{min-width:0}
 body .hero-band .inner-hero h1{font-size:clamp(38px,5vw,70px);line-height:1.08;letter-spacing:-.055em;overflow-wrap:normal;word-break:normal;max-width:100%}
-body .hero-band .inner-hero h1 .headline-accent{color:#e45a63!important}
-body .hero-band .inner-hero .eyebrow{color:#f07a81!important}
+body .hero-band .inner-hero h1 .headline-accent{color:#b73535!important}
+body .hero-band .inner-hero .eyebrow{color:#b73535!important}
 body .hero-band .inner-hero .lead{max-width:60ch;font-size:clamp(16px,1.5vw,19px);line-height:1.65}
 body .hero-band .inner-hero .request-panel{min-width:0;max-width:100%}
 body .detail-banner{border-top-color:#c9252d}
-body .detail-banner .eyebrow{color:#f07a81}
-body .fx-hero h1 em{color:#e45a63}
-body .fx-hero .eyebrow{color:#f07a81}
+body .detail-banner .eyebrow{color:#b73535}
+body .fx-hero h1 em{color:#b73535}
+body .fx-hero .eyebrow{color:#b73535}
 body .fx-trust-strip{background:#c9252d;color:#fff}
 @media(max-width:900px){
  body .hero-band .inner-hero{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -417,8 +417,8 @@ body .fx-trust-strip{background:#c9252d;color:#fff}
 /* Service-page brand color: override legacy red-theme/yellow hero declarations. */
 html[data-theme="red"] body .hero-band .hero.inner-hero h1 span.headline-accent,
 body[data-theme="red"] .hero-band .hero.inner-hero h1 span.headline-accent,
-body .hero-band .hero.inner-hero h1 span.headline-accent{color:#e45a63!important}
-body .hero-band .hero.inner-hero .eyebrow{color:#f07a81!important}
+body .hero-band .hero.inner-hero h1 span.headline-accent{color:#b73535!important}
+body .hero-band .hero.inner-hero .eyebrow{color:#b73535!important}
 /* Mobile package comparison: full-width vertical cards, no horizontal table scrolling. */
 .oil-compare-cards{display:none}
 @media(max-width:700px){
@@ -433,3 +433,14 @@ body .hero-band .hero.inner-hero .eyebrow{color:#f07a81!important}
  body .oil-compare-card li span.excluded{color:#8b9397}
  body .oil-compare-card .btn{display:block;text-align:center;max-width:100%;white-space:normal}
 }
+
+/* Uniform FxMyRide brand red: match the primary booking CTA on dark hero backgrounds. */
+body .hero-band .hero.inner-hero h1 span.headline-accent,
+body[data-theme="red"] .hero-band .hero.inner-hero h1 span.headline-accent,
+html[data-theme="red"] body .hero-band .hero.inner-hero h1 span.headline-accent,
+body .fx-hero h1 em,
+body .fx-hero .eyebrow,
+body .hero-band .hero.inner-hero .eyebrow,
+body .detail-banner .eyebrow{color:#b73535!important}
+body .fx-hero .dot,body .fx-trust-strip{background:#b73535}
+body .fx-trust-strip{color:#fff}
