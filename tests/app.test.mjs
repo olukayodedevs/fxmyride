@@ -13,6 +13,11 @@ for(const html of [await(await req('/')).text(),...servicePages]){
 }
 await status('/premium.css',null,200);
 for(const p of ['/booknow','/booknow/tires','/booknow/oil-change','/booknow/battery']){const html=await(await req(p)).text();assert.match(html,/id="lead-form"/,p+' must render the booking form');}
+for(const [path,expected] of [['/services/mobile-oil-change','Oil Change'],['/services/mobile-tire-service','Tire'],['/services/roadside-battery-assistance','Battery']]){
+ const html=await(await req(path)).text();
+ assert.match(html,new RegExp('<option value="'+expected+'" selected>'),'service-page form must preselect '+expected);
+}
+assert.match(await(await req('/services/mobile-oil-change')).text(),/class="oil-compare-cards"/,'mobile oil comparison cards must be rendered');
 const home=await(await req('/')).text();for(const t of ['id="lead-form"','69.99','129.99','249.99'])assert.ok(home.includes(t));assert.doesNotMatch(home,/Sample review/);await status('/api/admin/leads',null,401);
 const lead={id:randomUUID(),name:'Test Customer',phone:'5195550123',service:'Tire',city:'Waterloo',consent:true,website:'','tire-size':'205/55R16',season:'Winter'};await status('/api/leads',{...lead,phone:'123'},400);assert.equal((await req('/api/leads',lead,'POST','https://evil.example')).status,403);await status('/api/leads',lead,201);await status('/api/leads',lead,200);assert.equal(JSON.parse(db.prepare('SELECT details FROM leads').get().details)['tire-size'],'205/55R16');
 for(const [service,extra] of [['Oil Change',{package:'Complete Maintenance',engine:'2.0L',mileage:'80000'}],['Battery',{'battery-issue':'Car will not start',where:'At home','battery-location':'Waterloo'}]])await status('/api/leads',{...lead,id:randomUUID(),service,...extra},201);await login();const owner=cookie;await status('/api/admin/leads',{id:lead.id,status:'contacted',notes:'Call tomorrow',follow_up_at:Date.now()+10000},200,'PATCH');assert.equal((await(await req('/api/admin/settings')).json()).bootstrapHash,undefined);
