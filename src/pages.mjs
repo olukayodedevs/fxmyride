@@ -1122,36 +1122,52 @@ function contactDetail(s){
 }
 
 function flyerBookingPage(s){
-  const title='Request Mobile Auto Service';
-  const description='Request mobile oil changes, tire service or battery assistance in Kitchener, Waterloo and Cambridge.';
+  const bookingForm=form('Tire')
+    .replace('<option value="Tire">Tire Service</option>','<option value="Tire" selected>Tire Service</option>')
+    .replace('<h2>Request your callback.</h2>','<h2>Tell us about your vehicle.</h2>')
+    .replace('<p class="form-intro">A few details now. The right service next.</p>','<p class="form-intro">A few quick details and we’ll help arrange your service.</p>');
   return `<!doctype html>
 <html lang="en-CA" data-theme="${esc(s.theme)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${esc(title)} | FxMyRide</title>
-  <meta name="description" content="${esc(description)}">
+  <title>Book Mobile Tire Service | FxMyRide</title>
+  <meta name="description" content="Arrange mobile tire service in Kitchener, Waterloo and Cambridge. Request a convenient appointment with FxMyRide.">
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${esc(config.url+'/booknow')}">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <script src="/site.js" defer></script>
 </head>
-<body>
+<body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
-  <main id="main" class="section wrap">
-    <div class="request-panel" style="max-width:640px;margin:0 auto">
-      <div class="heading">
-        <img src="/logo-black.svg" alt="FxMyRide" width="160" height="40">
+  <header class="flyer-header">
+    <div class="flyer-container">
+      <img src="/logo-black.svg" alt="FxMyRide" width="170" height="44">
+      <span>Mobile auto care · KWC</span>
+    </div>
+  </header>
+  <main id="main" class="flyer-main">
+    <div class="flyer-container flyer-layout">
+      <section class="flyer-copy" aria-labelledby="flyer-heading">
+        <p class="flyer-kicker">TIRE SERVICE, AT YOUR LOCATION</p>
+        <h1 id="flyer-heading">Your tires.<br><span>Your driveway.</span></h1>
+        <p class="flyer-lead">Skip the trip to the shop. Tell us what your vehicle needs and we'll help arrange convenient mobile tire service.</p>
+        <ul class="flyer-benefits">
+          <li>Service at your home or workplace</li>
+          <li>Seasonal tire changes, mounting & balancing enquiries</li>
+          <li>Serving Kitchener, Waterloo & Cambridge</li>
+        </ul>
+        <p class="flyer-disclaimer">Appointment times and service availability are confirmed with you before booking.</p>
+      </section>
+      <div class="flyer-form-card">
+        <div class="flyer-form-top"><span>START HERE</span><strong>Step 1 of 2</strong></div>
+        ${bookingForm}
+        <p class="flyer-assurance">No payment required to request service.</p>
       </div>
-      <p class="eyebrow">Mobile auto care · Kitchener, Waterloo & Cambridge</p>
-      <h1>Car service at your doorstep.</h1>
-      <p class="lead">Oil changes, tire service and battery assistance. Tell us what you need and we'll contact you to confirm the details.</p>
-      ${form()}
-      <p class="small">Submitting this form requests a callback, not a confirmed booking. No payment required.</p>
-      <p class="small"><a href="/privacy">Privacy policy</a> · <a href="/booking-cancellation">Booking terms</a></p>
     </div>
   </main>
+  <footer class="flyer-footer"><span>© ${new Date().getFullYear()} FxMyRide</span><span><a href="/privacy">Privacy</a> · <a href="/booking-cancellation">Booking terms</a></span></footer>
 </body>
 </html>`;
 }
