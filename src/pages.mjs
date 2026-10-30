@@ -278,9 +278,10 @@ function expandedPackageItems(packages,index){
 function oilPackageComparison(s){
   const packages=s.packages.slice(0,3);
   const allItems=[...new Set(packages.flatMap((p,i)=>expandedPackageItems(packages,i)))];
-  const head=packages.map(p=>`
+  const head=packages.map((p,i)=>`
     <th scope="col">
       <strong>${esc(p.name)}</strong>
+      ${i===1?'<span class="oil-popular-badge">Most Popular</span>':''}
       <span class="oil-compare-price">From ${Number(p.price).toFixed(2)} CAD</span>
     </th>`).join('');
   const rows=allItems.map(item=>`
@@ -308,6 +309,7 @@ function oilPackageComparison(s){
       ${packages.map((p,i)=>`
         <article class="oil-compare-card">
           <h3>${esc(p.name)}</h3>
+          ${i===1?'<span class="oil-popular-badge">Most Popular</span>':''}
           <p class="oil-card-price">From ${Number(p.price).toFixed(2)} CAD</p>
           <ul>${allItems.map(item=>`<li><span class="${expandedPackageItems(packages,i).includes(item)?'included':'excluded'}" aria-hidden="true">${expandedPackageItems(packages,i).includes(item)?'✓':'×'}</span> ${esc(item)}</li>`).join('')}</ul>
           <a class="btn" href="/booknow/oil-change?package=${encodeURIComponent(p.name)}">Choose ${esc(p.name)}</a>
