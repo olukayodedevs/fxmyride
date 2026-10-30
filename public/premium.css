@@ -484,3 +484,10 @@ body .oil-compare-card .oil-popular-badge{display:inline-flex!important;align-it
 /* Homepage hero: match CTA red and deepen charcoal to near-black. */
 body .hero-band.fx-hero{background-color:#0d0f11!important}
 body .hero-band.fx-hero h1 em{color:#c9252d!important}
+
+/* Consistent near-black and CTA-red hero styling on Oil, Tire and Battery pages. */
+body .hero-band:has(.inner-hero){background:#0d0f11!important;background-color:#0d0f11!important}
+body .hero-band .hero.inner-hero h1 .headline-accent,
+body[data-theme="red"] .hero-band .hero.inner-hero h1 .headline-accent,
+html[data-theme="red"] body .hero-band .hero.inner-hero h1 .headline-accent,
+body .hero-band .hero.inner-hero .eyebrow{color:#c9252d!important}
