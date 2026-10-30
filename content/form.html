@@ -56,9 +56,15 @@
     <p class="small">Step 2 of 2 — Service details</p>
 
     <div id="vehicle-fields" hidden>
-      <label for="vehicle">Vehicle year, make and model (optional)</label>
-      <input id="vehicle" name="vehicle" placeholder="e.g. 2020 Honda Civic"
-        maxlength="200" disabled>
+      <div data-vehicle-picker>
+        <p class="small">Vehicle details (optional) — search suggestions or type your own.</p>
+        <div class="form-pair">
+          <div><label for="vehicle-year">Year</label><select id="vehicle-year" data-vehicle-year name="vehicle-year" disabled><option value="">Choose year</option></select></div>
+          <div><label for="vehicle-make">Make</label><input id="vehicle-make" data-vehicle-make name="vehicle-make" maxlength="100" placeholder="Search make" disabled></div>
+        </div>
+        <label for="vehicle-model">Model</label><input id="vehicle-model" data-vehicle-model name="vehicle-model" maxlength="100" placeholder="Search model" disabled>
+        <input id="vehicle" data-vehicle-combined name="vehicle" type="hidden" disabled>
+      </div>
     </div>
 
     <div id="oil-fields" hidden>
