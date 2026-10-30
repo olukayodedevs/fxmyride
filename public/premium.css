@@ -785,3 +785,13 @@ body:has(.admin-app) .skip:focus{z-index:100}
 .admin-app .crm-bulk-toolbar .btn{min-height:36px;font-size:12px}
 .admin-app .crm-bulk-toolbar .btn:disabled{opacity:.45;cursor:not-allowed}
 .admin-app .crm-row-select,.admin-app .lead-row-select,.admin-app .crm-bulk-toolbar input[type=checkbox]{width:16px;height:16px;accent-color:#b82b35;vertical-align:middle}
+
+/* Accessible dismissible admin navigation */
+.admin-app .admin-menu-backdrop[hidden]{display:none!important}
+.admin-app .admin-sidebar-close{display:none}
+@media(max-width:850px){
+ .admin-app .admin-menu-backdrop:not([hidden]){display:block;position:fixed;inset:0;background:rgba(10,15,23,.58);z-index:30;cursor:pointer}
+ .admin-app .admin-sidebar{z-index:32;max-width:min(320px,85vw);width:min(320px,85vw);padding-top:14px}
+ .admin-app .admin-sidebar-close{display:flex;align-items:center;justify-content:flex-end;gap:9px;width:100%;min-height:42px;padding:9px 12px;margin-bottom:8px;background:transparent;color:#f5f6fa;border:1px solid #49505b;border-radius:9px;font-size:13px;font-weight:750;cursor:pointer}
+ .admin-app .admin-sidebar-close:hover{background:#303640}
+}
