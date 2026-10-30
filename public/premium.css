@@ -630,3 +630,27 @@ body:has(.admin-app) .skip:focus{z-index:100}
 @media(max-width:850px){.admin-app{display:block}.admin-app .admin-sidebar{position:fixed;left:0;top:0;bottom:0;width:260px;transform:translateX(-102%);transition:transform .2s ease;box-shadow:15px 0 35px rgba(0,0,0,.15)}.admin-app .admin-sidebar.is-open{transform:translateX(0)}.admin-app .admin-menu-toggle{display:inline-flex;gap:7px;align-items:center}.admin-app .admin-topbar{padding:0 18px;height:65px}.admin-app .admin-main{padding:22px 16px}.admin-app .admin-topbar-actions{gap:8px}.admin-app .admin-topbar-actions #admin-name{display:none}.admin-app .admin-workspace-tag{display:none}.admin-app .admin-content-heading{margin-bottom:20px}}
 @media(max-width:550px){.admin-app .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-app .panel{padding:16px}.admin-app .editor .row{grid-template-columns:1fr}.admin-app .admin-topbar-label span{display:none}.admin-app .admin-topbar-label strong{font-size:13px}.admin-app .admin-menu-toggle span{display:none}.admin-app .admin-topbar-actions .btn{padding:8px 10px}.admin-app .table-wrap table{min-width:630px}}
 @media(prefers-reduced-motion:reduce){.admin-app .admin-sidebar{transition:none}}
+
+/* CRM and scheduling workspace */
+.admin-app .crm-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:20px}
+.admin-app .crm-summary .panel{display:flex;flex-direction:column;gap:7px;margin:0}
+.admin-app .crm-summary span{font-size:12px;color:#65717c;font-weight:700}
+.admin-app .crm-summary strong{font-size:30px;color:#1b2229;line-height:1.1}
+.admin-app .crm-tools{display:flex;align-items:center;gap:16px;margin:0 0 15px;flex-wrap:wrap}
+.admin-app .crm-tools input{min-height:44px;border:1px solid #d6dce2;background:white;border-radius:9px;padding:10px 13px;flex:1;min-width:220px;font-size:14px}
+.admin-app .crm-tools p{font-size:12px;color:#697580;margin:0;flex:2}
+.admin-app .crm-detail{margin-top:20px}
+.admin-app .crm-detail h3{font-size:15px;margin:22px 0 9px}
+.admin-app .calendar-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 12px}
+.admin-app .calendar-toolbar strong{font-size:17px;color:#20252c;min-width:145px;text-align:center}
+.admin-app .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#e5e9ed;border:1px solid #e5e9ed;border-radius:13px;overflow:hidden;gap:1px;margin-bottom:20px}
+.admin-app .calendar-weekday{background:#f0f2f4;color:#56616b;text-align:center;padding:11px 4px;font-size:11px;font-weight:850;text-transform:uppercase}
+.admin-app .calendar-cell{background:white;min-height:105px;padding:9px 7px;min-width:0}
+.admin-app .calendar-empty{background:#f8f9fa}
+.admin-app .calendar-day{display:block;color:#4c5660;font-size:12px;font-weight:800;margin-bottom:7px}
+.admin-app .calendar-event{border-left:3px solid #b8252d;border-radius:4px;background:#fcebed;color:#8e2028;font-size:11px;font-weight:700;padding:5px 6px;margin:3px 0;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-app .calendar-event--block{border-left-color:#687685;background:#eaf0f5;color:#475563}
+.admin-app .calendar-cell small{font-size:10px;color:#5f6b76}
+.admin-app .table-wrap td small{display:block;color:#78838d;font-size:11px;margin-top:4px}
+@media(max-width:750px){.admin-app .calendar-cell{min-height:74px;padding:6px 4px}.admin-app .calendar-event{font-size:9px;padding:4px 3px}.admin-app .calendar-weekday{font-size:9px;padding:9px 2px}.admin-app .crm-summary{gap:8px}.admin-app .crm-summary .panel{padding:12px}.admin-app .crm-summary strong{font-size:23px}}
+@media(max-width:460px){.admin-app .calendar-grid{min-width:610px}.admin-app #calendar-grid{overflow:visible}.admin-app .calendar-toolbar{gap:7px}.admin-app .calendar-toolbar strong{order:-1;width:100%;text-align:left}.admin-app .crm-summary{grid-template-columns:1fr 1fr}.admin-app .crm-summary .panel:last-child{grid-column:1/-1}}
