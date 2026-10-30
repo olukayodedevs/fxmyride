@@ -56,4 +56,25 @@ const categorize=db.prepare("UPDATE message_templates SET category=? WHERE id=? 
 
 // Seed built-in message drafts once. Never overwrite customer-created edits.
 const seedVersion='default_message_templates_v1';
+const seedFlag=db.prepare('SELECT value FROM settings WHERE key=?').get(seedVersion);
+if(!seedFlag){
+ db.exec('BEGIN');
+ try{
+  const insert=db.prepare('INSERT OR IGNORE INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
+  const now=Date.now();
+  for(const t of defaultMessageTemplates)insert.run(t.id,t.name,t.channel,t.subject,t.body,now,now);
+  db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(seedVersion,String(now));
+  db.exec('COMMIT');
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}
+const categoryFlag='default_message_categories_v1';
+if(!db.prepare('SELECT value FROM settings WHERE key=?').get(categoryFlag)){
+ db.exec('BEGIN');
+ try{
+  for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
+  db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(categoryFlag,String(Date.now()));
+  db.exec('COMMIT');
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}
+return db;
 }
