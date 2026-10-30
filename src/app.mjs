@@ -1,7 +1,7 @@
 import {apartmentPage,eventFor,eventOpen,validateApartmentRequest} from './apartment-events.mjs';
 import {vehicleCatalog} from './vehicle-catalog.mjs';
 import {createServer} from 'node:http';import {readFileSync,existsSync} from 'node:fs';import path from 'node:path';
-import {config as defaults,checkConfig} from './config.mjs';import {openDatabase} from './db.mjs';import {publicPage,loginPage,adminPage,notFound,esc,publicPaths,articlePage} from './pages.mjs';import {verifyPassword,createSession,sessionKey,tokenFrom,rateLimit,sameOrigin,readJson,validateLead,validatePartialLead,digest,currentUser,verifySecondFactor} from './security.mjs';import {adminAPI} from './admin-api.mjs';import {can} from './permissions.mjs';import {settings} from './settings.mjs';import {publicPost} from './content.mjs';
+import {config as defaults,checkConfig} from './config.mjs';import {openDatabase} from './db.mjs';import {publicPage,loginPage,adminPage,notFound,esc,publicPaths,articlePage} from './pages.mjs';import {verifyPassword,createSession,sessionKey,tokenFrom,rateLimit,sameOrigin,readJson,validateLead,validatePartialLead,digest,currentUser,verifySecondFactor} from './security.mjs';import {adminAPI} from './admin-api.mjs';import {invoicePdf} from './invoice-pdf.mjs';import {can} from './permissions.mjs';import {settings} from './settings.mjs';import {publicPost} from './content.mjs';
 export function createApp({db=openDatabase(),config=defaults}={}){
 if(config.passwordHash){const boot=db.prepare("SELECT value FROM settings WHERE key='bootstrapHash'").get();if(!boot||JSON.parse(boot.value)!==config.passwordHash){db.prepare("INSERT INTO users(id,username,name,password_hash,is_owner,created_at) VALUES('owner','owner','FxMyRide',?,1,?) ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash,active=1").run(config.passwordHash,Date.now());db.prepare("INSERT INTO settings VALUES('bootstrapHash',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(config.passwordHash));db.prepare("DELETE FROM sessions WHERE user_id='owner'").run();}}
 const send=(res,status,data,type='application/json',extra={})=>{res.writeHead(status,{'Content-Type':type+(Buffer.isBuffer(data)?'':'; charset=utf-8'),'Cache-Control':'no-store',...extra});res.end(type==='application/json'?JSON.stringify(data):data);};
@@ -56,6 +56,20 @@ if(route==='/api/apartment-requests'&&req.method==='POST'){
 }
 if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(ip),20,3600))return send(res,429,{error:'Rate limit.'});const d=await readJson(req);if(d.event==='phone_click')metric('phone_clicks');return send(res,200,{ok:true});}
 const user=currentUser(db,req,config.sessionSecret);
+if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
+ if(!user)return send(res,401,{error:'Please sign in again.'});
+ if(!can(db,user,'leads.view'))return send(res,403,{error:'Permission denied.'});
+ const id=url.searchParams.get('id');
+ if(!id||!/^[a-f0-9-]{36}$/i.test(id))return send(res,400,{error:'Invalid invoice ID.'});
+ const invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(id);
+ if(!invoice)return send(res,404,{error:'Invoice not found.'});
+ const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(invoice.customer_id);
+ const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(invoice.work_order_id);
+ const vehicle=job?.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
+ const payments=db.prepare('SELECT * FROM payment_records WHERE invoice_id=?').all(id);
+ const pdf=invoicePdf({invoice,customer,job,vehicle,payments});
+ return send(res,200,pdf,'application/pdf',{'Content-Disposition':'attachment; filename="FxMyRide-'+id.slice(0,8).toUpperCase()+'.pdf"','X-Content-Type-Options':'nosniff'});
+}
 if(route.startsWith('/api/admin/')){if(!user)return send(res,401,{error:'Please sign in again.'});const name=route.slice(11);const methods={finance:['GET','POST'],crm:['GET','POST'],me:['GET'],leads:['GET','PATCH'],metrics:['GET'],bookings:['GET','POST','PATCH'],posts:['GET','POST','PATCH'],revisions:['GET'],media:['GET','POST'],reviews:['GET','POST','PATCH'],settings:['GET','PATCH'],'apartment-events':['GET','PATCH'],services:['GET','PATCH'],users:['GET','POST','PATCH'],account:['POST'],audit:['GET'],export:['GET']};if(!methods[name]?.includes(req.method))return send(res,405,{error:'Method not allowed.'});const d=mutation?await readJson(req,name==='media'?4300000:100000):{};const result=adminAPI(db,user,name,req.method,d,url.searchParams,config);if(name==='export'&&url.searchParams.get('type')==='csv'){const cols=['id','name','phone','email','service','city','status','notes','details','follow_up_at','created_at'];const cell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';return send(res,200,[cols.join(','),...result.leads.map(r=>cols.map(c=>cell(r[c])).join(','))].join('\r\n'),'text/csv',{'Content-Disposition':'attachment; filename="fxmyride-leads.csv"'});}return send(res,200,result,'application/json',name==='export'?{'Content-Disposition':'attachment; filename="fxmyride-export.json"'}:{});}
 if(route.startsWith('/admin/preview/')&&req.method==='GET'){const p=db.prepare('SELECT * FROM posts WHERE id=?').get(route.slice(15));if(!user||!p||!(can(user,'posts.editAll')||can(user,'posts.publish')||(p.author_id===user.id&&(can(user,'posts.editOwn')||can(user,'posts.create')))))return send(res,403,'Not authorised','text/plain');return send(res,200,articlePage(p,settings(db),true),'text/html',{'X-Robots-Tag':'noindex, nofollow'});}
 if(route==='/admin'&&req.method==='GET')return send(res,200,user?adminPage(settings(db)):loginPage('',settings(db)),'text/html',{'X-Robots-Tag':'noindex, nofollow'});
