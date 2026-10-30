@@ -115,9 +115,9 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/premium.css${admin?'?v=business-manager-20261030b':''}">
+  <link rel="stylesheet" href="/premium.css${admin?'?v=audit-explorer-20261030':''}">
   <script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=business-manager-20261030b" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=audit-explorer-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
