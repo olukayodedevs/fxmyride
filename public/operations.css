@@ -169,3 +169,12 @@
 .admin-app .ops-category-chip.is-active{background:#25364c;color:white;border-color:#25364c}
 .admin-app .ops-category-chip:focus-visible{outline:3px solid #a4c8e9;outline-offset:2px}
 .admin-app tr[hidden]{display:none!important}
+
+/* Compact workspace navigation: one task visible at a time */
+.admin-app .ops-section-nav{position:sticky;top:0;z-index:12;display:flex;gap:6px;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:7px;margin:16px 0 20px;box-shadow:0 6px 22px #17243b0a;-webkit-overflow-scrolling:touch}
+.admin-app .ops-section-tab{flex:0 0 auto;white-space:nowrap;min-height:42px;border:1px solid transparent;border-radius:9px;background:transparent;padding:10px 16px;font-size:12px;font-weight:800;color:#62738a;cursor:pointer;transition:background .16s,color .16s,border-color .16s}
+.admin-app .ops-section-tab:hover{background:#f1f5f9;color:#25374d}
+.admin-app .ops-section-tab.is-active{background:#24384f;color:#fff;border-color:#24384f;box-shadow:0 2px 8px #24384f20}
+.admin-app .ops-section-tab:focus-visible{outline:3px solid #7da9d3;outline-offset:2px}
+.admin-app .ops-card[hidden]{display:none!important}
+@media(max-width:640px){.admin-app .ops-section-nav{border-radius:11px;padding:5px;gap:4px;margin:12px 0 16px}.admin-app .ops-section-tab{padding:10px 12px;font-size:11px;min-height:40px}}
