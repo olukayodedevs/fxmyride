@@ -1,4 +1,4 @@
-(()=>{'use strict';const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmNextStep=null;const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
+(()=>{'use strict';const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmNextStep=null,crmOpenInvoiceId=null;const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
 async function api(route,data,method){const r=await fetch('/api/'+route,{method:method||(data?'POST':'GET'),headers:{'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value;}
 const has=p=>me?.is_owner||me?.permissions.includes(p);const run=fn=>async e=>{e?.preventDefault();try{await fn(e);}catch(e){msg(e.message);}};
 if($('#login-form')){$('#login-form').onsubmit=run(async e=>{await api('login',Object.fromEntries(new FormData(e.target)));location.reload();});return;}if(!$('#admin-panel'))return;
@@ -92,11 +92,13 @@ else if(name==='customers'){
     const d=fields(e.target);
     const items=[...lines.querySelectorAll('[data-est-row]')].map(row=>({description:row.querySelector('[data-desc]').value.trim(),quantity:Number(row.querySelector('[data-qty]').value),unit_cents:Math.round(Number(row.querySelector('[data-price]').value)*100)}));
     if(items.some(x=>!x.description||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isSafeInteger(x.unit_cents)||x.unit_cents<0))throw Error('Check all line descriptions, quantities and prices.');
-    await api('admin/finance',{action:(e.submitter?.name==='invoice_direct'?'invoice_direct':'estimate'),work_order_id:d.work_order_id,lines:items,tax_rate:Number(d.tax_rate)/100},'POST');
-    await load('customers');msg('Document saved. No email was sent.');
+    const direct=e.submitter?.name==='invoice_direct';
+    const saved=await api('admin/finance',{action:direct?'invoice_direct':'estimate',work_order_id:d.work_order_id,lines:items,tax_rate:Number(d.tax_rate)/100},'POST');
+    crmReturnCustomerId=c.id;crmOpenInvoiceId=direct?saved.id:null;
+    await load('customers');msg(direct?'Invoice created. Use Print / Save PDF below. No email was sent.':'Estimate saved to this customer. No email was sent.');
    });
   }
-  fin.querySelectorAll('[data-estimate]').forEach(b=>b.onclick=()=>{const e=es.find(x=>x.id===b.dataset.estimate);fin.innerHTML='<h3>Estimate '+E(e.id.slice(0,8))+'</h3><p>'+fmt(e.total_cents)+' · '+E(e.status)+'</p>'+form('crm-est-status',select('Status','status',['draft','sent','accepted','declined'],e.status)+'<button class="btn">Update estimate status</button>')+'<button type="button" class="btn" id="crm-create-invoice">Create invoice (no approval needed)</button>';$('#crm-est-status').onsubmit=run(async ev=>{await api('admin/finance',{action:'estimate_status',id:e.id,...fields(ev.target)},'POST');await load('customers');msg('Estimate updated.');});if($('#crm-create-invoice'))$('#crm-create-invoice').onclick=run(async()=>{await api('admin/finance',{action:'invoice',estimate_id:e.id},'POST');await load('customers');msg('Invoice created. No email sent.');});});
+  fin.querySelectorAll('[data-estimate]').forEach(b=>b.onclick=()=>{const e=es.find(x=>x.id===b.dataset.estimate);fin.innerHTML='<h3>Estimate '+E(e.id.slice(0,8))+'</h3><p>'+fmt(e.total_cents)+' · '+E(e.status)+'</p>'+form('crm-est-status',select('Status','status',['draft','sent','accepted','declined'],e.status)+'<button class="btn">Update estimate status</button>')+'<button type="button" class="btn" id="crm-create-invoice">Create invoice (no approval needed)</button>';$('#crm-est-status').onsubmit=run(async ev=>{await api('admin/finance',{action:'estimate_status',id:e.id,...fields(ev.target)},'POST');await load('customers');msg('Estimate updated.');});if($('#crm-create-invoice'))$('#crm-create-invoice').onclick=run(async()=>{const saved=await api('admin/finance',{action:'invoice',estimate_id:e.id},'POST');crmReturnCustomerId=c.id;crmOpenInvoiceId=saved.id;await load('customers');msg('Invoice created. Use Print / Save PDF below. No email was sent.');});});
   fin.querySelectorAll('[data-invoice]').forEach(b=>b.onclick=()=>{const i=ins.find(x=>x.id===b.dataset.invoice);fin.innerHTML='<h3>Invoice '+E(i.id.slice(0,8))+'</h3><p>Total '+fmt(i.total_cents)+' · Balance '+fmt(i.total_cents-paid(i))+'</p>'+form('crm-inv-status',select('Status','status',['draft','sent','void'],i.status)+'<button class="btn">Update invoice status</button>')+(i.status!=='void'&&i.total_cents>paid(i)?form('crm-payment',label('Payment amount (CAD)','amount','','number','min="0.01" step="0.01" required')+select('Payment method','provider',['cash','etransfer','card','cheque','other'])+label('Reference','provider_reference')+'<button class="btn">Record payment</button>'):'');const invoiceItems=(()=>{try{const raw=JSON.parse(i.lines_json||'[]');return Array.isArray(raw)?raw:raw.items||[];}catch{return [];}})();
     const printInvoice=()=>{
      const win=window.open('','_blank');if(!win){msg('Allow pop-ups to print or save this invoice as PDF.');return;}
@@ -133,7 +135,7 @@ else if(name==='customers'){
  if(crmReturnCustomerId){
   const selected=customers.find(c=>c.id===crmReturnCustomerId),next=crmNextStep;
   crmReturnCustomerId=null;crmNextStep=null;
-  if(selected){open(selected);const step=next==='vehicle'?'#crm-vehicle':next==='order'?'#crm-order':null;
+  if(selected){open(selected);const invoiceId=crmOpenInvoiceId;crmOpenInvoiceId=null;if(invoiceId){const button=[...document.querySelectorAll('[data-invoice]')].find(b=>b.dataset.invoice===invoiceId);if(button){button.click();$('#crm-finance')?.scrollIntoView({behavior:'smooth',block:'start'});}else msg('Invoice saved, but could not open it. Reopen the customer to find it under Invoices.');}const step=next==='vehicle'?'#crm-vehicle':next==='order'?'#crm-order':null;
    if(step){const formEl=$(step);formEl?.scrollIntoView({behavior:'smooth',block:'start'});formEl?.querySelector('select,input,textarea')?.focus({preventScroll:true});}
   }
  }
