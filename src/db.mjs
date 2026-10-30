@@ -53,9 +53,13 @@ const categoryByName={
  'Seasonal Tire Change Reminder':'marketing','Fleet or Group Service Inquiry':'new_customer'
 };
 const categorize=db.prepare("UPDATE message_templates SET category=? WHERE id=? AND category='other'");
-for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
+
 // Seed built-in message drafts once. Never overwrite customer-created edits.
 const seedVersion='default_message_templates_v1';
+if(!db.prepare("SELECT key FROM settings WHERE key='message_categories_seeded_v1'").get()){
+ for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
+ db.prepare("INSERT INTO settings(key,value) VALUES('message_categories_seeded_v1','1')").run();
+}
 if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
  const insertTemplate=db.prepare('INSERT OR IGNORE INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
  const seededAt=Date.now();
@@ -66,7 +70,7 @@ if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');throw e;}
 }
-for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
+
 for(const [name,type] of [['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"]])add('customers',name,type);
 // Reversible lifecycle states: archived records are hidden from active lists; deleted records live in Trash.
 for(const table of ['leads','customers']){
