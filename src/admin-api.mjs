@@ -117,8 +117,9 @@ if(route==='crm'){
   // Phone is the primary match; email is used only when no phone is supplied.
   const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
   const profiles=db.prepare('SELECT * FROM customers').all(),phoneMap=new Map(),emailMap=new Map();
+  const activeCustomerIds=new Set(profiles.filter(c=>c.deleted_at===null&&c.archived_at===null).map(c=>c.id));
   for(const c of profiles){if(norm(c.phone))phoneMap.set(norm(c.phone),c.id);if(c.email)emailMap.set(c.email.trim().toLowerCase(),c.id);}
-  const leads=db.prepare('SELECT * FROM leads ORDER BY created_at ASC').all();
+  const leads=db.prepare('SELECT * FROM leads WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY created_at ASC').all();
   const insert=db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)');
   const addVehicle=db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?)');
   const hasVehicle=db.prepare('SELECT id FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) LIMIT 1');
@@ -126,27 +127,63 @@ if(route==='crm'){
   try{
    for(const l of leads){
     const phone=norm(l.phone),email=String(l.email||'').trim().toLowerCase();
-    let id=phone?phoneMap.get(phone):emailMap.get(email);
+    let id=(phone&&phoneMap.get(phone))||(email&&emailMap.get(email));
     if(!id){
      id=randomUUID();insert.run(id,String(l.name||'Customer').slice(0,120),String(l.phone||'').slice(0,40),String(l.email||'').slice(0,180),'',l.created_at||Date.now(),Date.now(),'',String(l.city||'').slice(0,100),'');
-     if(phone)phoneMap.set(phone,id);if(email)emailMap.set(email,id);
+     activeCustomerIds.add(id);if(phone)phoneMap.set(phone,id);if(email)emailMap.set(email,id);
     }
     let details={};try{details=JSON.parse(l.details||'{}')}catch{}
     const year=String(details['vehicle-year']||details.year||'').trim(),make=String(details['vehicle-make']||details.make||'').trim(),model=String(details['vehicle-model']||details.model||'').trim();
-    if(/^\\d{4}$/.test(year)&&make&&model&&!hasVehicle.get(id,year,make,model))addVehicle.run(randomUUID(),id,year,make.slice(0,100),model.slice(0,100),'','Imported from service request',l.created_at||Date.now());
+    if(activeCustomerIds.has(id)&&/^\\d{4}$/.test(year)&&make&&model&&!hasVehicle.get(id,year,make,model))addVehicle.run(randomUUID(),id,year,make.slice(0,100),model.slice(0,100),'','Imported from service request',l.created_at||Date.now());
    }
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
-  return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
+  return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
  }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
- if(action==='bulk_delete_customers'){
-  const ids=d.ids;if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>typeof id!=='string'||id.length>100))fail('Select up to 50 customers.');
-  const remove=db.prepare('DELETE FROM customers WHERE id=?');
-  const related=[['vehicles','customer_id'],['work_orders','customer_id'],['estimates','customer_id'],['invoices','customer_id']];
+ if(['bulk_delete_customers','bulk_archive_customers','bulk_trash_customers','bulk_restore_customers','bulk_purge_customers'].includes(action)){
+  const op=action==='bulk_delete_customers'?'bulk_trash_customers':action;
+  const ids=checkedIds(d.ids,50);
+  const updates={
+   bulk_archive_customers:'UPDATE customers SET archived_at=?,updated_at=? WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL',
+   bulk_trash_customers:'UPDATE customers SET deleted_at=?,updated_at=? WHERE id=? AND deleted_at IS NULL',
+   bulk_restore_customers:'UPDATE customers SET deleted_at=NULL,archived_at=NULL,updated_at=? WHERE id=? AND (deleted_at IS NOT NULL OR archived_at IS NOT NULL)'
+  };
+  const stmt=updates[op]?db.prepare(updates[op]):null;
+  const checkTrash=db.prepare('SELECT id FROM customers WHERE id=? AND deleted_at IS NOT NULL');
+  const billing=db.prepare('SELECT id FROM invoices WHERE customer_id=? UNION SELECT id FROM estimates WHERE customer_id=? LIMIT 1');
+  const ordersForCustomer=db.prepare('SELECT id,booking_id FROM work_orders WHERE customer_id=?');
+  const dropAssignments=db.prepare('DELETE FROM job_assignments WHERE work_order_id=?');
+  const dropBooking=db.prepare("DELETE FROM bookings WHERE id=? AND kind='job'");
+  const dropOrders=db.prepare('DELETE FROM work_orders WHERE customer_id=?');
+  const dropReminders=db.prepare('DELETE FROM maintenance_reminders WHERE customer_id=?');
+  const dropOutbox=db.prepare('DELETE FROM notification_outbox WHERE customer_id=?');
+  const dropVehicles=db.prepare('DELETE FROM vehicles WHERE customer_id=?');
+  const dropCustomer=db.prepare('DELETE FROM customers WHERE id=? AND deleted_at IS NOT NULL');
   let count=0;db.exec('BEGIN');
-  try{for(const id of new Set(ids)){for(const [table,col] of related){if(db.prepare('SELECT 1 FROM '+table+' WHERE '+col+'=? LIMIT 1').get(id))fail('Cannot delete customers with vehicles, jobs or billing history. Remove them from your selection.');}count+=remove.run(id).changes;}audit('customers.bulk_deleted',String(count));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,count};
+  try{
+   for(const id of ids){
+    if(op==='bulk_purge_customers'){
+     if(!checkTrash.get(id))continue;
+     if(billing.get(id,id))fail('Cannot permanently erase a customer with estimates or invoices. The customer can remain in Trash while billing history is retained.',409);
+     const linkedOrders=ordersForCustomer.all(id);
+     for(const job of linkedOrders){
+      dropAssignments.run(job.id);
+      if(job.booking_id)dropBooking.run(job.booking_id);
+     }
+     dropOrders.run(id);
+     dropReminders.run(id);
+     dropOutbox.run(id);
+     dropVehicles.run(id);
+     count+=dropCustomer.run(id).changes;
+    }else{
+     count+=op==='bulk_restore_customers'?stmt.run(now,id).changes:stmt.run(now,now,id).changes;
+    }
+   }
+   audit('customers.'+op,String(count));db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,count};
  }
  if(action==='convert'){
   const l=db.prepare('SELECT * FROM leads WHERE id=?').get(d.lead_id);if(!l)fail('Service request not found.',404);
