@@ -1704,24 +1704,25 @@ export function adminPage(s={}){
     'Business Dashboard',
     'Private FxMyRide management.',
     `
-      <section class="section wrap admin">
-        <div class="heading">
-          <div>
-            <p class="eyebrow" id="admin-name">FxMyRide management</p>
-            <h1>Your business.<br>In one place.</h1>
-          </div>
-          <button class="btn outline" id="logout">Sign out</button>
+      <section class="admin-app admin">
+        <aside class="admin-sidebar" id="admin-sidebar">
+          <div class="admin-brand"><span class="admin-brand-icon">F<span>×</span></span><div><strong>FxMyRide</strong><small>BUSINESS MANAGER</small></div></div>
+          <div class="admin-nav-heading">WORKSPACE</div>
+          <nav class="admin-tabs" id="admin-tabs" aria-label="Dashboard sections"></nav>
+          <div class="admin-sidebar-bottom"><span class="admin-online-dot"></span> Private management portal</div>
+        </aside>
+        <div class="admin-workspace">
+          <header class="admin-topbar">
+            <button class="admin-menu-toggle" type="button" id="admin-menu-toggle" aria-controls="admin-sidebar" aria-expanded="false">☰ <span>Menu</span></button>
+            <div class="admin-topbar-label"><span>FxMyRide</span><strong>Operations dashboard</strong></div>
+            <div class="admin-topbar-actions"><span id="admin-name">Management</span><button class="btn outline" id="logout">Sign out</button></div>
+          </header>
+          <main class="admin-main">
+            <div class="admin-content-heading"><div><p class="admin-section-kicker">FXMYRIDE / MANAGEMENT</p><h1 id="admin-section-title">Overview</h1><p id="admin-section-description">Manage your business in one place.</p></div><span class="admin-workspace-tag">Business workspace</span></div>
+            <p id="admin-message" role="status" aria-live="polite"></p>
+            <div id="admin-panel"></div>
+          </main>
         </div>
-
-        <p id="admin-message" role="status" aria-live="polite"></p>
-
-        <nav
-          class="admin-tabs"
-          id="admin-tabs"
-          aria-label="Dashboard sections"
-        ></nav>
-
-        <div id="admin-panel"></div>
       </section>
     `,
     '/admin',
