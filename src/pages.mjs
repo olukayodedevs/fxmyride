@@ -112,6 +112,7 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/premium.css">
   <script src="/site.js" defer></script>
   ${admin?'<script src="/admin.js" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
