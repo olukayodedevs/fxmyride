@@ -106,14 +106,14 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
     const invoicePreview=()=>{const id=f.elements.invoice_id.value;$('#ops-invoice-preview').innerHTML=id?'<a class="ops-btn secondary" href="/api/admin/invoice-pdf?id='+encodeURIComponent(id)+'" target="_blank" rel="noopener">Preview invoice PDF</a>':'';};
     const merge=(body)=>{const customer=crm.customers.find(x=>x.id===f.elements.customer_id.value)||{},invoice=finance.invoices.find(x=>x.id===f.elements.invoice_id.value),job=crm.orders.find(x=>x.id===invoice?.work_order_id)||crm.orders.find(x=>x.customer_id===customer.id),booking=crm.bookings.find(x=>x.id===job?.booking_id),vehicle=crm.vehicles.find(x=>x.id===job?.vehicle_id);
      const fieldsMap={customer_name:customer.name,customer_email:customer.email,customer_phone:customer.phone,service_location:[customer.address,customer.city,customer.postal_code].filter(Boolean).join(', '),job_title:job?.title,job_price:job?cash(invoice?.total_cents||0):'',invoice_number:invoice?'FX-'+invoice.id.slice(0,8).toUpperCase():'',invoice_total:invoice?cash(invoice.total_cents):'',invoice_balance:'',appointment_date:booking?new Date(booking.start_at).toLocaleDateString('en-CA'):'',appointment_time:booking?new Date(booking.start_at).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}):'',vehicle:vehicle?[vehicle.year,vehicle.make,vehicle.model].filter(Boolean).join(' '):'',company_name:'FxMyRide'};
-     const missing=[];const text=body.replace(/{{\\s*([a-z_]+)\\s*}}/g,(all,key)=>{const v=fieldsMap[key];if(v===undefined||v===null||v===''){missing.push(key);return all;}return String(v);});return {text,missing};};
+     const missing=[];const text=body.replace(/{{\s*([a-z_]+)\s*}}/g,(all,key)=>{const v=fieldsMap[key];if(v===undefined||v===null||v===''){missing.push(key);return all;}return String(v);});return {text,missing};};
     const apply=()=>{const t=library.templates.find(x=>x.id===f.elements.saved_template.value);if(!t)return;f.elements.channel.value=t.channel;const rendered=merge(t.body);f.elements.message.value=rendered.text;$('#ops-merge-note').textContent=rendered.missing.length?'Missing values: '+[...new Set(rendered.missing)].join(', '):'Template personalized successfully.';};
     f.insertAdjacentHTML('beforeend','<p class="ops-note ops-wide" id="ops-merge-note" role="status"></p>');
     f.elements.customer_id.onchange=()=>{invoiceChoices();apply();};
     f.elements.invoice_id.onchange=()=>{invoicePreview();apply();};
     f.elements.saved_template.onchange=apply;
     invoiceChoices();
-    f.onsubmit=run(async e=>{const d=fields(e.target);if(/{{\\s*[a-z_]+\\s*}}/.test(d.message))throw Error('Fill in missing template parameters before saving.');await api('admin/operations',{action:'communication_draft',customer_id:d.customer_id,channel:d.channel,template_key:d.template_key,message:d.message,invoice_id:d.invoice_id},'POST');await load('communications');});
+    f.onsubmit=run(async e=>{const d=fields(e.target);if(/{{\s*[a-z_]+\s*}}/.test(d.message))throw Error('Fill in missing template parameters before saving.');await api('admin/operations',{action:'communication_draft',customer_id:d.customer_id,channel:d.channel,template_key:d.template_key,message:d.message,invoice_id:d.invoice_id},'POST');await load('communications');});
    }
   }
  }
