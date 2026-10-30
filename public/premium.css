@@ -480,3 +480,7 @@ body .oil-compare-card .oil-popular-badge{display:inline-flex!important;align-it
   body .fx-hero .actions { margin-bottom: 0; }
   body .fx-hero .hero { gap: 24px; }
 }
+
+/* Homepage hero: match CTA red and deepen charcoal to near-black. */
+body .hero-band.fx-hero{background-color:#0d0f11!important}
+body .hero-band.fx-hero h1 em{color:#c9252d!important}
