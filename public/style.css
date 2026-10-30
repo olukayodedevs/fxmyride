@@ -393,3 +393,34 @@ textarea:focus-visible {
 #lead-form .appointment-section{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
 #lead-form [hidden]{display:none!important}
 @media(max-width:380px){#lead-form .form-pair{grid-template-columns:1fr;gap:0}}
+
+
+/* Dedicated QR flyer landing page — intentionally no site navigation. */
+.flyer-page{background:#f6f5f1;color:#18211e;min-height:100vh}
+.flyer-container{width:min(1120px,calc(100% - 40px));margin:auto}
+.flyer-header{background:#fff;border-bottom:1px solid #e8e7e1}
+.flyer-header .flyer-container{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:88px}
+.flyer-header span{font-size:12px;font-weight:700;color:#59615d}
+.flyer-main{padding:68px 0 84px}
+.flyer-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:72px;align-items:start}
+.flyer-copy{padding-top:40px}
+.flyer-kicker{font-size:12px;font-weight:900;letter-spacing:2px;color:#b65316;margin:0 0 22px}
+.flyer-copy h1{font-size:clamp(46px,5.2vw,76px);line-height:1.03;letter-spacing:-3px;margin:0 0 24px}
+.flyer-copy h1 span{color:#b65316}
+.flyer-lead{font-size:19px;line-height:1.65;color:#4c5751;max-width:480px;margin:0 0 32px}
+.flyer-benefits{padding:0;list-style:none;display:grid;gap:16px;margin:0 0 32px}
+.flyer-benefits li{position:relative;padding-left:31px;font-weight:650;font-size:15px}
+.flyer-benefits li:before{content:'✓';position:absolute;left:0;top:0;background:#e1efe2;color:#216638;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:14px}
+.flyer-disclaimer{font-size:12px;color:#63716a;max-width:430px}
+.flyer-form-card{background:#fff;border:1px solid #e6e5de;border-radius:20px;padding:30px;box-shadow:0 20px 60px rgba(25,36,29,.07)}
+.flyer-form-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:20px;font-size:11px;font-weight:800;letter-spacing:1px;color:#66736b}
+.flyer-form-top strong{color:#b65316}
+.flyer-form-card .request-panel{padding:0;border:0;background:transparent;box-shadow:none;max-width:none;margin:0}
+.flyer-form-card .request-panel .eyebrow{display:none}
+.flyer-form-card .request-panel h2{font-size:30px;letter-spacing:-1px;margin:0 0 8px}
+.flyer-form-card .form-intro{margin:0 0 22px;color:#626e67}
+.flyer-form-card .btn.form-submit,.flyer-form-card .step-actions .btn:not(.outline){width:100%;background:#18211e;color:#fff;min-height:54px}
+.flyer-assurance{text-align:center;font-size:12px;color:#607067;margin:20px 0 0}
+.flyer-footer{max-width:1120px;width:calc(100% - 40px);margin:0 auto;padding:22px 0 30px;border-top:1px solid #dddcd6;display:flex;justify-content:space-between;gap:16px;color:#657168;font-size:12px}
+@media(max-width:850px){.flyer-main{padding:35px 0 55px}.flyer-layout{grid-template-columns:1fr;gap:26px;max-width:620px}.flyer-copy{padding-top:0}.flyer-copy h1{font-size:clamp(43px,9vw,60px)}.flyer-lead{font-size:16px;margin-bottom:20px}.flyer-benefits{gap:10px;margin-bottom:15px}.flyer-disclaimer{display:none}}
+@media(max-width:480px){.flyer-container{width:calc(100% - 28px)}.flyer-header .flyer-container{min-height:70px}.flyer-header span{font-size:10px}.flyer-form-card{padding:20px 16px;border-radius:15px}.flyer-copy h1{letter-spacing:-2px}.flyer-footer{width:calc(100% - 28px)}}
