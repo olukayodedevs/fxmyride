@@ -390,8 +390,9 @@ if(route==='operations'){
   if(!customer)fail('Choose a customer.',404);
   if(!['email','sms'].includes(channel)||!['appointment_confirmation','appointment_reminder','estimate_followup','service_completed','custom'].includes(template))fail('Invalid message template.');
   const message=String(d.message||'').trim();if(!message||message.length>3000)fail('Message must be 1–3,000 characters.');
+  const subject=String(d.subject||'').trim();if(subject.length>180)fail('Email subject is too long.');
   const invoiceId=String(d.invoice_id||'');if(invoiceId&&!db.prepare('SELECT id FROM invoices WHERE id=? AND customer_id=?').get(invoiceId,customer.id))fail('Invoice does not belong to this customer.',400);
-  const id=randomUUID();db.prepare("INSERT INTO notification_outbox(id,customer_id,channel,template_key,payload_json,status,consent_recorded,created_at,updated_at) VALUES(?,?,?,?,?,'draft',0,?,?)").run(id,customer.id,channel,template,JSON.stringify({message,invoice_id:invoiceId}),now,now);
+  const id=randomUUID();db.prepare("INSERT INTO notification_outbox(id,customer_id,channel,template_key,payload_json,status,consent_recorded,created_at,updated_at) VALUES(?,?,?,?,?,'draft',0,?,?)").run(id,customer.id,channel,template,JSON.stringify({message,subject,invoice_id:invoiceId}),now,now);
   audit('communication.drafted',id);return {ok:true,id};
  }
  fail('Unknown operations action.');
