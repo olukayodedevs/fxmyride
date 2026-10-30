@@ -56,26 +56,4 @@ const categorize=db.prepare("UPDATE message_templates SET category=? WHERE id=? 
 
 // Seed built-in message drafts once. Never overwrite customer-created edits.
 const seedVersion='default_message_templates_v1';
-if(!db.prepare("SELECT key FROM settings WHERE key='message_categories_seeded_v1'").get()){
- for(const t of defaultMessageTemplates)categorize.run(categoryByName[t.name]||'other',t.id);
- db.prepare("INSERT INTO settings(key,value) VALUES('message_categories_seeded_v1','1')").run();
 }
-if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
- const insertTemplate=db.prepare('INSERT OR IGNORE INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
- const seededAt=Date.now();
- db.exec('BEGIN');
- try{
-  for(const t of defaultMessageTemplates)insertTemplate.run(t.id,t.name,t.channel,t.subject,t.body,seededAt,seededAt);
-  db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(seedVersion,String(seededAt));
-  db.exec('COMMIT');
- }catch(e){db.exec('ROLLBACK');throw e;}
-}
-
-for(const [name,type] of [['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"]])add('customers',name,type);
-// Reversible lifecycle states: archived records are hidden from active lists; deleted records live in Trash.
-for(const table of ['leads','customers']){
- add(table,'archived_at','INTEGER');
- add(table,'deleted_at','INTEGER');
- db.exec('CREATE INDEX IF NOT EXISTS idx_'+table+'_lifecycle ON '+table+'(deleted_at,archived_at)');
-}
-return db;}
