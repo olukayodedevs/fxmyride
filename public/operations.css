@@ -178,3 +178,5 @@
 .admin-app .ops-section-tab:focus-visible{outline:3px solid #7da9d3;outline-offset:2px}
 .admin-app .ops-card[hidden]{display:none!important}
 @media(max-width:640px){.admin-app .ops-section-nav{border-radius:11px;padding:5px;gap:4px;margin:12px 0 16px}.admin-app .ops-section-tab{padding:10px 12px;font-size:11px;min-height:40px}}
+
+.phase2-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:14px 0;padding:14px;border:1px solid #dfe7f0;border-radius:12px;background:#f8fafc}.phase2-filters label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#40536b;min-width:135px;flex:1}.phase2-filters input,.phase2-filters select{width:100%;min-height:39px;padding:8px;border:1px solid #cfdbe7;border-radius:8px;background:white;color:#24384f}.phase2-filters button{min-height:39px}@media(max-width:600px){.phase2-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.phase2-filters label{min-width:0}.phase2-filters button{grid-column:1/-1}}
