@@ -458,3 +458,8 @@ textarea:focus-visible {
 .oil-package-result h3{margin:0 0 10px}.oil-package-result p{max-width:65ch}
 .oil-package-result .btn{display:inline-flex;margin:12px 0}
 @media(max-width:420px){.oil-package-tabs button{font-size:13px;padding:12px 3px}}
+
+.service-guide{max-width:720px;padding:clamp(18px,3vw,28px);background:#fff;border:1px solid #e0e2e5;border-radius:16px}
+.service-guide label{display:block;font-weight:700;margin-bottom:12px}
+.service-guide select{width:100%;max-width:100%;padding:13px;border:1px solid #bcc3c9;border-radius:9px;background:#fff;color:#222}
+.service-guide p{margin:14px 0}.service-guide .btn{display:inline-flex}
