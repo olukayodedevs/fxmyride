@@ -73,14 +73,14 @@ const enhanceWorkspaceNavigation=()=>{
  const signature=available.map(x=>x.id).join('|');
  if(nav.dataset.signature===signature)return;
  nav.dataset.signature=signature;
- const selected=nav.dataset.active||available[0].id;
+ const selected=nav.dataset.userSelected?nav.dataset.active:(available.find(x=>x.id==='compose')||available.find(x=>x.id==='stock')||available[0]).id;
  nav.innerHTML=available.map(x=>'<button type="button" class="ops-section-tab" data-section="'+x.id+'" aria-pressed="'+(selected===x.id)+'">'+x.label+'</button>').join('');
  const show=id=>{
   nav.dataset.active=id;
   for(const x of available)x.card.hidden=x.id!==id;
   nav.querySelectorAll('[data-section]').forEach(b=>{const active=b.dataset.section===id;b.setAttribute('aria-pressed',String(active));b.classList.toggle('is-active',active);});
  };
- nav.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));
+ nav.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{nav.dataset.userSelected='1';show(b.dataset.section);});
  show(available.some(x=>x.id===selected)?selected:available[0].id);
 };
 const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;const observer=new MutationObserver(()=>{exploreTables();enhanceWorkspaceNavigation();});observer.observe(root,{childList:true,subtree:true});exploreTables();enhanceWorkspaceNavigation();};
