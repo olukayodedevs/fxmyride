@@ -13,6 +13,39 @@ const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
 if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigured:!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM)};
 if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
+if(route==='crm'){
+ check('leads.view');
+ if(method==='GET')return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all()};
+ check('leads.edit');
+ const action=String(d.action||''),now=Date.now();
+ if(action==='customer'){
+  const name=String(d.name||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim(),notes=String(d.notes||'').trim();
+  if(name.length<2||name.length>120||phone.length>40||email.length>180||notes.length>5000)fail('Check customer information.');
+  if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))fail('Check customer email.');
+  const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM customers WHERE id=?').get(id))fail('Customer not found.',404);
+  db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,email=excluded.email,notes=excluded.notes,updated_at=excluded.updated_at').run(id,name,phone,email,notes,now,now);audit('customer.saved',id);return {ok:true,id};
+ }
+ if(action==='vehicle'){
+  if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
+  const year=String(d.year||'').trim(),make=String(d.make||'').trim(),model=String(d.model||'').trim(),plate=String(d.plate||'').trim(),notes=String(d.notes||'').trim();
+  if(!/^\\d{4}$/.test(year)||+year<1900||+year>new Date().getFullYear()+2||!make||!model||make.length>100||model.length>100||plate.length>30||notes.length>2000)fail('Check vehicle details.');
+  const id=d.id||randomUUID();if(d.id&&!db.prepare('SELECT id FROM vehicles WHERE id=? AND customer_id=?').get(id,d.customer_id))fail('Vehicle not found.',404);
+  db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET year=excluded.year,make=excluded.make,model=excluded.model,plate=excluded.plate,notes=excluded.notes').run(id,d.customer_id,year,make,model,plate,notes,now);audit('vehicle.saved',id);return {ok:true,id};
+ }
+ if(action==='order'){
+  if(!db.prepare('SELECT id FROM customers WHERE id=?').get(d.customer_id))fail('Customer not found.',404);
+  if(d.vehicle_id&&!db.prepare('SELECT id FROM vehicles WHERE id=? AND customer_id=?').get(d.vehicle_id,d.customer_id))fail('Vehicle does not belong to this customer.',400);
+  if(d.lead_id&&!db.prepare('SELECT id FROM leads WHERE id=?').get(d.lead_id))fail('Service request not found.',404);
+  const title=String(d.title||'').trim(),description=String(d.description||'').trim(),status=String(d.status||'draft');
+  if(title.length<2||title.length>150||description.length>5000||!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Check work order details.');
+  const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=?').get(id):null;
+  if(d.id&&!old)fail('Work order not found.',404);
+  if(old&&old.customer_id!==d.customer_id)fail('Work order belongs to another customer.',403);
+  if(d.lead_id&&db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND id!=?').get(d.lead_id,id))fail('This request already has a work order.',409);
+  db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);audit('work_order.saved',id);return {ok:true,id};
+ }
+ fail('Unknown customer action.');
+}
 if(route==='metrics'){check('leads.view');return db.prepare('SELECT * FROM metrics ORDER BY day DESC LIMIT 180').all();}
 if(route==='bookings'){check('bookings.manage');if(method==='GET')return db.prepare('SELECT * FROM bookings ORDER BY start_at DESC LIMIT 1000').all();if(typeof d.title!=='string'||d.title.length<2||d.title.length>150||!Number.isFinite(d.start_at)||!Number.isFinite(d.end_at)||d.end_at<=d.start_at||!['job','block'].includes(d.kind)||!['confirmed','completed','cancelled'].includes(d.status))fail('Enter a title and valid start/end times.');if(d.status!=='cancelled'&&db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(d.id||'',d.end_at,d.start_at))fail('This overlaps another booking or blocked time.',409);const id=d.id||randomUUID();db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,lead_id=excluded.lead_id,start_at=excluded.start_at,end_at=excluded.end_at,kind=excluded.kind,status=excluded.status,notes=excluded.notes').run(id,d.title,String(d.lead_id||'').slice(0,100),d.start_at,d.end_at,d.kind,d.status,String(d.notes||'').slice(0,3000));audit('booking.saved',id);return {ok:true,id};}
 if(route==='posts'){
