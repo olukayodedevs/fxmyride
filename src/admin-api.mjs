@@ -40,10 +40,49 @@ if(route==='crm'){
    }
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
-  return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all()};
+  return {customers:db.prepare('SELECT * FROM customers ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
  }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
+ if(action==='convert'){
+  const l=db.prepare('SELECT * FROM leads WHERE id=?').get(d.lead_id);if(!l)fail('Service request not found.',404);
+  const existing=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(l.id);if(existing)return {ok:true,id:existing.id,existing:true};
+  const norm=p=>String(p||'').replace(/\D/g,'').slice(-10);
+  const cs=db.prepare('SELECT * FROM customers').all();
+  let c=cs.find(c=>norm(c.phone)&&norm(c.phone)===norm(l.phone))||cs.find(c=>!l.phone&&l.email&&c.email.toLowerCase()===l.email.toLowerCase());
+  if(!c)fail('Open Customers first to import this request.',409);
+  const title=String(l.service||'Service')+' — '+String(l.name||'Customer');
+  const id=randomUUID();
+  db.prepare('INSERT INTO work_orders(id,customer_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(id,c.id,l.id,title.slice(0,150),'draft','Created from service request '+l.id,now,now);
+  audit('work_order.converted',id);return {ok:true,id,customer_id:c.id};
+ }
+ if(action==='assign'){
+  const o=db.prepare('SELECT id FROM work_orders WHERE id=?').get(d.id);if(!o)fail('Work order not found.',404);
+  const user=db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(d.user_id);if(!user)fail('Choose an active staff member.');
+  db.prepare('INSERT OR IGNORE INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),o.id,user.id,now);
+  audit('work_order.assigned',o.id);return {ok:true};
+ }
+ if(action==='unassign'){
+  if(!db.prepare('SELECT id FROM work_orders WHERE id=?').get(d.id))fail('Work order not found.',404);
+  db.prepare('DELETE FROM job_assignments WHERE work_order_id=? AND user_id=?').run(d.id,d.user_id);
+  audit('work_order.unassigned',d.id);return {ok:true};
+ }
+ if(action==='schedule'){
+  check('bookings.manage');
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(d.id);if(!o)fail('Work order not found.',404);
+  const start=Number(d.start_at),end=Number(d.end_at);
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||end-start>24*3600000)fail('Enter valid start and end times (maximum 24 hours).');
+  if(['cancelled','completed'].includes(o.status))fail('Reopen this job before scheduling.');
+  const existing=o.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(o.booking_id):null;
+  if(db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(existing?.id||'',end,start))fail('This time overlaps another booking or blocked time.',409);
+  const bookingId=existing?.id||randomUUID();
+  db.exec('BEGIN');try{
+   db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status').run(bookingId,o.title,o.lead_id||'',start,end,'job','confirmed','Work order '+o.id);
+   db.prepare('UPDATE work_orders SET booking_id=?,status=?,updated_at=? WHERE id=?').run(bookingId,'scheduled',now,o.id);
+   audit('work_order.scheduled',o.id);db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,id:o.id,booking_id:bookingId};
+ }
  if(action==='customer'){
   const name=String(d.name||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim(),notes=String(d.notes||'').trim();
   if(name.length<2||name.length>120||phone.length>40||email.length>180||notes.length>5000)fail('Check customer information.');
