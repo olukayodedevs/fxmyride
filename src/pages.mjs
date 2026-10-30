@@ -304,6 +304,15 @@ function oilPackageComparison(s){
         <tfoot><tr><th scope="row">Request a package</th>${actions}</tr></tfoot>
       </table>
     </div>
+    <div class="oil-compare-cards" aria-label="Oil change packages on mobile">
+      ${packages.map((p,i)=>`
+        <article class="oil-compare-card">
+          <h3>${esc(p.name)}</h3>
+          <p class="oil-card-price">From ${Number(p.price).toFixed(2)} CAD</p>
+          <ul>${allItems.map(item=>`<li><span class="${expandedPackageItems(packages,i).includes(item)?'included':'excluded'}" aria-hidden="true">${expandedPackageItems(packages,i).includes(item)?'✓':'×'}</span> ${esc(item)}</li>`).join('')}</ul>
+          <a class="btn" href="/booknow/oil-change?package=${encodeURIComponent(p.name)}">Choose ${esc(p.name)}</a>
+        </article>`).join('')}
+    </div>
     <p class="small">A check means included in the listed package; a cross means not included. Prices are starting prices, not guaranteed quotes. Parts, compatibility, service scope and total cost are confirmed before booking.</p>
   `;
 }
