@@ -12,8 +12,44 @@ const check=p=>requirePermission(u,p),audit=(action,target='')=>db.prepare('INSE
 const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
 if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigured:!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM)};
-if(route==='leads'&&method==='POST'&&d.action==='bulk_close'){check('leads.edit');const ids=d.ids;if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=='string'||id.length>100))fail('Select up to 100 valid requests.');const update=db.prepare("UPDATE leads SET status='closed' WHERE id=?");let count=0;db.exec('BEGIN');try{for(const id of new Set(ids)){count+=update.run(id).changes;}audit('leads.bulk_closed',String(count));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,count};}
-if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
+const lifecycleFilter={active:'deleted_at IS NULL AND archived_at IS NULL',archived:'deleted_at IS NULL AND archived_at IS NOT NULL',trash:'deleted_at IS NOT NULL'};
+const selectedView=()=>{const view=query?.get('view')||'active';if(!Object.hasOwn(lifecycleFilter,view))fail('Unknown record view.');return view;};
+const checkedIds=(ids,limit=100)=>{if(!Array.isArray(ids)||!ids.length||ids.length>limit||ids.some(id=>typeof id!=='string'||!id.trim()||id.length>100))fail('Select between 1 and '+limit+' valid records.');return [...new Set(ids)];};
+if(route==='leads'){
+ check('leads.view');
+ if(method==='GET')return db.prepare('SELECT * FROM leads WHERE '+lifecycleFilter[selectedView()]+' ORDER BY created_at DESC LIMIT 3000').all();
+ check('leads.edit');
+ if(method==='POST'){
+  const action=String(d.action||'');
+  const updates={
+   bulk_close:"UPDATE leads SET status='closed' WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL",
+   bulk_archive:'UPDATE leads SET archived_at=? WHERE id=? AND archived_at IS NULL AND deleted_at IS NULL',
+   bulk_trash:'UPDATE leads SET deleted_at=? WHERE id=? AND deleted_at IS NULL',
+   bulk_restore:'UPDATE leads SET archived_at=NULL,deleted_at=NULL WHERE id=? AND (archived_at IS NOT NULL OR deleted_at IS NOT NULL)',
+   bulk_purge:'DELETE FROM leads WHERE id=? AND deleted_at IS NOT NULL'
+  };
+  if(!Object.hasOwn(updates,action))fail('Unknown request action.');
+  const ids=checkedIds(d.ids),now=Date.now(),stmt=db.prepare(updates[action]);
+  const linked=db.prepare('SELECT id FROM work_orders WHERE lead_id=? LIMIT 1');
+  const booked=db.prepare('SELECT id FROM bookings WHERE lead_id=? LIMIT 1');
+  let count=0;db.exec('BEGIN');
+  try{
+   for(const id of ids){
+    if(action==='bulk_purge'&&(linked.get(id)||booked.get(id)))fail('Cannot permanently remove a request linked to a job or booking. Keep it in Trash to preserve work history.',409);
+    count+=['bulk_archive','bulk_trash'].includes(action)?stmt.run(now,id).changes:stmt.run(id).changes;
+   }
+   audit('leads.'+action,String(count));
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  return {ok:true,count};
+ }
+ if(method!=='PATCH')fail('Method not allowed.',405);
+ if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');
+ if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');
+ const update=db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL').run(d.status,d.notes,d.follow_up_at,d.id);
+ if(!update.changes)fail('Request not found in active records. Restore it before editing.',404);
+ audit('lead.updated',d.id);return {ok:true};
+}
 if(route==='finance'){
  check('leads.view');
  if(method==='GET')return {estimates:db.prepare('SELECT * FROM estimates ORDER BY created_at DESC LIMIT 2000').all(),invoices:db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 2000').all(),payments:db.prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 3000').all()};
