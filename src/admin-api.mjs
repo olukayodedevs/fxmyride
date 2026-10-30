@@ -339,12 +339,13 @@ if(route==='message-templates'){
  }
  if(action!=='save')fail('Unknown template action.');
  const name=String(d.name||'').trim(),channel=String(d.channel||''),subject=String(d.subject||'').trim(),body=String(d.body||'').trim();
+ const category=String(d.category||'other');const categories=['new_customer','estimates','booking','service_updates','invoices','payments','issues','follow_ups','marketing','other'];if(!categories.includes(category))fail('Choose a valid message category.');
  if(!name||name.length>100||!['email','sms'].includes(channel)||subject.length>180||!body||body.length>5000)fail('Check template details.');
  const params=[...subject.matchAll(/{{\s*([a-z_]+)\s*}}/g),...body.matchAll(/{{\s*([a-z_]+)\s*}}/g)].map(x=>x[1]);
  if(params.some(p=>!allowed.includes(p)))fail('Template contains an unknown parameter.');
  const id=String(d.id||randomUUID()),now=Date.now();
  if(d.id&&!db.prepare('SELECT id FROM message_templates WHERE id=?').get(id))fail('Template not found.',404);
- db.prepare('INSERT INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,channel=excluded.channel,subject=excluded.subject,body=excluded.body,updated_at=excluded.updated_at').run(id,name,channel,subject,body,now,now);
+ db.prepare('INSERT INTO message_templates(id,name,channel,subject,body,category,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,channel=excluded.channel,subject=excluded.subject,body=excluded.body,category=excluded.category,updated_at=excluded.updated_at').run(id,name,channel,subject,body,category,now,now);
  audit('message_template.saved',id);return {ok:true,id};
 }
 if(route==='operations'){
