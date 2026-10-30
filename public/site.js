@@ -63,7 +63,7 @@ if (menuButton && navigation) {
 const oilButtons=[...document.querySelectorAll('[data-oil-pick]')];
 if(oilButtons.length){
   const descriptions={
-    'Essential Oil Change':'Full synthetic engine oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection.',
+    'Essential Oil Change':'Full synthetic engine oil, oil filter replacement, fluid-level inspection and a basic visual inspection. Tire-pressure checks are included only with Major Maintenance.',
     'Complete Maintenance':'Everything in Essential, plus engine air filter and cabin air filter replacement when appropriate for your vehicle.',
     'Major Maintenance Service':'Everything in Complete, plus spark plug replacement when due for your engine and maintenance schedule.'
   };
