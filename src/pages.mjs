@@ -42,11 +42,14 @@ export const publicPaths=[
 const link=(url,label,cls='')=>
   `<a class="${cls}" href="${esc(url)}">${esc(label)}</a>`;
 
-const phone=s=>s.phoneLive
+const dialNumber=s=>String(s.phone||'').replace(/[^+\d]/g,'');
+const canCall=s=>Boolean(s.phoneLive && dialNumber(s).replace(/\D/g,'').length>=10);
+
+const phone=s=>canCall(s)
   ? `<a data-call href="tel:${esc(s.phone.replace(/[^+\d]/g,''))}">${esc(s.phone)}</a>`
   : `<span>${esc(s.phone)} <small>Demo number</small></span>`;
 
-const callButton=(s,label=s.phoneCta)=>s.phoneLive
+const callButton=(s,label=s.phoneCta)=>canCall(s)
   ? link(
       'tel:'+s.phone.replace(/[^+\d]/g,''),
       label,
@@ -61,8 +64,8 @@ export function form(service=''){
       '<option>Tire mounting</option><option>Wheel balancing</option><option>Mounting and balancing</option><option>Flat tire / tire concern</option>'
     )
     .replace(
-      `<option>${service}</option>`,
-      `<option selected>${service}</option>`
+      `<option value="${service}">${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`,
+      `<option value="${service}" selected>${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`
     );
 
   return `
@@ -253,9 +256,9 @@ function shell(
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg>
         <span>Book Now</span>
       </a>
-      <a href="${s.phoneLive?'tel:'+esc(s.phone.replace(/[^+\\d]/g,'')):'mailto:'+esc(s.email)}" ${s.phoneLive?'data-call':''}>
+      <a href="${canCall(s)?'tel:'+esc(dialNumber(s)):'mailto:'+esc(s.email)}" ${canCall(s)?'data-call':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.1 10a16 16 0 0 0 6.9 6.9l1.5-1.9a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2z"/></svg>
-        <span>${s.phoneLive?'Call Us':'Email Us'}</span>
+        <span>${canCall(s)?'Call Us':'Email Us'}</span>
       </a>
     </nav>
   `}
@@ -1390,7 +1393,7 @@ export function publicPage(path,db){
             <p class="lead">${esc(x.intro)}</p>
             <p>Serving Kitchener, Waterloo and Cambridge.</p>
           </div>
-          ${form(x.name)}
+          ${form(x.form||x.name)}
         </div>
       </section>
       
