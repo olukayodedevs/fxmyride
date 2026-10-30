@@ -386,6 +386,21 @@ if(route==='operations'){
    audit('inventory.used',job.id);db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}return {ok:true,id};
  }
+ if(action==='communication_update'){
+ const record=db.prepare('SELECT * FROM notification_outbox WHERE id=?').get(String(d.id||''));
+ if(!record)fail('Message not found.',404);
+ if(!['draft','ready'].includes(record.status))fail('Only draft and ready messages may be edited.',409);
+ const channel=String(d.channel||''),message=String(d.message||'').trim(),subject=String(d.subject||'').trim(),invoiceId=String(d.invoice_id||''),next=String(d.status||'draft');
+ if(!['email','sms'].includes(channel)||!message||message.length>3000||subject.length>180||!['draft','ready'].includes(next))fail('Check message fields.');
+ if(message.includes('{{')||subject.includes('{{'))fail('Resolve template parameters before saving.');
+ const customer=db.prepare('SELECT id,email,phone FROM customers WHERE id=? AND deleted_at IS NULL').get(record.customer_id);
+ if(!customer)fail('Customer not found.',404);
+ if(invoiceId&&!db.prepare('SELECT id FROM invoices WHERE id=? AND customer_id=?').get(invoiceId,customer.id))fail('Invoice does not belong to customer.');
+ if(next==='ready'&&!(channel==='email'?customer.email:customer.phone))fail('Customer has no destination for this channel.');
+ if(next==='ready'&&d.consent_recorded!==true)fail('Confirm consent before marking ready.');
+ db.prepare('UPDATE notification_outbox SET channel=?,payload_json=?,status=?,consent_recorded=?,updated_at=? WHERE id=?').run(channel,JSON.stringify({message,subject,invoice_id:invoiceId}),next,next==='ready'?1:0,Date.now(),record.id);
+ audit('communication.updated',record.id);return {ok:true,id:record.id,status:next};
+ }
  if(action==='communication_draft'){
   const customer=db.prepare('SELECT id FROM customers WHERE id=? AND deleted_at IS NULL').get(d.customer_id),channel=String(d.channel||''),template=String(d.template_key||'');
   if(!customer)fail('Choose a customer.',404);
