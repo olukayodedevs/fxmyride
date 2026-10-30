@@ -374,35 +374,26 @@ export function packageCards(s){
 }
 
 const serviceCards=s=>`
-  <section class="section wrap" id="services">
+  <section class="section wrap premium-services" id="services">
     <div class="heading">
       <div>
-        <p class="eyebrow">Three ways we can help</p>
-        <h2>Your car. Your place.</h2>
+        <p class="eyebrow">Mobile service, made simple</p>
+        <h2>Expert care. Your driveway.</h2>
       </div>
-      <p>
-        Choose the service you need.
-        We’ll take care of the details by phone.
-      </p>
+      <p>Choose what your vehicle needs. We’ll confirm the details and your quote before arranging service.</p>
     </div>
-
-    <div class="grid services">
+    <div class="grid services premium-service-grid">
       ${s.services.map((x,i)=>`
-        <article class="card">
-          <span class="num">0${i+1} / ${esc(x.tag)}</span>
-          <h3>${esc(x.name)}</h3>
-          <p>${esc(x.intro)}</p>
-          ${link(
-            '/services/'+x.slug,
-            x.name==='Oil Change'
-          ? s.oilCta
-          : x.name==='Tire'
-          ? s.tireCta
-          : x.name==='Battery'
-          ? s.batteryCta
-      : 'Request Service',
-            'btn outline'
-          )}
+        <article class="card premium-service-card premium-service-card--${i%3}">
+          <div class="premium-service-top">
+            <span class="premium-service-index">0${i+1} / ${esc(x.tag)}</span>
+            <span class="premium-service-symbol" aria-hidden="true">${i===0?'◉':i===1?'◎':'✳'}</span>
+          </div>
+          <div class="premium-service-content">
+            <h3>${esc(x.name)}</h3>
+            <p>${esc(x.intro)}</p>
+          </div>
+          ${link('/services/'+x.slug,'Explore '+x.name,'btn premium-service-link')}
         </article>
       `).join('')}
     </div>
