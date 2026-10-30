@@ -231,3 +231,57 @@ body .premium-service-card--1 .premium-service-index,
 body .premium-service-card--1 .premium-service-symbol{color:#fff!important}
 body .premium-service-card--1 .premium-service-link{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
 body .palette button[aria-pressed=true]{border-color:#c9252d!important}
+
+/* Contrast and brand consistency — all informational detail cards. */
+body .detail-card,
+body .detail-card:nth-child(2),
+body .detail-card:nth-child(3),
+body .detail-grid .detail-card,
+body .detail-grid .detail-card:nth-child(2),
+body .detail-grid .detail-card:nth-child(3),
+body .detail-split .detail-card,
+body .detail-split .detail-card:nth-child(2),
+body .detail-split .detail-card:nth-child(3){
+  background:#fff!important;
+  color:#191d21!important;
+  border:1px solid #dce0df!important;
+  border-top:4px solid #c9252d!important;
+}
+body .detail-card h2,body .detail-card h3,body .detail-card h4,
+body .detail-card:nth-child(2) h2,body .detail-card:nth-child(2) h3,
+body .detail-card:nth-child(3) h2,body .detail-card:nth-child(3) h3,
+body .detail-card strong,body .detail-card b{
+  color:#191d21!important;
+}
+body .detail-card p,body .detail-card li,body .detail-card span:not(.eyebrow),
+body .detail-card:nth-child(2) p,body .detail-card:nth-child(2) li,
+body .detail-card:nth-child(3) p,body .detail-card:nth-child(3) li{
+  color:#414b51!important;
+}
+body .detail-card .eyebrow,
+body .detail-card:nth-child(2) .eyebrow,
+body .detail-card:nth-child(3) .eyebrow{
+  color:#b3232c!important;
+}
+body .detail-card a:not(.btn){color:#b3232c!important}
+body .detail-card .btn{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+/* Remove decorative yellow from main page messaging and buttons. */
+body .fx-hero h1 em{color:#fff!important;text-decoration-color:#c9252d!important}
+body .fx-hero .eyebrow,body .fx-hero .fx-hero-copy .eyebrow,
+body .fx-story-art-label,body .fx-process .eyebrow,
+body .fx-process .steps .num,body .fx-final-inner .eyebrow{
+  color:#fff!important;
+}
+body .fx-hero .fx-text-link{border-bottom-color:#c9252d!important}
+body .fx-hero .dot{background:#c9252d!important}
+body .fx-trust-strip{background:#eceeea!important;color:#191d21!important}
+body .premium-service-card--1::before{background:#c9252d!important}
+body .premium-service-card--1 .premium-service-index,
+body .premium-service-card--1 .premium-service-symbol{color:#fff!important}
+body .premium-service-card--1 .premium-service-link{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+body .fx-story-orbit{border-color:#c9252d!important}
+body #packages .package.featured .badge{background:#c9252d!important;color:#fff!important}
+body #packages .package.featured .btn{background:#c9252d!important;color:#fff!important;border-color:#c9252d!important}
+body #packages .package.featured li::before{color:#fff!important}
+body .oil-compare-table thead th:nth-child(3){box-shadow:inset 0 4px 0 #c9252d!important}
+body .palette button[aria-pressed=true]{border-color:#c9252d!important}
