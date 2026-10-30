@@ -281,6 +281,15 @@ function shell(
 </html>`;
 }
 
+function expandedPackageItems(packages,index){
+  const current=packages[index]?.items||[];
+  const prior=index>0?expandedPackageItems(packages,index-1):[];
+  const inherited=current.some(item=>/^everything in (essential|complete)/i.test(item));
+  return inherited
+    ? [...prior,...current.filter(item=>!/^everything in (essential|complete)/i.test(item))]
+    : current;
+}
+
 export function packageCards(s){
   return `
     <section class="section package-section" id="packages">
@@ -308,7 +317,7 @@ export function packageCards(s){
                 <small class="price-currency">CAD</small>
               </div>
               <ul>
-                ${p.items.map(t=>`<li>${esc(t)}</li>`).join('')}
+                ${expandedPackageItems(s.packages,i).map(t=>`<li>${esc(t)}</li>`).join('')}
               </ul>
               ${link(
                 '/services/mobile-oil-change?package='+
