@@ -115,9 +115,9 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/premium.css${admin?'?v=crm-steps-20261030':''}">
+  <link rel="stylesheet" href="/premium.css${admin?'?v=menu-dismiss-20261030':''}">
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=admin-syntax-fix-20261030-b" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=menu-dismiss-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
