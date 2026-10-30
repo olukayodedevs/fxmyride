@@ -82,5 +82,6 @@ function init(root=document){
   }
  });
 }
+window.initFxVehiclePickers=init;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>init());else init();
 })();
