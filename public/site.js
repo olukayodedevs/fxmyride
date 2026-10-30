@@ -1,4 +1,4 @@
-(()=>{const $=s=>document.querySelector(s);const theme=t=>{if(!['orange','red','yellow'].includes(t))return;document.documentElement.dataset.theme=t;document.body.dataset.theme=t;document.querySelectorAll('button[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===t)));};try{theme(document.documentElement.dataset.theme);}catch{}document.querySelectorAll('button[data-theme]').forEach(b=>b.onclick=()=>theme(b.dataset.theme));
+(()=>{const $=s=>document.querySelector(s);document.documentElement.dataset.theme='red';document.body.dataset.theme='red';
 const intro=$('#intro');if(intro&&!matchMedia('(prefers-reduced-motion: reduce)').matches){try{if(!sessionStorage.getItem('fx-intro-seen')){intro.classList.add('play');sessionStorage.setItem('fx-intro-seen','1');}}catch{}setTimeout(()=>intro.remove(),1100);}
 document.querySelectorAll('[data-call]').forEach(a=>a.addEventListener('click',()=>{fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'phone_click'}),keepalive:true}).catch(()=>{});}));
 // Set up navigation before the callback-form code.
@@ -63,7 +63,7 @@ if (menuButton && navigation) {
 const oilButtons=[...document.querySelectorAll('[data-oil-pick]')];
 if(oilButtons.length){
   const descriptions={
-    'Essential Oil Change':'Full synthetic engine oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection.',
+    'Essential Oil Change':'Full synthetic engine oil, oil filter replacement, fluid-level inspection and a basic visual inspection. Tire-pressure checks are included only with Major Maintenance.',
     'Complete Maintenance':'Everything in Essential, plus engine air filter and cabin air filter replacement when appropriate for your vehicle.',
     'Major Maintenance Service':'Everything in Complete, plus spark plug replacement when due for your engine and maintenance schedule.'
   };
@@ -96,7 +96,7 @@ const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=crypto.
 const sync=()=>{for(const [name,show] of [['vehicle',true],['tire',service.value==='Tire'],['oil',service.value==='Oil Change'],['battery',service.value==='Battery']]){const el=$('#'+name+'-fields');if(!el)continue;el.hidden=!show;el.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=!show);}};
 const updateBookingCta=()=>{const label=service.value==='Tire'?'Book My Tire Service':service.value==='Oil Change'?'Book My Oil Change':service.value==='Battery'?'Get Battery Help':'Request My Service';if(submit)submit.textContent=label;};
 service.onchange=()=>{sync();updateBookingCta();};
-const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}sync();updateBookingCta();
+const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}const tireRequest=$('#tire-service');if(tireRequest&&params.has('request')){const requests={'Seasonal on-rim swap':'Seasonal tire change','Tire mounting and balancing':'Mounting and balancing','Wheel balancing':'Wheel balancing'};const requested=requests[params.get('request')];if(requested&&[...tireRequest.options].some(x=>x.value===requested))tireRequest.value=requested;}sync();updateBookingCta();
 $('#name').maxLength=100;$('#phone').maxLength=30;$('#phone').pattern='[+()0-9 .-]{10,30}';
 const choice=$('#appointment-choice'),appointment=$('#appointment-fields'),date=$('#preferred-date');
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};

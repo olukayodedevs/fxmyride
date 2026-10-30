@@ -42,11 +42,14 @@ export const publicPaths=[
 const link=(url,label,cls='')=>
   `<a class="${cls}" href="${esc(url)}">${esc(label)}</a>`;
 
-const phone=s=>s.phoneLive
+const dialNumber=s=>String(s.phone||'').replace(/[^+\d]/g,'');
+const canCall=s=>Boolean(s.phoneLive && dialNumber(s).replace(/\D/g,'').length>=10);
+
+const phone=s=>canCall(s)
   ? `<a data-call href="tel:${esc(s.phone.replace(/[^+\d]/g,''))}">${esc(s.phone)}</a>`
   : `<span>${esc(s.phone)} <small>Demo number</small></span>`;
 
-const callButton=(s,label=s.phoneCta)=>s.phoneLive
+const callButton=(s,label=s.phoneCta)=>canCall(s)
   ? link(
       'tel:'+s.phone.replace(/[^+\d]/g,''),
       label,
@@ -61,8 +64,8 @@ export function form(service=''){
       '<option>Tire mounting</option><option>Wheel balancing</option><option>Mounting and balancing</option><option>Flat tire / tire concern</option>'
     )
     .replace(
-      `<option>${service}</option>`,
-      `<option selected>${service}</option>`
+      `<option value="${service}">${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`,
+      `<option value="${service}" selected>${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`
     );
 
   return `
@@ -98,7 +101,7 @@ function shell(
   ).replaceAll('<','\\u003c');
 
   return `<!doctype html>
-<html lang="en-CA" data-theme="${esc(s.theme)}">
+<html lang="en-CA" data-theme="red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -112,6 +115,7 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/premium.css">
   <script src="/site.js" defer></script>
   ${admin?'<script src="/admin.js" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
@@ -167,7 +171,7 @@ function shell(
   <nav class="links" id="main-navigation" aria-label="Main navigation">
     ${link('/services','Our services')}
     ${link('/service-areas','Service areas')}
-    ${link('/blog','Car care blog')}
+    ${link('/blog','Blog')}
     ${link('/contact','Request a callback','btn dark')}
   </nav>
   </header>
@@ -200,7 +204,7 @@ function shell(
           <h3>Explore</h3>
           ${[
             ['/about','About FxMyRide'],
-            ['/blog','Car care blog'],
+            ['/blog','Blog'],
             ['/reviews','Customer reviews'],
             ['/faq','Frequently asked questions']
           ].map(x=>link(...x)).join('')}
@@ -219,25 +223,6 @@ function shell(
           ${link('mailto:'+s.email,s.email,'contact-main')}
           ${phone(s)}
           <p>${esc(s.hours)}</p>
-        </div>
-      </div>
-
-      <div class="footer-preferences">
-        <div>
-          <h3>Make yourself at home.</h3>
-          <p>Choose the colours you prefer.</p>
-        </div>
-
-        <div class="palette" aria-label="Website colour palette">
-          ${[
-            ['orange','Black + Yellow'],
-            ['red','Black + Red'],
-            ['yellow','Red + Yellow']
-          ].map(([x,t])=>`
-            <button data-theme="${x}" aria-pressed="${s.theme===x}">
-              <i class="swatch ${x}"></i>${t}
-            </button>
-          `).join('')}
         </div>
       </div>
 
@@ -271,9 +256,9 @@ function shell(
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg>
         <span>Book Now</span>
       </a>
-      <a href="${s.phoneLive?'tel:'+esc(s.phone.replace(/[^+\\d]/g,'')):'mailto:'+esc(s.email)}" ${s.phoneLive?'data-call':''}>
+      <a href="${canCall(s)?'tel:'+esc(dialNumber(s)):'mailto:'+esc(s.email)}" ${canCall(s)?'data-call':''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7.1 10a16 16 0 0 0 6.9 6.9l1.5-1.9a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2z"/></svg>
-        <span>${s.phoneLive?'Call Us':'Email Us'}</span>
+        <span>${canCall(s)?'Call Us':'Email Us'}</span>
       </a>
     </nav>
   `}
@@ -293,9 +278,10 @@ function expandedPackageItems(packages,index){
 function oilPackageComparison(s){
   const packages=s.packages.slice(0,3);
   const allItems=[...new Set(packages.flatMap((p,i)=>expandedPackageItems(packages,i)))];
-  const head=packages.map(p=>`
+  const head=packages.map((p,i)=>`
     <th scope="col">
       <strong>${esc(p.name)}</strong>
+      ${i===1?'<span class="oil-popular-badge">Most Popular</span>':''}
       <span class="oil-compare-price">From ${Number(p.price).toFixed(2)} CAD</span>
     </th>`).join('');
   const rows=allItems.map(item=>`
@@ -319,6 +305,16 @@ function oilPackageComparison(s){
         <tfoot><tr><th scope="row">Request a package</th>${actions}</tr></tfoot>
       </table>
     </div>
+    <div class="oil-compare-cards" aria-label="Oil change packages on mobile">
+      ${packages.map((p,i)=>`
+        <article class="oil-compare-card">
+          <h3>${esc(p.name)}</h3>
+          ${i===1?'<span class="oil-popular-badge">Most Popular</span>':''}
+          <p class="oil-card-price">From ${Number(p.price).toFixed(2)} CAD</p>
+          <ul>${allItems.map(item=>`<li><span class="${expandedPackageItems(packages,i).includes(item)?'included':'excluded'}" aria-hidden="true">${expandedPackageItems(packages,i).includes(item)?'✓':'×'}</span> ${esc(item)}</li>`).join('')}</ul>
+          <a class="btn" href="/booknow/oil-change?package=${encodeURIComponent(p.name)}">Choose ${esc(p.name)}</a>
+        </article>`).join('')}
+    </div>
     <p class="small">A check means included in the listed package; a cross means not included. Prices are starting prices, not guaranteed quotes. Parts, compatibility, service scope and total cost are confirmed before booking.</p>
   `;
 }
@@ -341,7 +337,7 @@ export function packageCards(s){
         <div class="grid packages">
           ${s.packages.map((p,i)=>`
             <article class="card package ${i===1?'featured':''}">
-              ${i===1?'<span class="badge">Recommended</span>':''}
+              ${i===1?'<span class="badge">Most Popular</span>':''}
               <h3>${esc(p.name)}</h3>
               <p>${esc(p.intro)}</p>
               <div class="price" aria-label="Starting at ${Number(p.price).toFixed(2)} Canadian dollars">
@@ -353,8 +349,7 @@ export function packageCards(s){
                 ${expandedPackageItems(s.packages,i).map(t=>`<li>${esc(t)}</li>`).join('')}
               </ul>
               ${link(
-                '/services/mobile-oil-change?package='+
-                  encodeURIComponent(p.name)+'#request',
+                '/booknow/oil-change?package='+encodeURIComponent(p.name),
                 s.oilCta,
                 'btn'
               )}
@@ -374,35 +369,26 @@ export function packageCards(s){
 }
 
 const serviceCards=s=>`
-  <section class="section wrap" id="services">
+  <section class="section wrap premium-services" id="services">
     <div class="heading">
       <div>
-        <p class="eyebrow">Three ways we can help</p>
-        <h2>Your car. Your place.</h2>
+        <p class="eyebrow">Mobile service, made simple</p>
+        <h2>Expert care. Your driveway.</h2>
       </div>
-      <p>
-        Choose the service you need.
-        We’ll take care of the details by phone.
-      </p>
+      <p>Choose what your vehicle needs. We’ll confirm the details and your quote before arranging service.</p>
     </div>
-
-    <div class="grid services">
+    <div class="grid services premium-service-grid">
       ${s.services.map((x,i)=>`
-        <article class="card">
-          <span class="num">0${i+1} / ${esc(x.tag)}</span>
-          <h3>${esc(x.name)}</h3>
-          <p>${esc(x.intro)}</p>
-          ${link(
-            '/services/'+x.slug,
-            x.name==='Oil Change'
-          ? s.oilCta
-          : x.name==='Tire'
-          ? s.tireCta
-          : x.name==='Battery'
-          ? s.batteryCta
-      : 'Request Service',
-            'btn outline'
-          )}
+        <article class="card premium-service-card premium-service-card--${i%3}">
+          <div class="premium-service-top">
+            <span class="premium-service-index">0${i+1} / ${esc(x.tag)}</span>
+            <span class="premium-service-symbol" aria-hidden="true">${i===0?'◉':i===1?'◎':'✳'}</span>
+          </div>
+          <div class="premium-service-content">
+            <h3>${esc(x.name)}</h3>
+            <p>${esc(x.intro)}</p>
+          </div>
+          ${link('/services/'+x.slug,'Explore '+x.name,'btn premium-service-link')}
         </article>
       `).join('')}
     </div>
@@ -572,7 +558,7 @@ function serviceDetail(x,s){
           balancing at suitable locations across Kitchener,
           Waterloo and Cambridge.
         </p>
-      `+detailCards([
+      <nav class="service-quick-choices" aria-label="Choose a tire service"><a href="/booknow/tires?request=Seasonal%20on-rim%20swap"><strong>Already on rims</strong><span>Seasonal wheel swap →</span></a><a href="/booknow/tires?request=Tire%20mounting%20and%20balancing"><strong>Loose tires</strong><span>Mounting and balancing →</span></a><a href="/booknow/tires?request=Wheel%20balancing"><strong>Wheel balancing</strong><span>Request balancing →</span></a></nav>`+detailCards([
         [
           'Already on rims',
           'Seasonal wheel swaps',
@@ -708,35 +694,9 @@ function serviceDetail(x,s){
 
   if(x.name==='Oil Change'){
     return detailSection(
-      'Choose your level of care',
-      'Three packages. One clear conversation.',
-      `
-        <p class="detail-intro">
-          Start with an oil change, add air and cabin filters, or
-          enquire about a more involved maintenance visit.
-          Choose according to your vehicle’s needs and maintenance
-          history. We help you confirm the scope before booking.
-        </p>
-      `+detailCards([
-        [
-          'Essential',
-          'Oil and filter care',
-          'Full synthetic oil, oil filter replacement, fluid-level inspection, tire-pressure check and a basic visual inspection. Your vehicle’s required oil specification and capacity are confirmed for the quote.'
-        ],
-        [
-          'Complete / Recommended',
-          'Add air and cabin filters',
-          'Everything in Essential, plus engine air filter and cabin air filter replacement. Tell us when those filters were last changed if you know.'
-        ],
-        [
-          'Major',
-          'Discuss spark plug service',
-          'Everything in Complete, plus spark plug replacement. Suitability, parts and maintenance timing depend on the vehicle; this is not a fixed replacement interval for every car.'
-        ]
-      ])
-    )+detailSection(
-      'Compare your oil change packages',
-      'See exactly what each package includes.',
+      'Compare oil change packages',
+      'Find the right level of care for your vehicle.',
+      `<p class="detail-intro">Compare starting prices and included services, then request the package that fits your maintenance needs. We confirm compatibility and the full quote before booking.</p>`+
       oilPackageComparison(s)
     )+detailSection(
       'What goes into an oil change',
@@ -757,7 +717,7 @@ function serviceDetail(x,s){
         [
           'Routine checks',
           'Useful observations',
-          'Essential includes a fluid-level inspection, tire-pressure check and basic visual inspection. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
+          'Essential includes a fluid-level inspection and basic visual inspection. A tire-pressure check is included only with Major Maintenance. We can flag observations for discussion, but these checks are not a full mechanical inspection.'
         ]
       ])
     )+detailSection(
@@ -1316,7 +1276,7 @@ function flyerBookingPage(s,path){
     .replace('<h2>Request your callback.</h2>','<h2>Tell us about your vehicle.</h2>')
     .replace('<p class="form-intro">A few details now. The right service next.</p>','<p class="form-intro">A few quick details and we’ll help arrange your service.</p>');
   return `<!doctype html>
-<html lang="en-CA" data-theme="${esc(s.theme)}">
+<html lang="en-CA" data-theme="red">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1326,6 +1286,7 @@ function flyerBookingPage(s,path){
   <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/premium.css">
   <script src="/site.js" defer></script>
 </head>
 <body class="flyer-page">
@@ -1386,8 +1347,20 @@ export function publicPage(path,db){
       .replace('{{CALL_BUTTON}}',callButton(s))
       .replace('{{FORM}}',form())
       .replace('{{SERVICES}}',serviceCards(s))
-      .replace('{{PACKAGES}}',packageCards(s))
-      .replace('{{BLOG}}',blogCards(posts.slice(0,3)))
+      .replace('{{PACKAGES}}',`
+        <section class="section package-section" id="packages">
+          <div class="wrap">
+            <div class="heading">
+              <div>
+                <p class="eyebrow">Oil changes & maintenance</p>
+                <h2>Compare oil change packages.</h2>
+              </div>
+              <p>See starting prices and what's included. We'll confirm the right package and full quote for your vehicle.</p>
+            </div>
+            ${oilPackageComparison(s)}
+          </div>
+        </section>
+      `)
       .replace('{{REVIEWS}}',reviews(db,s));
   }
 
@@ -1444,10 +1417,10 @@ export function publicPage(path,db){
             <p class="lead">${esc(x.intro)}</p>
             <p>Serving Kitchener, Waterloo and Cambridge.</p>
           </div>
-          ${form(x.name)}
+          ${form(x.form||x.name)}
         </div>
       </section>
-      ${x.name==='Oil Change'?packageCards(s):''}
+      
       ${serviceDetail(x,s)}
     `;
   }
