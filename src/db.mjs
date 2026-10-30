@@ -39,6 +39,18 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS url_redirects(old_path TEXT PRIMARY KEY,new_path TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
+// Delivery tracking metadata; existing draft records remain unchanged.
+const outboxFields=db.prepare('PRAGMA table_info(notification_outbox)').all().map(col=>col.name);
+const deliveryFields=[
+ ['delivery_attempts','INTEGER NOT NULL DEFAULT 0'],
+ ['last_error',"TEXT NOT NULL DEFAULT ''"],
+ ['provider_message_id',"TEXT NOT NULL DEFAULT ''"],
+ ['sent_at','INTEGER']
+];
+for(const [field,definition] of deliveryFields){
+ if(!outboxFields.includes(field))db.exec('ALTER TABLE notification_outbox ADD COLUMN '+field+' '+definition);
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_outbox_status_created ON notification_outbox(status,created_at)');
 // Template categories are editable and persist independently of default content.
 const columns=db.prepare('PRAGMA table_info(message_templates)').all().map(x=>x.name);
 if(!columns.includes('category'))db.exec("ALTER TABLE message_templates ADD COLUMN category TEXT NOT NULL DEFAULT 'other'");
