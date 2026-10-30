@@ -9,7 +9,51 @@ const select=(title,name,values,value='')=>`<label>${E(title)}<select name="${na
 const checkbox=(title,name,checked=false)=>`<label class="check"><input type="checkbox" name="${name}" ${checked?'checked':''}>${E(title)}</label>`;
 const save='<button class="btn">Save changes</button>';const form=(id,body)=>`<form id="${id}" class="panel editor">${body}</form>`;
 const fields=f=>Object.fromEntries(new FormData(f));const date=n=>n?new Date(n).toLocaleString():'';const local=n=>{if(!n)return '';const d=new Date(n);return new Date(n-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
-const panel=html=>{$('#admin-panel').innerHTML=html;};const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
+const panel=html=>{$('#admin-panel').innerHTML=html;};
+/* Universal business table explorer: per-column sorting, filtering, date ranges and result counts. */
+const exploreTables=()=>{
+ const root=$('#admin-panel');if(!root)return;
+ root.querySelectorAll('table').forEach((table)=>{
+  if(table.dataset.explorerReady||!table.tHead||!table.tBodies.length)return;
+  const heads=[...table.tHead.querySelectorAll('tr:first-child th')];
+  if(heads.length<2)return;
+  table.dataset.explorerReady='1';
+  const tbody=table.tBodies[0],original=[...tbody.rows];
+  const labels=heads.map(h=>h.textContent.trim());
+  const dateColumns=labels.map((h,i)=>/date|created|updated|appointment|scheduled|start|time|follow.up|due/i.test(h)?i:-1).filter(i=>i>=0);
+  const dateCol=dateColumns[0]??-1;
+  const container=table.closest('.ops-table-wrap,.table-wrap')||table.parentElement;
+  const shell=document.createElement('div');shell.className='explorer-shell';
+  shell.innerHTML='<div class="explorer-controls"><label class="explorer-field">Search all columns<input type="search" data-explorer-search placeholder="Search records…"></label><label class="explorer-field">Filter column<select data-explorer-column><option value="-1">All columns</option>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Sort by<select data-explorer-sort>'+labels.map((h,i)=>'<option value="'+i+'">'+E(h)+'</option>').join('')+'</select></label><label class="explorer-field">Order<select data-explorer-order><option value="desc">Newest / High to low</option><option value="asc">Oldest / Low to high</option></select></label>'+(dateCol>=0?'<label class="explorer-field">From<input type="date" data-explorer-from></label><label class="explorer-field">To<input type="date" data-explorer-to></label>':'')+'<button type="button" class="explorer-reset" data-explorer-reset>Clear filters</button></div><div class="explorer-meta"><span data-explorer-count></span><span>Click a column heading to sort</span></div>';
+  container.parentElement.insertBefore(shell,container);
+  shell.append(container);
+  const search=shell.querySelector('[data-explorer-search]'),column=shell.querySelector('[data-explorer-column]'),sort=shell.querySelector('[data-explorer-sort]'),order=shell.querySelector('[data-explorer-order]'),from=shell.querySelector('[data-explorer-from]'),to=shell.querySelector('[data-explorer-to]');
+  const val=(tr,i)=>tr.cells[i]?.textContent.trim()||'';
+  const numeric=s=>{const x=s.replace(/[,\s$£€%]/g,'');return /^-?\d+(\.\d+)?$/.test(x)?Number(x):null;};
+  const timestamp=s=>{const d=Date.parse(s);return Number.isFinite(d)?d:null;};
+  const compare=(a,b,i)=>{const av=val(a,i),bv=val(b,i),an=numeric(av),bn=numeric(bv);if(an!==null&&bn!==null)return an-bn;const ad=timestamp(av),bd=timestamp(bv);if((dateColumns.includes(i)||/\d{4}[-/]\d{1,2}/.test(av))&&ad!==null&&bd!==null)return ad-bd;return av.localeCompare(bv,undefined,{numeric:true,sensitivity:'base'});};
+  const apply=()=>{
+   const q=search.value.trim().toLowerCase(),idx=Number(column.value),si=Number(sort.value),dir=order.value==='asc'?1:-1;
+   const begin=from?.value?new Date(from.value+'T00:00:00').getTime():null,finish=to?.value?new Date(to.value+'T23:59:59.999').getTime():null;
+   const matches=original.filter(tr=>{
+    if(q&&!(idx<0?[...tr.cells].map(c=>c.textContent).join(' '):val(tr,idx)).toLowerCase().includes(q))return false;
+    if(dateCol>=0&&(begin!==null||finish!==null)){const time=timestamp(val(tr,dateCol));if(time===null||(begin!==null&&time<begin)||(finish!==null&&time>finish))return false;}
+    return true;
+   });
+   matches.sort((a,b)=>dir*compare(a,b,si)||original.indexOf(a)-original.indexOf(b));
+   tbody.replaceChildren(...matches);
+   shell.querySelector('[data-explorer-count]').textContent=matches.length+' of '+original.length+' records';
+   heads.forEach((h,i)=>{h.setAttribute('aria-sort',i===si?(dir===1?'ascending':'descending'):'none');});
+  };
+  const initial=dateCol>=0?dateCol:0;sort.value=String(initial);order.value='desc';
+  for(const el of [search,column,sort,order,from,to])if(el){el.addEventListener('input',apply);el.addEventListener('change',apply);}
+  heads.forEach((h,i)=>{h.tabIndex=0;h.setAttribute('role','button');h.title='Sort by '+labels[i];const activate=()=>{if(sort.value===String(i))order.value=order.value==='asc'?'desc':'asc';else{sort.value=String(i);order.value='asc';}apply();};h.addEventListener('click',activate);h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();}});});
+  shell.querySelector('[data-explorer-reset]').onclick=()=>{search.value='';column.value='-1';if(from)from.value='';if(to)to.value='';sort.value=String(initial);order.value='desc';apply();};
+  apply();
+ });
+};
+const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;const observer=new MutationObserver(()=>exploreTables());observer.observe(root,{childList:true,subtree:true});exploreTables();};
+const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
 const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fn(rows[+b.dataset.edit]));
 const sectionInfo={overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
 async function load(name){tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
