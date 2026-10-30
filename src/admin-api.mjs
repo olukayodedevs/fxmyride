@@ -13,6 +13,54 @@ const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
 if(route==='me')return {user:publicUser(u),permissions:PERMISSIONS,emailConfigured:!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM)};
 if(route==='leads'){check('leads.view');if(method==='GET')return db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 3000').all();check('leads.edit');if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=?').run(d.status,d.notes,d.follow_up_at,d.id);audit('lead.updated',d.id);return {ok:true};}
+if(route==='finance'){
+ check('leads.view');
+ if(method==='GET')return {estimates:db.prepare('SELECT * FROM estimates ORDER BY created_at DESC LIMIT 2000').all(),invoices:db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 2000').all(),payments:db.prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 3000').all()};
+ check('leads.edit');
+ const now=Date.now(),action=String(d.action||'');
+ const money=x=>Number.isSafeInteger(x)&&x>=0&&x<=100000000;
+ if(action==='estimate'){
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(d.work_order_id);
+  if(!job)fail('Choose a valid work order.');
+  const lines=Array.isArray(d.lines)?d.lines:[],taxRate=Number(d.tax_rate);
+  if(!lines.length||lines.length>40||!Number.isFinite(taxRate)||taxRate<0||taxRate>0.3)fail('Check estimate lines and tax rate.');
+  let subtotal=0;
+  for(const l of lines){if(typeof l.description!=='string'||!l.description.trim()||l.description.length>250||!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>10000||!money(l.unit_cents))fail('Check estimate line items.');subtotal+=l.quantity*l.unit_cents;}
+  const tax=Math.round(subtotal*taxRate),total=subtotal+tax;
+  if(!money(subtotal)||!money(tax)||!money(total))fail('Estimate total is too large.');
+  const id=randomUUID();
+  db.prepare('INSERT INTO estimates(id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,job.id,job.customer_id,'draft','CAD',JSON.stringify({items:lines,tax_rate:taxRate}),subtotal,tax,total,now,now);
+  audit('estimate.created',id);return {ok:true,id};
+ }
+ if(action==='estimate_status'){
+  const e=db.prepare('SELECT * FROM estimates WHERE id=?').get(d.id);if(!e)fail('Estimate not found.',404);
+  if(!['draft','sent','accepted','declined'].includes(d.status))fail('Invalid estimate status.');
+  if(db.prepare('SELECT id FROM invoices WHERE estimate_id=?').get(e.id))fail('An invoiced estimate cannot be changed.',409);
+  db.prepare('UPDATE estimates SET status=?,updated_at=? WHERE id=?').run(d.status,now,e.id);audit('estimate.status',e.id);return {ok:true};
+ }
+ if(action==='invoice'){
+  const e=db.prepare('SELECT * FROM estimates WHERE id=?').get(d.estimate_id);if(!e)fail('Estimate not found.',404);
+  const prior=db.prepare('SELECT id FROM invoices WHERE estimate_id=?').get(e.id);if(prior)return {ok:true,id:prior.id,existing:true};
+  if(e.status!=='accepted')fail('Mark the estimate accepted before creating an invoice.');
+  const id=randomUUID();db.prepare('INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(id,e.id,e.work_order_id,e.customer_id,'draft',e.currency,e.lines_json,e.subtotal_cents,e.tax_cents,e.total_cents,now,now);audit('invoice.created',id);return {ok:true,id};
+ }
+ if(action==='invoice_status'){
+  const i=db.prepare('SELECT * FROM invoices WHERE id=?').get(d.id);if(!i)fail('Invoice not found.',404);
+  if(!['draft','sent','void'].includes(d.status))fail('Invalid invoice status.');
+  if(db.prepare("SELECT id FROM payment_records WHERE invoice_id=? AND status='received'").get(i.id))fail('Cannot change status of an invoice with received payments.');
+  db.prepare('UPDATE invoices SET status=?,updated_at=? WHERE id=?').run(d.status,now,i.id);audit('invoice.status',i.id);return {ok:true};
+ }
+ if(action==='payment'){
+  const i=db.prepare('SELECT * FROM invoices WHERE id=?').get(d.invoice_id);if(!i||i.status==='void')fail('Choose an active invoice.');
+  if(!money(d.amount_cents)||d.amount_cents===0)fail('Enter a valid payment amount.');
+  const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS total FROM payment_records WHERE invoice_id=? AND status='received'").get(i.id).total;
+  if(d.amount_cents>i.total_cents-paid)fail('Payment exceeds the outstanding invoice balance.');
+  const provider=String(d.provider||'').trim(),reference=String(d.provider_reference||'').trim();
+  if(!['cash','etransfer','card','cheque','other'].includes(provider)||reference.length>150)fail('Choose a payment method.');
+  const id=randomUUID();db.prepare('INSERT INTO payment_records(id,invoice_id,provider,provider_reference,status,amount_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(id,i.id,provider,reference,'received',d.amount_cents,now,now);audit('payment.recorded',id);return {ok:true,id};
+ }
+ fail('Unknown finance action.');
+}
 if(route==='crm'){
  check('leads.view');
  if(method==='GET'){
