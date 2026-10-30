@@ -34,7 +34,7 @@ export function validateApartmentEvent(e){
 }
 export function validateApartmentRequest(d){
  const clean=(key,max=100,required=true)=>{const v=String(d[key]||'').trim();if(v.length>max||(required&&v.length===0))throw Error('Check '+key.replaceAll('-',' ')+'.');return v;};
- const name=clean('name'),phone=clean('phone',30),email=clean('email',254,false),unit=clean('unit',40),year=clean('year',4),make=clean('make'),model=clean('model');
+ const slug=clean('slug',80),name=clean('name'),phone=clean('phone',30),email=clean('email',254,false),unit=clean('unit',40),year=clean('year',4),make=clean('make'),model=clean('model');
  if(name.length<2||!/^(?:\+?1)?[\s().-]*\d{3}[\s().-]*\d{3}[\s().-]*\d{4}$/.test(phone))throw Error('Enter your full name and a valid phone number.');
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid email address.');
  if(!/^\d{4}$/.test(year)||+year<1950||+year>new Date().getFullYear()+1)throw Error('Enter a valid vehicle year.');
@@ -46,7 +46,7 @@ export function validateApartmentRequest(d){
  if(d.website)throw Error('Unable to submit.');
  const tireSize=clean('tireSize',60,false),notes=clean('notes',1000,false);
  if(typeof d.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(d.id))throw Error('Refresh the page and try again.');
- return {id:d.id,name,phone,email,unit,year,make,model,choice,preference,tireSize,notes};
+ return {id:d.id,slug,name,phone,email,unit,year,make,model,choice,preference,tireSize,notes};
 }
 const dateLabel=v=>new Date(v+'T12:00:00Z').toLocaleDateString('en-CA',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'});
 export function apartmentPage(e,open){
