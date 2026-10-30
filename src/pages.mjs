@@ -117,7 +117,7 @@ function shell(
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/premium.css${admin?'?v=audit-explorer-20261030':''}">
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=audit-explorer-20261030" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=admin-syntax-fix-20261030-b" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
