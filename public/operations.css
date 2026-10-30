@@ -145,3 +145,20 @@
 @media(max-width:1450px){.admin-app .explorer-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-app .explorer-field:first-child{grid-column:span 2}}
 @media(max-width:700px){.admin-app .explorer-controls{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.admin-app .explorer-field:first-child{grid-column:1/-1}.admin-app .explorer-reset{width:100%}}
 @media(max-width:420px){.admin-app .explorer-controls{grid-template-columns:1fr}.admin-app .explorer-field:first-child{grid-column:auto}}
+
+/* Human-friendly message personalization picker */
+.admin-app .ops-parameter-picker{border:1px solid #dfe7f0;border-radius:15px;background:#f8fafc;overflow:hidden;margin-top:8px}
+.admin-app .ops-parameter-header{padding:18px 20px 15px;background:#fff;border-bottom:1px solid #e8edf4;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.admin-app .ops-parameter-header strong{font-size:14px;font-weight:850;color:#233348}
+.admin-app .ops-parameter-header p{font-size:12px;line-height:1.55;color:#68788c;margin:6px 0 0;max-width:620px}
+.admin-app .ops-parameter-hint{flex-shrink:0;font-size:10px;font-weight:800;background:#e9f2fb;color:#376388;border-radius:30px;padding:7px 10px}
+.admin-app .ops-parameter-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+.admin-app .ops-parameter-group{border:1px solid #e7edf4;border-radius:12px;background:#fff;padding:15px;min-width:0}
+.admin-app .ops-parameter-group h4{font-size:12px;color:#34445a;font-weight:850;margin:0 0 12px}
+.admin-app .ops-parameter-group .ops-token-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.admin-app .ops-parameter-group .ops-token{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:#f7f9fc;border:1px solid #e3eaf2;border-radius:9px;padding:10px 11px;font-size:11px;color:#33485f;font-weight:750;min-height:39px;line-height:1.4;transition:background .15s,border-color .15s,transform .15s}
+.admin-app .ops-parameter-group .ops-token:hover{background:#edf5fc;border-color:#b5cde6;transform:translateY(-1px)}
+.admin-app .ops-token-add{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:21px;height:21px;background:#e5edf7;color:#355e85;border-radius:6px;font-size:16px;font-weight:700}
+.admin-app .ops-parameter-tip{font-size:11px;color:#748297;padding:0 18px 16px;margin:0}
+@media(max-width:800px){.admin-app .ops-parameter-groups{grid-template-columns:1fr}}
+@media(max-width:440px){.admin-app .ops-parameter-group .ops-token-grid{grid-template-columns:1fr}.admin-app .ops-parameter-header{flex-direction:column}.admin-app .ops-parameter-hint{display:none}}
