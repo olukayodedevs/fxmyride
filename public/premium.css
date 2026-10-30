@@ -285,3 +285,45 @@ body #packages .package.featured .btn{background:#c9252d!important;color:#fff!im
 body #packages .package.featured li::before{color:#fff!important}
 body .oil-compare-table thead th:nth-child(3){box-shadow:inset 0 4px 0 #c9252d!important}
 body .palette button[aria-pressed=true]{border-color:#c9252d!important}
+
+/* Spacing refinement: deliberate, tighter editorial rhythm. */
+body .section{padding-top:clamp(42px,5vw,68px);padding-bottom:clamp(42px,5vw,68px)}
+body .heading{margin-bottom:24px}
+body .heading h2{margin-bottom:10px}
+body .heading p{margin-top:8px;margin-bottom:0}
+body .detail-section{padding-top:clamp(40px,5vw,66px);padding-bottom:clamp(40px,5vw,66px)}
+body .detail-section>h2{margin-bottom:16px}
+body .detail-intro{margin-bottom:18px}
+body .detail-card{padding:clamp(20px,2.4vw,28px)}
+body .detail-card h3{margin:8px 0 12px}
+body .detail-card p{margin:9px 0;line-height:1.62}
+body .detail-card li{line-height:1.62}
+body .fx-story-band{padding:clamp(42px,5vw,70px) 0}
+body .fx-story-copy h2{margin-bottom:14px}
+body .fx-story-points{margin:18px 0}
+body .fx-story-points>div{padding:12px 0}
+body .fx-areas .card h3{margin:15px 0 7px}
+body .fx-faq .faq-list details{padding:15px 0}
+body .fx-final-cta{padding:clamp(42px,5vw,66px) 0}
+body .fx-final-inner h2{font-size:clamp(30px,3.7vw,48px);overflow-wrap:normal}
+body .fx-final-inner .btn{max-width:100%;white-space:normal}
+body .fx-process .steps>article{min-height:0}
+body .premium-service-card{min-height:275px}
+body .fx-story-grid{gap:clamp(25px,4vw,56px)}
+body .fx-story-art{min-height:350px}
+.fx-journal-link{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:21px 0;border-top:1px solid #dfe2df;border-bottom:1px solid #dfe2df}
+.fx-journal-link>span{font-size:11px;font-weight:800;letter-spacing:.12em;color:#626b70}
+.fx-journal-link>a{font-size:14px;font-weight:800;color:#ae2029;text-decoration:none}
+.fx-journal-link>a:hover{text-decoration:underline;text-underline-offset:4px}
+body .site-footer .footer-columns{padding-bottom:25px}
+body .site-footer .footer-legal{padding-top:20px}
+@media(max-width:650px){
+ body .section{padding-top:38px;padding-bottom:38px}
+ body .fx-story-band{padding:40px 0}
+ body .fx-story-art{min-height:250px}
+ body .fx-final-cta{padding:40px 0}
+ body .fx-journal-link{align-items:flex-start;flex-direction:column;gap:6px;padding:17px 0}
+ body .premium-service-card{min-height:210px}
+ body .detail-card{padding:20px}
+ body .fx-story-points>div{padding:11px 0}
+}
