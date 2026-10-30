@@ -487,3 +487,84 @@ textarea:focus-visible {
   nav.mobile-bottom-nav>a>svg{display:block!important;box-sizing:border-box!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;flex:0 0 20px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important}
   nav.mobile-bottom-nav>a>span{display:block!important;font-size:10px!important;font-weight:500!important;line-height:12px!important;white-space:nowrap!important}
 }
+
+/* FxMyRide premium conversion-first visual system, October 2026 */
+:root,html[data-theme="red"],body[data-theme="red"]{
+  --ink:#191d21;--accent:#c9252d;--accent-text:#fff;
+  --paper:#f7f7f5;--soft:#eeefed;--muted:#555d63;--line:#dfe1e1;--white:#fff;
+  --fx-graphite:#30353a;--fx-yellow:#f4c430;
+}
+body{font-family:Inter,"Segoe UI",Arial,sans-serif;letter-spacing:-.008em}
+h1,h2,h3{font-family:Inter,"Segoe UI",Arial,sans-serif;text-wrap:balance}
+h1{font-weight:800;letter-spacing:-.055em}
+h2{font-weight:800;letter-spacing:-.035em}
+h3{font-weight:750;letter-spacing:-.025em}
+p{overflow-wrap:break-word}
+.eyebrow{color:var(--accent);letter-spacing:.13em}
+.hero-band{background:#191d21}
+body[data-theme="red"] .hero h1 span{color:#f5f5f2}
+.hero .headline-accent{color:#f5f5f2!important}
+.hero .eyebrow{color:#f4c430}
+.hero .lead{color:#d6dadd}
+.nav{min-height:76px}
+.links a:not(.btn){transition:color .16s ease}
+.links a:not(.btn):hover{color:var(--accent)}
+.btn{border-radius:8px;letter-spacing:.005em;transition:background-color .16s ease,transform .16s ease,border-color .16s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn:not(.outline):not(.dark):hover{background:#a91d25}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #d9252d;outline-offset:3px}
+.card,.detail-card{border-radius:14px;border-color:#dde0df;box-shadow:0 5px 20px rgba(17,23,28,.035)}
+.card{transition:border-color .2s ease,box-shadow .2s ease}
+.card:hover{border-color:#bfc4c6;box-shadow:0 10px 30px rgba(17,23,28,.075)}
+.section{border-top-color:#e5e6e3}
+.package-section{background:#eeefed}
+.package .price-amount{font-weight:850;letter-spacing:-.055em}
+.package.featured{border:2px solid var(--accent);box-shadow:0 14px 35px rgba(0,0,0,.09)}
+.package.featured .badge{background:#f4c430;color:#17191b}
+.package ul li{margin-bottom:9px}
+.request-panel{border:1px solid #e2e3e0;box-shadow:0 16px 42px rgba(0,0,0,.11);border-radius:16px}
+.request-panel input:not([type="checkbox"]),.request-panel select,.request-panel textarea{border-radius:8px}
+.request-panel input:focus,.request-panel select:focus,.request-panel textarea:focus{border-color:#c9252d}
+.detail-card{border-top-color:#c9252d}
+.detail-card:nth-child(2){background:#f1f2f0}
+.detail-card:nth-child(3){background:#f9f8f5}
+.steps>div{padding:24px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.steps .num{color:#b2222b;font-weight:800}
+.faq-list details{background:#fff;border:1px solid #e2e4e3;border-radius:10px;padding:16px 20px;margin-bottom:10px}
+.faq-list summary{color:#191d21}
+.site-footer{background:#191d21}
+.oil-compare-scroll{border:1px solid #d9dcde;border-radius:14px;box-shadow:0 10px 32px rgba(20,25,29,.07)}
+.oil-compare-table{background:#fff;line-height:1.4}
+.oil-compare-table th,.oil-compare-table td{border-color:#e5e7e8;padding:16px 12px}
+.oil-compare-table thead th{background:#30353a;color:#fff}
+.oil-compare-table thead th:nth-child(3){background:#191d21;box-shadow:inset 0 4px 0 #f4c430}
+.oil-compare-table thead strong{display:block;font-size:15px;line-height:1.3}
+.oil-compare-table .oil-compare-price{margin-top:9px;color:#fff;font-size:18px;white-space:nowrap}
+.oil-compare-table tbody tr:nth-child(even){background:#f4f5f4}
+.oil-compare-table tbody tr:nth-child(odd){background:#fff}
+.oil-compare-table tbody th{font-weight:600;color:#30353a}
+.oil-compare-table tbody td:nth-child(3){background:rgba(244,196,48,.07)}
+.oil-compare-table .oil-compare-mark{font-size:23px;font-weight:800}
+.oil-compare-table .included{color:#187347}
+.oil-compare-table .excluded{color:#a3a8aa}
+.oil-compare-table tfoot{background:#eceeed}
+.oil-compare-table tfoot th,.oil-compare-table tfoot td{padding:17px 9px}
+.oil-compare-book{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:11px 12px;background:#c9252d;color:#fff!important;border-radius:8px;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 4px 10px rgba(201,37,45,.15)}
+.oil-compare-book:hover,.oil-compare-book:focus-visible{background:#a91d25}
+.oil-compare-table tfoot td:nth-child(3) .oil-compare-book{background:#191d21}
+.oil-compare-table tfoot td:nth-child(3) .oil-compare-book:hover{background:#30353a}
+.mobile-bottom-nav{border-top-color:#e2e3e3}
+@media(max-width:760px){
+  .nav{min-height:65px}
+  .wrap{width:calc(100% - 36px)}
+  .hero{gap:25px}
+  .hero h1{font-size:clamp(36px,10vw,48px);line-height:1.07}
+  h2{font-size:clamp(27px,7vw,34px)}
+  .steps>div{padding:18px}
+  .oil-compare-table{min-width:590px}
+  .oil-compare-table th,.oil-compare-table td{padding:12px 9px}
+  .oil-compare-table thead strong{font-size:13px}
+  .oil-compare-table .oil-compare-price{font-size:15px}
+  .oil-compare-book{font-size:12px;padding:9px 7px}
+}
+@media(prefers-reduced-motion:reduce){.btn,.card{transition:none!important}.btn:hover{transform:none}}
