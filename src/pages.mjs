@@ -115,9 +115,9 @@ function shell(
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/premium.css">
+  <link rel="stylesheet" href="/premium.css${admin?'?v=admin-layout-20261030':''}">
   <script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js" defer></script>':''}
+  ${admin?'<script src="/admin.js?v=admin-layout-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
