@@ -474,6 +474,29 @@ if(route==='apartment-events'){
  if(events.some(e=>reserved.has(e.slug)))fail('This URL is reserved.');
  saveSetting(db,'apartmentEvents',events);audit('apartment-events.updated');return {ok:true};
 }
+// Central Business Manager preferences: stored independently of public website settings.
+// These are configuration defaults only; operational enforcement is a separate rollout.
+if(route==='business-preferences'){
+ check('settings.edit');
+ const definitions={
+  scheduling:{timezone:['America/Toronto','America/Vancouver','America/Edmonton','America/Winnipeg','America/Halifax','America/St_Johns'],week_start:['monday','sunday'],booking_buffer_minutes:[0,15,30,45,60,90,120],default_job_minutes:[30,60,90,120,180,240]},
+  jobs:{default_priority:['normal','high','urgent'],require_completion_notes:[false,true],require_completion_checklist:[false,true]},
+  customers:{duplicate_phone_warning:[false,true],require_email:[false,true],archive_retention_days:[30,90,180,365]},
+  inventory:{default_reorder_level:[1,2,5,10,20],low_stock_alerts:[false,true],stock_adjustment_approval:[false,true]},
+  billing:{currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]}
+ };
+ const defaults={scheduling:{timezone:'America/Toronto',week_start:'monday',booking_buffer_minutes:15,default_job_minutes:60},jobs:{default_priority:'normal',require_completion_notes:false,require_completion_checklist:false},customers:{duplicate_phone_warning:true,require_email:false,archive_retention_days:90},inventory:{default_reorder_level:5,low_stock_alerts:true,stock_adjustment_approval:false},billing:{currency:'CAD',estimate_valid_days:30,payment_terms_days:14,default_labour_rate_cents:10000}};
+ const read=()=>Object.fromEntries(Object.keys(definitions).map(group=>{let saved={};try{saved=JSON.parse(db.prepare('SELECT value FROM settings WHERE key=?').get('business_preferences.'+group)?.value||'{}');}catch{}return [group,Object.fromEntries(Object.keys(definitions[group]).map(key=>[key,definitions[group][key].includes(saved[key])?saved[key]:defaults[group][key]]))];}));
+ if(method==='GET')return {preferences:read(),operational_enforcement:false};
+ if(method!=='POST')fail('Method not allowed.',405);
+ const group=String(d?.group||''),values=d?.values;
+ if(!Object.hasOwn(definitions,group)||!values||typeof values!=='object'||Array.isArray(values))fail('Invalid preference group.');
+ const allowed=definitions[group];
+ if(Object.keys(values).some(key=>!Object.hasOwn(allowed,key)||!allowed[key].includes(values[key])))fail('Invalid business preference value.');
+ const merged={...read()[group],...values};
+ db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('business_preferences.'+group,JSON.stringify(merged));
+ audit('business_preferences.updated',group);return {ok:true,group,preferences:merged,operational_enforcement:false};
+}
 if(route==='settings'||route==='services'){check(route==='settings'?'settings.edit':'services.edit');if(method==='GET')return settings(db);if(route==='settings'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)||!['orange','red','yellow'].includes(d.theme)||typeof d.phone!=='string'||d.phone.length>30||typeof d.hours!=='string'||d.hours.length>300)fail('Check the email, phone, colours and hours.');if(d.phoneLive&&!/^1?\d{10}$/.test(d.phone.replace(/\D/g,'')))fail('Enter a valid phone number.');if(d.phoneLive&&d.phone.replace(/\D/g,'').includes('55501'))fail('Replace the reserved demo number before enabling calls.');if(d.googleReviews){try{if(new URL(d.googleReviews).protocol!=='https:')fail('Use an HTTPS review URL.');}catch{fail('Use a valid HTTPS review URL.');}}
 const editableSettings = [
   'email',
