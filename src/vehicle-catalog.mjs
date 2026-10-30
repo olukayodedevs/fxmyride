@@ -13,11 +13,17 @@ async function vpic(endpoint){
  if(cache.size>3000)cache.delete(cache.keys().next().value);
  return data;
 }
+// Passenger vehicle brands commonly encountered in Canada and the US,
+// including legacy makes. Excludes trailer, equipment and custom-body makers.
+const passengerMakes=new Set(`
+ACURA|ALFA ROMEO|AMC|AMERICAN MOTORS|ASTON MARTIN|AUDI|AUSTIN|BENTLEY|BMW|BUICK|CADILLAC|CHEVROLET|CHRYSLER|DAEWOO|DAIHATSU|DATSUN|DODGE|EAGLE|FIAT|FISKER|FORD|GENESIS|GEO|GMC|HONDA|HUMMER|HYUNDAI|INFINITI|ISUZU|JAGUAR|JEEP|KARMA|KIA|LADA|LAMBORGHINI|LAND ROVER|LEXUS|LINCOLN|LOTUS|LUCID|MASERATI|MAYBACH|MAZDA|MCLAREN|MERCEDES-BENZ|MERCURY|MINI|MITSUBISHI|NISSAN|OLDSMOBILE|OPEL|PEUGEOT|PLYMOUTH|POLESTAR|PONTIAC|PORSCHE|RAM|RENAULT|RIVIAN|ROLLS-ROYCE|SAAB|SATURN|SCION|SMART|SUBARU|SUZUKI|TESLA|TOYOTA|TRIUMPH|VINFAST|VOLKSWAGEN|VOLVO|YUGO|BYD|CUPRA|FERRARI|BUGATTI|CHERY|GREAT WALL|INEOS|MORGAN|PAGANI|PROTON|SEAT|SKODA|SSANGYONG|TATA|VAUXHALL|WILLYS|INTERNATIONAL|INTERNATIONAL HARVESTER|MG|RANGE ROVER|DS|RAM TRUCKS|SPRINTER|STERLING|PANOZ|SATURN CORPORATION|MOBILITY VENTURES`.trim().split('|'));
+const normalizeMake=name=>String(name||'').trim().toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+const normalizedMakes=new Set([...passengerMakes].map(normalizeMake));
 export async function vehicleCatalog(query){
  const kind=query.get('kind')||'makes';
  if(kind==='makes'){
   const rows=await vpic('GetAllMakes');
-  return {source:'NHTSA vPIC',items:[...new Map(rows.filter(x=>Number.isInteger(x.Make_ID)&&typeof x.Make_Name==='string').map(x=>[x.Make_ID,{id:x.Make_ID,name:x.Make_Name}])).values()].sort((a,b)=>a.name.localeCompare(b.name))};
+  return {source:'NHTSA vPIC',items:[...new Map(rows.filter(x=>Number.isInteger(x.Make_ID)&&typeof x.Make_Name==='string'&&normalizedMakes.has(normalizeMake(x.Make_Name))).map(x=>[x.Make_ID,{id:x.Make_ID,name:x.Make_Name}])).values()].sort((a,b)=>a.name.localeCompare(b.name))};
  }
  if(kind==='models'){
   const id=Number(query.get('makeId')),year=Number(query.get('year'));
