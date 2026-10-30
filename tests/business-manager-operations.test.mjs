@@ -87,3 +87,68 @@ test('assignments require an active staff account',()=>{
   assert.equal(db.prepare('SELECT count(*) AS n FROM job_assignments WHERE work_order_id=?').get(job).n,0);
  });
 });
+
+test('job progress requires a calendar booking before work starts',()=>{
+ fixture(({api})=>{
+  const customerId=api('crm','POST',customer).id;
+  const jobId=api('crm','POST',order(customerId,null)).id;
+  assert.throws(()=>api('crm','POST',{action:'job_progress',id:jobId,status:'in_progress',notes:'Arrived'}),{status:409});
+  assert.throws(()=>api('crm','POST',{action:'job_progress',id:jobId,status:'completed'}),{status:409});
+ });
+});
+test('schedule, reschedule, complete and preserve service notes',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const jobId=api('crm','POST',order(customerId,null)).id;
+  const start=Date.now()+86400000;
+  const scheduled=api('crm','POST',{action:'schedule',id:jobId,start_at:start,end_at:start+3600000});
+  const changed=api('crm','POST',{action:'reschedule',id:jobId,start_at:start+7200000,end_at:start+10800000});
+  assert.equal(changed.booking_id,scheduled.booking_id);
+  assert.equal(db.prepare('SELECT start_at FROM bookings WHERE id=?').get(scheduled.booking_id).start_at,start+7200000);
+  api('crm','POST',{action:'job_progress',id:jobId,status:'in_progress',notes:'Arrived and inspected wheels'});
+  api('crm','POST',{action:'job_progress',id:jobId,status:'completed',notes:'Torque checked'});
+  const history=api('service-history','GET',{}, {customer_id:customerId});
+  assert.equal(history.orders[0].status,'completed');
+  assert.match(history.orders[0].description,/Torque checked/);
+  assert.equal(history.bookings[0].status,'completed');
+  assert.throws(()=>api('crm','POST',{action:'reschedule',id:jobId,start_at:start+14400000,end_at:start+18000000}),{status:409});
+ });
+});
+test('rescheduling does not overwrite conflicting bookings',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const a=api('crm','POST',order(customerId,null)).id;
+  const b=api('crm','POST',{...order(customerId,null),title:'Second job'}).id;
+  const start=Date.now()+86400000;
+  const first=api('crm','POST',{action:'schedule',id:a,start_at:start,end_at:start+3600000});
+  const second=api('crm','POST',{action:'schedule',id:b,start_at:start+7200000,end_at:start+10800000});
+  assert.throws(()=>api('crm','POST',{action:'reschedule',id:b,start_at:start+1000,end_at:start+1800000}),{status:409});
+  assert.equal(db.prepare('SELECT start_at FROM bookings WHERE id=?').get(second.booking_id).start_at,start+7200000);
+  assert.equal(db.prepare('SELECT status FROM bookings WHERE id=?').get(first.booking_id).status,'confirmed');
+ });
+});
+test('cancelling a job cancels its calendar reservation',()=>{
+ fixture(({api,db})=>{
+  const customerId=api('crm','POST',customer).id;
+  const jobId=api('crm','POST',order(customerId,null)).id;
+  const start=Date.now()+86400000;
+  const scheduled=api('crm','POST',{action:'schedule',id:jobId,start_at:start,end_at:start+3600000});
+  api('crm','POST',{action:'job_progress',id:jobId,status:'cancelled',notes:'Customer cancelled'});
+  assert.equal(db.prepare('SELECT status FROM bookings WHERE id=?').get(scheduled.booking_id).status,'cancelled');
+ });
+});
+test('estimate, invoice and manual payment remain linked to the job',()=>{
+ fixture(({api})=>{
+  const customerId=api('crm','POST',customer).id;
+  const jobId=api('crm','POST',order(customerId,null)).id;
+  const estimate=api('finance','POST',{action:'estimate',work_order_id:jobId,lines:[{description:'Tire change',quantity:1,unit_cents:10000}],tax_rate:0.13});
+  const invoice=api('finance','POST',{action:'invoice',estimate_id:estimate.id});
+  api('finance','POST',{action:'payment',invoice_id:invoice.id,provider:'cash',amount_cents:11300});
+  const history=api('service-history','GET',{}, {customer_id:customerId});
+  assert.equal(history.estimates.length,1);
+  assert.equal(history.invoices.length,1);
+  assert.equal(history.payments.length,1);
+  assert.equal(history.payments[0].amount_cents,11300);
+  assert.throws(()=>api('finance','POST',{action:'payment',invoice_id:invoice.id,provider:'cash',amount_cents:100}),{status:400});
+ });
+});
