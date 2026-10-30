@@ -16,7 +16,11 @@
     "price": 129.99,
     "intro": "Fresh oil. Fresh filters. More covered.",
     "items": [
-      "Everything in Essential",
+      "Full synthetic engine oil",
+      "Oil filter replacement",
+      "Fluid-level inspection",
+      "Tire-pressure check",
+      "Basic visual inspection",
       "Engine air filter replacement",
       "Cabin air filter replacement"
     ]
@@ -26,7 +30,13 @@
     "price": 249.99,
     "intro": "Extra care when your vehicle is due.",
     "items": [
-      "Everything in Complete",
+      "Full synthetic engine oil",
+      "Oil filter replacement",
+      "Fluid-level inspection",
+      "Tire-pressure check",
+      "Basic visual inspection",
+      "Engine air filter replacement",
+      "Cabin air filter replacement",
       "Spark plug replacement"
     ]
   }
