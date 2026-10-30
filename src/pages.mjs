@@ -19,6 +19,7 @@ const formTemplate=readFileSync(
 
 export const publicPaths=[
   '/',
+  '/booknow',
   '/services',
   ...services.map(s=>'/services/'+s.slug),
   '/service-areas',
@@ -1120,8 +1121,44 @@ function contactDetail(s){
   );
 }
 
+function flyerBookingPage(s){
+  const title='Request Mobile Auto Service';
+  const description='Request mobile oil changes, tire service or battery assistance in Kitchener, Waterloo and Cambridge.';
+  return `<!doctype html>
+<html lang="en-CA" data-theme="${esc(s.theme)}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(title)} | FxMyRide</title>
+  <meta name="description" content="${esc(description)}">
+  <meta name="robots" content="noindex,follow">
+  <link rel="canonical" href="${esc(config.url+'/booknow')}">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main" class="section wrap">
+    <div class="request-panel" style="max-width:640px;margin:0 auto">
+      <div class="heading">
+        <img src="/logo-black.svg" alt="FxMyRide" width="160" height="40">
+      </div>
+      <p class="eyebrow">Mobile auto care · Kitchener, Waterloo & Cambridge</p>
+      <h1>Car service at your doorstep.</h1>
+      <p class="lead">Oil changes, tire service and battery assistance. Tell us what you need and we'll contact you to confirm the details.</p>
+      ${form()}
+      <p class="small">Submitting this form requests a callback, not a confirmed booking. No payment required.</p>
+      <p class="small"><a href="/privacy">Privacy policy</a> · <a href="/booking-cancellation">Booking terms</a></p>
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
 export function publicPage(path,db){
   const s=settings(db);
+  if(path==='/booknow')return flyerBookingPage(s);
 
   const posts=db.prepare(
     'SELECT * FROM posts ORDER BY COALESCE(publish_at,created_at) DESC'
