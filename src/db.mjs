@@ -40,9 +40,17 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
 // Seed built-in message drafts once. Never overwrite customer-created edits.
-const insertTemplate=db.prepare('INSERT OR IGNORE INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
-const seededAt=Date.now();
-for(const t of defaultMessageTemplates)insertTemplate.run(t.id,t.name,t.channel,t.subject,t.body,seededAt,seededAt);
+const seedVersion='default_message_templates_v1';
+if(!db.prepare('SELECT key FROM settings WHERE key=?').get(seedVersion)){
+ const insertTemplate=db.prepare('INSERT OR IGNORE INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
+ const seededAt=Date.now();
+ db.exec('BEGIN');
+ try{
+  for(const t of defaultMessageTemplates)insertTemplate.run(t.id,t.name,t.channel,t.subject,t.body,seededAt,seededAt);
+  db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(seedVersion,String(seededAt));
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
+}
 for(const [name,type] of [['address',"TEXT NOT NULL DEFAULT ''"],['city',"TEXT NOT NULL DEFAULT ''"],['postal_code',"TEXT NOT NULL DEFAULT ''"]])add('customers',name,type);
 // Reversible lifecycle states: archived records are hidden from active lists; deleted records live in Trash.
 for(const table of ['leads','customers']){
