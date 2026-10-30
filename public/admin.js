@@ -52,7 +52,36 @@ const exploreTables=()=>{
   apply();
  });
 };
-const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;const observer=new MutationObserver(()=>exploreTables());observer.observe(root,{childList:true,subtree:true});exploreTables();};
+const enhanceWorkspaceNavigation=()=>{
+ const root=$('#admin-panel'),page=root?.querySelector('.ops');if(!page)return;
+ const sectionSets={
+  communications:[['compose','Compose message','Compose a customer message'],['templates','Message templates','Reusable message templates'],['invoices','Recent invoices','Recent invoices'],['history','Message history','Message history']],
+  inventory:[['stock','Stock catalogue','Stock catalogue'],['add','Add stock','Add stock item'],['usage','Record parts used','Record parts used']]
+ };
+ const current=root.querySelector('[data-tab]')?.dataset.tab||'';
+ const heading=page.querySelector('.ops-hero h1')?.textContent||'';
+ const type=heading.includes('Communications')?'communications':heading.includes('Inventory')?'inventory':null;
+ if(!type)return;
+ const sections=sectionSets[type];
+ const cards=[...page.querySelectorAll('.ops-card')];
+ const available=sections.map(([id,label,title])=>({id,label,card:cards.find(x=>x.querySelector('.ops-section-head h3')?.textContent.trim()===title)})).filter(x=>x.card);
+ if(!available.length)return;
+ let nav=page.querySelector('.ops-section-nav');
+ if(!nav){
+  nav=document.createElement('nav');nav.className='ops-section-nav';nav.setAttribute('aria-label',type==='communications'?'Communications sections':'Inventory sections');
+  const hero=page.querySelector('.ops-hero'),summary=page.querySelector('.ops-grid');(summary||hero||page.firstElementChild)?.insertAdjacentElement('afterend',nav);
+ }
+ const selected=nav.dataset.active||available[0].id;
+ nav.innerHTML=available.map(x=>'<button type="button" class="ops-section-tab" data-section="'+x.id+'" aria-pressed="'+(selected===x.id)+'">'+x.label+'</button>').join('');
+ const show=id=>{
+  nav.dataset.active=id;
+  for(const x of available)x.card.hidden=x.id!==id;
+  nav.querySelectorAll('[data-section]').forEach(b=>{const active=b.dataset.section===id;b.setAttribute('aria-pressed',String(active));b.classList.toggle('is-active',active);});
+ };
+ nav.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));
+ show(available.some(x=>x.id===selected)?selected:available[0].id);
+};
+const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;const observer=new MutationObserver(()=>{exploreTables();enhanceWorkspaceNavigation();});observer.observe(root,{childList:true,subtree:true});exploreTables();enhanceWorkspaceNavigation();};
 const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
 const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fn(rows[+b.dataset.edit]));
 const sectionInfo={overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
