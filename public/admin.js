@@ -57,7 +57,7 @@ else if(name==='customers'){
  const button=(title,action)=>'<button type="button" class="btn outline" data-action="'+action+'">'+E(title)+'</button>';
  panel('<div class="crm-summary"><div class="panel"><span>Saved customers</span><strong>'+customers.length+'</strong></div><div class="panel"><span>Customers from requests</span><strong>'+pending.length+'</strong></div><div class="panel"><span>Saved vehicles</span><strong>'+vehicles.length+'</strong></div><div class="panel"><span>Work orders</span><strong>'+orders.length+'</strong></div></div><p>Existing customer enquiries appear below. Open one to save a permanent profile; original requests remain untouched.</p><div class="crm-tools"><input id="crm-search" type="search" placeholder="Search customers…" aria-label="Search customers">'+(has('leads.edit')?button('Add customer','new'):'')+'</div><div id="crm-list"></div><div id="crm-detail"></div>');
  const draw=()=>{const q=$('#crm-search').value.toLowerCase(),filtered=customers.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q));$('#crm-list').innerHTML='<h3>Saved customer profiles</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Vehicles</th><th>Jobs</th><th>Action</th></tr></thead><tbody>'+filtered.map((c,i)=>'<tr><td>'+E(c.name)+'</td><td>'+E(c.phone)+'</td><td>'+vehicles.filter(v=>v.customer_id===c.id).length+'</td><td>'+orders.filter(o=>o.customer_id===c.id).length+'</td><td><button class="btn outline" data-customer="'+i+'">Open profile</button></td></tr>').join('')+'</tbody></table></div><h3>Customers from existing requests</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Requests</th><th>Action</th></tr></thead><tbody>'+pending.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q)).map((c,i)=>'<tr><td>'+E(c.name)+'</td><td>'+E(c.phone)+'</td><td>'+c.requests.length+'</td><td><button class="btn outline" data-import="'+i+'">Open / save profile</button></td></tr>').join('')+'</tbody></table></div>';document.querySelectorAll('[data-import]').forEach(b=>b.onclick=()=>{const c=pending.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q))[+b.dataset.import];$('#crm-detail').innerHTML='<div class="panel"><h2>'+E(c.name)+'</h2><p>'+E(c.phone)+'</p><h3>Existing requests</h3>'+c.requests.map(l=>'<p>'+E(date(l.created_at))+' · '+E(l.service)+' · '+E(l.status)+'</p>').join('')+(has('leads.edit')?form('crm-import',label('Name','name',c.name,'text','required')+label('Phone','phone',c.phone,'tel','required')+label('Email (optional)','email',c.email,'email')+label('Service address','address',c.address||'')+label('City','city',c.city||'')+label('Postal code','postal_code',c.postal_code||'')+area('Private notes','notes')+'<button class="btn">Save customer profile</button>'):'')+'</div>';if(has('leads.edit'))$('#crm-import').onsubmit=run(async e=>saveAction({action:'customer',...fields(e.target)}));$('#crm-detail').scrollIntoView({behavior:'smooth'});});document.querySelectorAll('[data-customer]').forEach(b=>b.onclick=()=>open(filtered[+b.dataset.customer]));};
- const saveAction=async data=>{const result=await api('admin/crm',data,'POST');crmReturnCustomerId=data.customer_id||data.id||result.id;crmNextStep=data.action==='customer'&&!data.id?'vehicle':data.action==='vehicle'?'order':null;if(crmNextStep)crmActiveStep=crmNextStep==='order'?'job':crmNextStep;await load('customers');msg(data.action==='customer'&&!data.id?'Customer saved. Add a vehicle or job below, or leave them for later.':'Saved successfully.');};
+ const saveAction=async data=>{const result=await api('admin/crm',data,'POST');crmReturnCustomerId=data.customer_id||data.id||result.id;crmNextStep=data.action==='customer'?'vehicle':data.action==='vehicle'?'order':data.action==='order'?'billing':null;if(crmNextStep)crmActiveStep=crmNextStep==='order'?'job':crmNextStep;await load('customers');msg(data.action==='customer'&&!data.id?'Customer saved. Add a vehicle or job below, or leave them for later.':'Saved successfully.');};
  const open=c=>{
   const cv=vehicles.filter(v=>v.customer_id===c.id),co=orders.filter(o=>o.customer_id===c.id),cl=customerLeads(c);
   const vehicleOptions='<option value="">No vehicle selected</option>'+cv.map(v=>'<option value="'+E(v.id)+'">'+E([v.year,v.make,v.model].join(' '))+'</option>').join('');
@@ -157,7 +157,22 @@ else if(name==='customers'){
   stepPanels.forEach((panel,k)=>{
    const controls=document.createElement('div');controls.className='crm-step-actions';
    if(k>0){const back=document.createElement('button');back.type='button';back.className='btn outline';back.textContent='← Previous';back.onclick=()=>showStep(k-1,true);controls.appendChild(back);}
-   if(k<stepPanels.length-1){const next=document.createElement('button');next.type='button';next.className='btn';next.textContent=k===0?'Continue to vehicle →':k===1?'Continue to job →':'Continue →';next.onclick=()=>showStep(k+1,true);controls.appendChild(next);}
+   if(k<stepPanels.length-1){const next=document.createElement('button');next.type='button';next.className='btn';next.textContent=k===0?'Continue to vehicle →':k===1?'Continue to job →':'Continue →';next.onclick=async()=>{
+    if(next.disabled)return;
+    const formEl=panel.querySelector(k===0?'#crm-customer':k===1?'#crm-vehicle':k===2?'#crm-order':null);
+    if(!formEl){showStep(k+1,true);return;}
+    const data=fields(formEl),required=k===0?['name','phone']:k===1?['year','make','model']:['title'];
+    const touched=k===0?Object.values(data).some(v=>String(v||'').trim()):k===1?['year','make','model','plate','notes'].some(key=>String(data[key]||'').trim()):['title','description'].some(key=>String(data[key]||'').trim());
+    if(!touched){showStep(k+1,true);return;}
+    if(required.some(key=>!String(data[key]||'').trim())){formEl.reportValidity();msg('Complete the required fields, or clear this step to skip it.');return;}
+    if(!formEl.reportValidity())return;
+    next.disabled=true;next.textContent='Saving…';
+    try{
+     if(k===0)await saveAction({action:'customer',id:c.id,...data});
+     else if(k===1)await saveAction({action:'vehicle',customer_id:c.id,...data});
+     else if(k===2)await saveAction({action:'order',customer_id:c.id,...data});
+    }catch(err){msg(err.message);next.disabled=false;next.textContent='Continue →';}
+   };controls.appendChild(next);}
    panel.appendChild(controls);
   });
   showStep(Math.max(0,stepNames.findIndex(n=>n.toLowerCase()===crmActiveStep)));
