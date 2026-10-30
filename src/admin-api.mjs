@@ -113,31 +113,17 @@ if(route==='finance'){
 if(route==='crm'){
  check('leads.view');
  if(method==='GET'){
-  // Import legacy enquiries into persistent CRM profiles without changing any request.
-  // Phone is the primary match; email is used only when no phone is supplied.
+  // Listing CRM records must be read-only. Previously, opening this page recreated
+  // customers from legacy leads, including profiles the owner permanently deleted.
+  // Import from service requests is now an explicit user action in the dashboard.
+  const known=db.prepare('SELECT phone,email FROM customers').all();
   const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
-  const profiles=db.prepare('SELECT * FROM customers').all(),phoneMap=new Map(),emailMap=new Map();
-  const activeCustomerIds=new Set(profiles.filter(c=>c.deleted_at===null&&c.archived_at===null).map(c=>c.id));
-  for(const c of profiles){if(norm(c.phone))phoneMap.set(norm(c.phone),c.id);if(c.email)emailMap.set(c.email.trim().toLowerCase(),c.id);}
-  const leads=db.prepare('SELECT * FROM leads WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY created_at ASC').all();
-  const insert=db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)');
-  const addVehicle=db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?)');
-  const hasVehicle=db.prepare('SELECT id FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) LIMIT 1');
-  db.exec('BEGIN');
-  try{
-   for(const l of leads){
-    const phone=norm(l.phone),email=String(l.email||'').trim().toLowerCase();
-    let id=(phone&&phoneMap.get(phone))||(email&&emailMap.get(email));
-    if(!id){
-     id=randomUUID();insert.run(id,String(l.name||'Customer').slice(0,120),String(l.phone||'').slice(0,40),String(l.email||'').slice(0,180),'',l.created_at||Date.now(),Date.now(),'',String(l.city||'').slice(0,100),'');
-     activeCustomerIds.add(id);if(phone)phoneMap.set(phone,id);if(email)emailMap.set(email,id);
-    }
-    let details={};try{details=JSON.parse(l.details||'{}')}catch{}
-    const year=String(details['vehicle-year']||details.year||'').trim(),make=String(details['vehicle-make']||details.make||'').trim(),model=String(details['vehicle-model']||details.model||'').trim();
-    if(activeCustomerIds.has(id)&&/^\\d{4}$/.test(year)&&make&&model&&!hasVehicle.get(id,year,make,model))addVehicle.run(randomUUID(),id,year,make.slice(0,100),model.slice(0,100),'','Imported from service request',l.created_at||Date.now());
-   }
-   db.exec('COMMIT');
-  }catch(e){db.exec('ROLLBACK');throw e;}
+  const phoneMap=new Map(),emailMap=new Map();
+  for(const c of known){
+   if(norm(c.phone))phoneMap.set(norm(c.phone),true);
+   const email=String(c.email||'').trim().toLowerCase();
+   if(email)emailMap.set(email,true);
+  }
   return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
  }
  check('leads.edit');
