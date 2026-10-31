@@ -114,7 +114,7 @@ test('HTTP exposes new authenticated routes and preserves public pages',async()=
  const dir=mkdtempSync(join(tmpdir(),'fx-http-')),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
  const server=createApp({db,config});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  try{
-  const logged=await fetch(base+'/api/login',{method:'POST',headers:{Origin:config.url,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});assert.equal(logged.status,200);const cookie=logged.headers.get('set-cookie').split(';')[0];
+  const logged=await fetch(base+'/api/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});assert.equal(logged.status,200);const cookie=logged.headers.get('set-cookie').split(';')[0];
   for(const route of ['governance','documents','backups','catalogue','event-operations','blog-editorial','integrations','analytics','system-health']){const response=await fetch(base+'/api/admin/'+route,{headers:{cookie}});assert.equal(response.status,200,route+': '+await response.text());}
   assert.equal((await fetch(base+'/api/admin/documents')).status,401);
   for(const route of ['/','/services','/blog','/collegeview-commons'])assert.equal((await fetch(base+route)).status,200,route);
@@ -125,7 +125,7 @@ test('credit-note PDFs require login and valid IDs, and preserve issued financia
  const dir=mkdtempSync(join(tmpdir(),'fx-credit-http-')),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
  const server=createApp({db,config});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  try{
-  const login=await fetch(base+'/api/login',{method:'POST',headers:{Origin:config.url,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});
+  const login=await fetch(base+'/api/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});
   assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
   const unauth=await fetch(base+'/api/admin/credit-note-pdf?id='+randomUUID());assert.equal(unauth.status,401);
   assert.equal((await fetch(base+'/api/admin/credit-note-pdf?id=invalid',{headers:{cookie}})).status,400);
