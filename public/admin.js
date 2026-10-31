@@ -28,23 +28,27 @@ function installAdminSearch(tabs){
  const managerPermissions={governance:['settings.edit'],documents:['documents.view'],catalogue:['services.view','services.edit'],'event-operations':['events.view'],'blog-editorial':['posts.create','posts.editOwn','posts.editAll','posts.publish'],'media-management':['media.upload'],'review-requests':['reviews.request','reviews.manage','reviews.respond'],backups:['backups.view'],exports:['data.export'],privacy:['privacy.manage'],staff:['users.manage'],automations:['communications.view'],integrations:['integrations.view'],analytics:['reports.view'],'system-health':['system.view'],'staff-availability':['dispatch.view'],'job-checklists':['leads.view']};
  const items=[...tabs.map(([id,label])=>({id,label,description:'Admin page',terms:label+' '+id,kind:'tab'})),...tools.filter(([id])=>managerPermissions[id]?.some(has)).map(([id,label,terms])=>({id,label,description:'Business controls',terms:label+' '+terms,kind:'tool'}))];
  const style=document.createElement('style');style.textContent=`
- .admin-global-search-trigger{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;max-width:440px;padding:12px 16px;border:1px solid var(--border,#d8dee7);border-radius:12px;background:var(--surface,#fff);color:inherit;cursor:pointer;text-align:left;font:inherit}
- .admin-global-search-trigger kbd,.admin-command kbd{font:12px system-ui;padding:3px 6px;border:1px solid #a0a7b2;border-radius:5px}
- .admin-command{position:fixed;inset:0;z-index:10000;display:grid;place-items:start center;padding:clamp(50px,12vh,130px) 16px 16px;background:rgba(15,23,42,.58)}
- .admin-command[hidden]{display:none}
- .admin-command-panel{width:min(640px,100%);max-height:min(650px,78vh);overflow:hidden;display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--text,#18212f);border-radius:16px;box-shadow:0 25px 70px #0004}
- .admin-command-input{padding:20px;border:0;border-bottom:1px solid #ddd;font:inherit;font-size:17px;background:transparent;color:inherit;outline-offset:-3px}
- .admin-command-results{overflow-y:auto;padding:8px}
- .admin-command-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
- .admin-command-item:hover,.admin-command-item[aria-selected=true]{background:rgba(100,116,139,.14)}
- .admin-command-item small{opacity:.7}
- .admin-command-foot{padding:12px 16px;border-top:1px solid #ddd;font-size:12px;opacity:.7}
- `;
+ .admin-global-search-trigger{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;padding:0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#182336;cursor:pointer;box-shadow:0 1px 3px #0002}
+ .admin-global-search-trigger:hover{background:#f1f5f9}
+ .admin-search-floating{position:fixed;right:88px;top:12px;z-index:999}
+ .admin-command{position:fixed;inset:0;z-index:10000;display:flex;justify-content:center;align-items:flex-start;padding:clamp(65px,12vh,140px) 16px 16px;background:rgba(9,17,30,.68);backdrop-filter:blur(5px)}
+ .admin-command[hidden]{display:none!important}
+ .admin-command-panel{box-sizing:border-box;width:min(660px,100%);max-height:min(620px,80vh);overflow:hidden;display:flex;flex-direction:column;background:#fff!important;color:#142033!important;border:1px solid #d8e0ea;border-radius:18px;box-shadow:0 28px 90px #0006;font:400 15px/1.45 system-ui,sans-serif}
+ .admin-command-heading{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 0;color:#475569;font-weight:650}
+ .admin-command-close{border:0;background:#f1f5f9;border-radius:8px;padding:6px 11px;cursor:pointer;color:#334155}
+ .admin-command-input{box-sizing:border-box;width:100%;padding:19px 20px;margin:8px 0 0;border:0;border-bottom:1px solid #e2e8f0;font:inherit;font-size:18px;background:#fff!important;color:#0f172a!important;outline-offset:-3px}
+ .admin-command-results{min-height:90px;overflow-y:auto;padding:9px}
+ .admin-command-item{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;margin:2px 0;padding:14px 16px;border:0;border-radius:10px;background:transparent;color:#172033;text-align:left;cursor:pointer;font:inherit}
+ .admin-command-item:hover,.admin-command-item[aria-selected=true]{background:#eef3ff;color:#1e3a8a}
+ .admin-command-item small{color:#64748b;font-size:12px;white-space:nowrap}
+ .admin-command-foot{padding:12px 18px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px}
+ @media(max-width:650px){.admin-command-item{padding:13px 10px}.admin-command-panel{max-height:80vh}.admin-command{padding-top:55px}}
+ `
  document.head.append(style);
- const trigger=document.createElement('button');trigger.type='button';trigger.className='admin-global-search-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.innerHTML='<span>⌕ &nbsp;Search all admin tools…</span><kbd>Ctrl K</kbd>';
- const sidebar=document.querySelector('#admin-tabs');sidebar?.parentElement?.insertBefore(trigger,sidebar);
+ const trigger=document.createElement('button');trigger.type='button';trigger.className='admin-global-search-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';trigger.title='Search admin (Ctrl + K)';trigger.setAttribute('aria-label','Search all admin pages and tools');
+ const header=document.querySelector('#admin-name')?.parentElement;const sidebar=document.querySelector('#admin-tabs');if(header){header.insertBefore(trigger,header.firstChild);}else{trigger.classList.add('admin-search-floating');document.body.append(trigger);}
  const modal=document.createElement('div');modal.className='admin-command';modal.hidden=true;
- modal.innerHTML='<div class="admin-command-panel" role="dialog" aria-modal="true" aria-label="Search FxMyRide admin"><input class="admin-command-input" type="search" placeholder="Search pages, settings, reviews, images…" aria-label="Search admin pages and tools" autocomplete="off"><div class="admin-command-results" role="listbox" aria-label="Search results"></div><div class="admin-command-foot">↑ ↓ Navigate · Enter Open · Esc Close</div></div>';
+ modal.innerHTML='<div class="admin-command-panel" role="dialog" aria-modal="true" aria-label="Search FxMyRide admin"><div class="admin-command-heading"><span>Search FxMyRide</span><button type="button" class="admin-command-close" aria-label="Close search">✕</button></div><input class="admin-command-input" type="search" placeholder="Search pages, settings, reviews, images…" aria-label="Search admin pages and tools" autocomplete="off"><div class="admin-command-results" role="listbox" aria-label="Search results"></div><div class="admin-command-foot">↑ ↓ Navigate · Enter Open · Esc Close</div></div>';
  document.body.append(modal);
  const input=modal.querySelector('input'),results=modal.querySelector('.admin-command-results');let matches=[],selected=0,previousFocus=null;
  const close=()=>{modal.hidden=true;previousFocus?.focus();};
@@ -52,7 +56,7 @@ function installAdminSearch(tabs){
  async function activate(item){close();if(item.kind==='tab'){await load(item.id);return;}await load('manager');const button=document.querySelector('[data-bm-section="'+item.id+'"]');if(button)button.click();else msg('This tool is not available with your current permissions.');}
  function render(){const q=input.value.toLowerCase().trim(),tokens=q.split(/\s+/).filter(Boolean);matches=items.filter(x=>tokens.every(t=>x.terms.toLowerCase().includes(t))).slice(0,12);selected=Math.min(selected,Math.max(0,matches.length-1));results.replaceChildren();if(!matches.length){const empty=document.createElement('p');empty.style.padding='16px';empty.textContent='No matching tools. Try a different keyword.';results.append(empty);return;}matches.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.className='admin-command-item';b.setAttribute('role','option');b.setAttribute('aria-selected',String(i===selected));const name=document.createElement('strong');name.textContent=item.label;const description=document.createElement('small');description.textContent=item.description;b.append(name,description);b.onmouseenter=()=>{selected=i;updateSelection();};b.onclick=()=>activate(item);results.append(b);});}
  function updateSelection(){results.querySelectorAll('[role=option]').forEach((b,i)=>b.setAttribute('aria-selected',String(i===selected)));results.querySelectorAll('[role=option]')[selected]?.scrollIntoView({block:'nearest'});}
- trigger.onclick=open;modal.addEventListener('mousedown',e=>{if(e.target===modal)close();});input.addEventListener('input',()=>{selected=0;render();});modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='ArrowDown'){e.preventDefault();selected=Math.min(matches.length-1,selected+1);updateSelection();}else if(e.key==='ArrowUp'){e.preventDefault();selected=Math.max(0,selected-1);updateSelection();}else if(e.key==='Enter'){e.preventDefault();if(matches[selected])activate(matches[selected]);}else if(e.key==='Tab'){e.preventDefault();input.focus();}});
+ modal.querySelector('.admin-command-close').onclick=close;trigger.onclick=open;modal.addEventListener('mousedown',e=>{if(e.target===modal)close();});input.addEventListener('input',()=>{selected=0;render();});modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='ArrowDown'){e.preventDefault();selected=Math.min(matches.length-1,selected+1);updateSelection();}else if(e.key==='ArrowUp'){e.preventDefault();selected=Math.max(0,selected-1);updateSelection();}else if(e.key==='Enter'){e.preventDefault();if(matches[selected])activate(matches[selected]);}});
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();modal.hidden?open():close();}});
 }
 const label=(title,name,value='',type='text',extra='')=>`<label>${E(title)}<input name="${name}" type="${type}" value="${E(value)}" ${extra}></label>`;
