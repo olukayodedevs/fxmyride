@@ -51,3 +51,12 @@ Existing integration points changed: `src/db.mjs`, `admin-api.mjs`, `app.mjs`, `
 Resume with browser acceptance once a browser is available, fix observed UI defects, then complete the remaining backend-to-UI workflows listed above. Native provider and offsite capabilities require actual service configuration and separate authorization before external execution. Preserve the tested checkpoint and avoid repeating source discovery and the original baseline checks.
 
 Production approval remains required for main merge/deployment, production data changes, customer messaging and real payment/refund actions. These are not requested merely to save this development checkpoint.
+
+## Batch A continuation — 2026-10-30 (not yet accepted)
+
+- Added authenticated credit-note PDF endpoint at `GET /api/admin/credit-note-pdf?id=<uuid>&download=1`, requiring both `finance.view` and `documents.view`, with assigned-work-order scope checks, existing immutable credit-note rendering, and document-access audit events.
+- Added Business controls for credit-note downloads, invoice corrections (credit plus replacement draft), accounting-period locks/unlocks with sensitive approval, and custom-role creation/editing with version checks and permission selection.
+- Added a credit-note PDF HTTP regression test covering authentication, invalid IDs, download headers, PDF signature, and audit event.
+- **Validation:** `public/business-manager.js` parsed successfully as browser JavaScript. **Node tests and browser acceptance were not executed** in this continuation because a runnable checkout was unavailable; the container could not resolve GitHub. The previously reported 64 passing tests do **not** cover these new changes.
+- **Next:** Obtain a normal checkout of this branch, run Node 24 `npm test` and `node --check`, fix failures, exercise role editor and financial forms in browser with test data, then mark Batch A accepted. Do not proceed to Batch B before acceptance.
+
