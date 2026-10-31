@@ -807,3 +807,18 @@ body.crm-modal-body{overflow:hidden}
 
 /* Narrow desktop management sidebar; preserve existing mobile drawer behavior. */
 @media(min-width:851px){.admin-app{grid-template-columns:208px minmax(0,1fr)}.admin-app .admin-sidebar{padding-left:9px;padding-right:9px}.admin-app .admin-brand{padding-left:7px;padding-right:7px}.admin-app .admin-tabs button{padding-left:9px;padding-right:8px;gap:9px}}
+
+/* Ultra-compact desktop navigation: reduce sidebar width and vertical whitespace. */
+@media(min-width:851px){
+.admin-app{grid-template-columns:174px minmax(0,1fr)}
+.admin-app .admin-sidebar{padding:12px 5px 10px}
+.admin-app .admin-brand{gap:7px;padding:2px 5px 12px}
+.admin-app .admin-brand-icon{width:30px;height:30px;min-width:30px;font-size:17px;border-radius:8px}
+.admin-app .admin-brand strong{font-size:15px}
+.admin-app .admin-brand small{font-size:8px}
+.admin-app .admin-tabs{gap:1px}
+.admin-app .admin-tabs button{min-height:32px;padding:5px 7px;gap:7px;font-size:12px;border-radius:6px}
+.admin-app .admin-tab-icon{width:17px;font-size:15px}
+.admin-app .admin-nav-group-title{padding:11px 7px 4px;font-size:9px}
+.admin-app .admin-sidebar-bottom{padding:10px 7px 2px;font-size:10px}
+}
