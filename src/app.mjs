@@ -87,6 +87,18 @@ if(route==='/api/apartment-requests'&&req.method==='POST'){
 }
 if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(ip),20,3600))return send(res,429,{error:'Rate limit.'});const d=await readJson(req);if(d.event==='phone_click')metric('phone_clicks');return send(res,200,{ok:true});}
 const user=currentUser(db,req,config.sessionSecret);
+if(route==='/api/admin/credit-note-pdf'&&req.method==='GET'){
+ if(!user)return send(res,401,{error:'Please sign in again.'});
+ if(!can(user,'finance.view')||!can(user,'documents.view'))return send(res,403,{error:'Permission denied.'});
+ const id=url.searchParams.get('id');
+ if(!id||!/^[a-f0-9-]{36}$/i.test(id))return send(res,400,{error:'Invalid credit note ID.'});
+ const credit=db.prepare('SELECT i.work_order_id FROM financial_credit_notes c JOIN invoices i ON i.id=c.invoice_id WHERE c.id=?').get(id);
+ if(!credit)return send(res,404,{error:'Credit note not found.'});
+ if(!canAccessWorkOrder(db,user,credit.work_order_id))return send(res,403,{error:'This record is outside your assigned work.'});
+ const download=url.searchParams.get('download')==='1';
+ const document=getCreditNoteDocument(db,id,{userId:user.id,download});
+ return send(res,200,document.pdf,'application/pdf',{'Content-Disposition':(download?'attachment':'inline')+'; filename="'+document.filename+'"'});
+}
 if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  if(!user)return send(res,401,{error:'Please sign in again.'});
  if(!can(user,'finance.view'))return send(res,403,{error:'Permission denied.'});
