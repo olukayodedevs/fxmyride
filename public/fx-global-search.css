@@ -18,3 +18,7 @@ dialog.fx-search-dialog[open]{position:fixed!important;top:50%!important;left:50
 #admin-sidebar #admin-search-slot .fx-search-trigger{width:40px!important;max-width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;flex:0 0 40px!important;margin:0 0 14px 12px!important;padding:0!important;border-radius:10px!important}
 /* Use native dialog centering: do not combine 50% coordinates with inset:auto or transforms. */
 dialog.fx-search-dialog[open]{position:fixed!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;transform:none!important;margin:auto!important;width:min(660px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:min(650px,calc(100dvh - 32px))!important}
+
+/* Compact search icon in the top-right header, next to account actions. */
+.admin-app .admin-topbar-actions .fx-search-trigger{position:static!important;inset:auto!important;transform:none!important;display:inline-grid!important;place-items:center!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;margin:0!important;padding:0!important;z-index:auto!important}
+@media(max-width:600px){.admin-app .admin-topbar-actions{gap:8px}.admin-app .admin-topbar-actions .fx-search-trigger{flex-basis:36px!important;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important}}
