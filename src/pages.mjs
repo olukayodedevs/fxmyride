@@ -430,7 +430,10 @@ const blogCards=posts=>`
 
 function reviews(db,s){
   const rows=db.prepare(
-    'SELECT * FROM reviews WHERE published=1 AND (is_demo=0 OR ?=1) ORDER BY created_at DESC'
+    `SELECT r.*,CASE WHEN m.consent=1 AND m.response_published=1 AND m.moderation='approved' THEN m.response ELSE '' END business_response
+     FROM reviews r LEFT JOIN review_metadata m ON m.review_id=r.id
+     WHERE r.published=1 AND (r.is_demo=0 OR ?=1) AND (r.is_demo=1 OR m.review_id IS NULL OR (m.consent=1 AND m.moderation='approved'))
+     ORDER BY r.created_at DESC`
   ).all(config.demo?1:0);
 
   return `
@@ -449,6 +452,7 @@ function reviews(db,s){
               <blockquote>${esc(r.quote)}</blockquote>
               <h3>${esc(r.name)}</h3>
               <p class="small">${esc(r.source)}</p>
+              ${r.business_response?`<div class="review-business-response"><strong>Response from FxMyRide</strong><p>${esc(r.business_response)}</p></div>`:''}
             </article>
           `).join('')}
         </div>
