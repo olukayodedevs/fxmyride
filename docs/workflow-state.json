@@ -1,17 +1,17 @@
 {
   "branch": "feature/phase4-9-platform-completion",
   "pull_request": 13,
-  "remote_checkpoint": "86c3239b6733b7e6737946a18c73ad5282b8257a",
+  "remote_checkpoint": "71efab5d5a66ac9b8fce0a4a8a35c06066cad645",
   "last_verified": {
     "tests_passed": 64,
     "syntax_files": 44,
     "applies_to": "previous checkpoint only; Batch A changes not included"
   },
-  "current_batch": "A",
-  "next_action": "Run Node 24 targeted platform integration tests and browser acceptance for Batch A credit-note PDF, correction/period-lock controls and custom-role editor; fix failures before marking A complete. No local runtime test execution was possible in this chat.",
+  "current_batch": "B",
+  "next_action": "Check GitHub Actions for Batch B commit, fix any failures, and verify editorial recovery, review moderation/responses and media controls in browser. Then mark Batch B accepted before C.",
   "batches": {
-    "A": "implemented_pending_tests",
-    "B": "pending",
+    "A": "user_interface_accepted_ci_passed",
+    "B": "implemented_pending_ci_and_browser",
     "C": "pending",
     "D": "pending",
     "E": "pending",
@@ -39,5 +39,16 @@
       "Cross-role authorization tests"
     ],
     "blocker": "GitHub source access available; local container cannot resolve github.com to obtain runnable checkout."
+  },
+  "batch_b": {
+    "implemented": [
+      "Public review business responses with consent and moderation guards",
+      "Secure retrieval of owned autosaves by draft key, including unsaved articles",
+      "Business Manager recovery preview",
+      "Review moderation and response UI",
+      "Media alt, archive, restore, references, quarantine controls",
+      "Autosave recovery regression test"
+    ],
+    "validation": "Browser manager script parsed successfully; CI and browser testing pending"
   }
 }
