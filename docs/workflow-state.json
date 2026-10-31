@@ -1,12 +1,43 @@
 {
   "branch": "feature/phase4-9-platform-completion",
   "pull_request": 13,
-  "remote_checkpoint": "bc5c0fb86a5b721ac804de9295e650d7075f9a9e",
-  "last_verified": {"tests_passed": 64, "syntax_files": 44},
+  "remote_checkpoint": "86c3239b6733b7e6737946a18c73ad5282b8257a",
+  "last_verified": {
+    "tests_passed": 64,
+    "syntax_files": 44,
+    "applies_to": "previous checkpoint only; Batch A changes not included"
+  },
   "current_batch": "A",
-  "next_action": "Wire credit-note PDF authorization and add financial/custom-role controls with regression tests.",
-  "batches": {"A": "in_progress", "B": "pending", "C": "pending", "D": "pending", "E": "pending", "F": "blocked_browser_binary"},
-  "blockers": ["Chromium download previously failed; no local browser executable.", "External provider credentials and offsite destination are not configured; no live actions authorized."],
+  "next_action": "Run Node 24 targeted platform integration tests and browser acceptance for Batch A credit-note PDF, correction/period-lock controls and custom-role editor; fix failures before marking A complete. No local runtime test execution was possible in this chat.",
+  "batches": {
+    "A": "implemented_pending_tests",
+    "B": "pending",
+    "C": "pending",
+    "D": "pending",
+    "E": "pending",
+    "F": "blocked_browser_binary"
+  },
+  "blockers": [
+    "Chromium download previously failed; no local browser executable.",
+    "External provider credentials and offsite destination are not configured; no live actions authorized."
+  ],
   "main_merge_allowed": false,
-  "deployment_allowed": false
+  "deployment_allowed": false,
+  "batch_a": {
+    "implemented": [
+      "Authenticated, finance+document permission and record-scoped credit-note PDF endpoint",
+      "Financial correction and accounting-period lock/unlock dashboard forms",
+      "Custom role editor using existing sensitive approval and optimistic version backend",
+      "HTTP regression test for credit-note download"
+    ],
+    "verified": [
+      "Browser script parsed successfully with JavaScript Function constructor"
+    ],
+    "not_run": [
+      "Node integration tests",
+      "Browser acceptance",
+      "Cross-role authorization tests"
+    ],
+    "blocker": "GitHub source access available; local container cannot resolve github.com to obtain runnable checkout."
+  }
 }
