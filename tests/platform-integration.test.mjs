@@ -134,7 +134,7 @@ test('credit-note PDFs require login and valid IDs, and preserve issued financia
   api('finance',{action:'invoice_issue',id:invoice});
   const credit=api('finance',{action:'credit_note',invoice_id:invoice,amount_cents:1130,reason:'Credit document test',idempotency_key:'pdf-credit-test'});
   const response=await fetch(base+'/api/admin/credit-note-pdf?id='+credit.id+'&download=1',{headers:{cookie}});
-  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\\/pdf/);
+  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/^application\/pdf(?:;|$)/);
   assert.match(response.headers.get('content-disposition'),/^attachment;/);
   const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.subarray(0,4).toString(),'%PDF');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM financial_document_events WHERE action='credit_note.downloaded'").get().n,1);
