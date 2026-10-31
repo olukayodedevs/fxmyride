@@ -13,3 +13,8 @@ dialog.fx-search-dialog[open]{position:fixed!important;top:50%!important;left:50
 /* Dedicated search slot immediately beneath Business branding. */
 #admin-search-slot{display:block;width:100%;flex:none}
 #admin-search-slot .fx-search-trigger{display:flex!important;align-items:center;justify-content:center;position:static!important;inset:auto!important;transform:none!important;width:calc(100% - 24px)!important;max-width:none!important;height:44px!important;margin:0 12px 18px!important;flex:none!important}
+
+/* Compact icon in the sidebar search slot. */
+#admin-sidebar #admin-search-slot .fx-search-trigger{width:40px!important;max-width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;flex:0 0 40px!important;margin:0 0 14px 12px!important;padding:0!important;border-radius:10px!important}
+/* Use native dialog centering: do not combine 50% coordinates with inset:auto or transforms. */
+dialog.fx-search-dialog[open]{position:fixed!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;transform:none!important;margin:auto!important;width:min(660px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:min(650px,calc(100dvh - 32px))!important}
