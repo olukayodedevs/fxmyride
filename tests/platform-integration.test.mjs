@@ -119,6 +119,28 @@ test('HTTP exposes new authenticated routes and preserves public pages',async()=
  }finally{await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}
 });
 
+test('credit-note PDFs require login and valid IDs, and preserve issued financial evidence',async()=>{
+ const dir=mkdtempSync('/tmp/fx-credit-http-'),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
+ const server=createApp({db,config});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
+ try{
+  const login=await fetch(base+'/api/login',{method:'POST',headers:{Origin:config.url,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});
+  assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
+  const unauth=await fetch(base+'/api/admin/credit-note-pdf?id='+randomUUID());assert.equal(unauth.status,401);
+  assert.equal((await fetch(base+'/api/admin/credit-note-pdf?id=invalid',{headers:{cookie}})).status,400);
+  const api=(route,data)=>adminAPI(db,db.prepare("SELECT * FROM users WHERE id='owner'").get(),route,'POST',data,new URLSearchParams(),config);
+  const customer=api('crm',{action:'customer',name:'PDF Customer',phone:'5195550188'}).id;
+  const job=api('crm',{action:'order',customer_id:customer,title:'PDF credit test'}).id;
+  const invoice=api('finance',{action:'invoice_direct',work_order_id:job,lines:[{description:'Service',quantity:1,unit_cents:10000}]}).id;
+  api('finance',{action:'invoice_issue',id:invoice});
+  const credit=api('finance',{action:'credit_note',invoice_id:invoice,amount_cents:1130,reason:'Credit document test',idempotency_key:'pdf-credit-test'});
+  const response=await fetch(base+'/api/admin/credit-note-pdf?id='+credit.id+'&download=1',{headers:{cookie}});
+  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\\/pdf/);
+  assert.match(response.headers.get('content-disposition'),/^attachment;/);
+  const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.subarray(0,4).toString(),'%PDF');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM financial_document_events WHERE action='credit_note.downloaded'").get().n,1);
+ }finally{await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}
+});
+
 test('job events create consent-checked drafts once and withdrawal blocks approval',()=>fixture(({db,api,customer,job})=>{
  const c=customer(),j=job(c),now=Date.now();
  db.prepare("INSERT INTO message_templates(id,name,channel,subject,body,created_at,updated_at) VALUES('safe-test','Safe test','email','Service update','Thank you for choosing FxMyRide.',?,?)").run(now,now);
