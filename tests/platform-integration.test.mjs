@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {randomUUID,createHmac} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {openDatabase} from '../src/db.mjs';
 import {adminAPI} from '../src/admin-api.mjs';
 import {hashPassword} from '../src/security.mjs';
@@ -12,7 +14,7 @@ import {createApp} from '../src/app.mjs';
 
 const password='Isolated test password 123',hash=hashPassword(password);
 async function fixture(fn){
- const dir=mkdtempSync('/tmp/fx-platform-'),db=openDatabase(dir);
+ const dir=mkdtempSync(join(tmpdir(),'fx-platform-')),db=openDatabase(dir);
  db.prepare("INSERT INTO users(id,username,name,password_hash,is_owner,created_at) VALUES('owner','owner','Owner',?,1,1)").run(hash);
  const owner=db.prepare("SELECT * FROM users WHERE id='owner'").get(),config={dataDir:dir,backupRoot:dir+'/backups',backupEncryptionKey:'ab'.repeat(32)};
  const api=(route,data,query={},user=owner)=>adminAPI(db,user,route,data?'POST':'GET',data||{},new URLSearchParams(query),config);
@@ -109,7 +111,7 @@ test('signed integration envelopes reject forgery and deduplicate without extern
 }));
 
 test('HTTP exposes new authenticated routes and preserves public pages',async()=>{
- const dir=mkdtempSync('/tmp/fx-http-'),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
+ const dir=mkdtempSync(join(tmpdir(),'fx-http-')),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
  const server=createApp({db,config});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  try{
   const logged=await fetch(base+'/api/login',{method:'POST',headers:{Origin:config.url,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});assert.equal(logged.status,200);const cookie=logged.headers.get('set-cookie').split(';')[0];
@@ -120,7 +122,7 @@ test('HTTP exposes new authenticated routes and preserves public pages',async()=
 });
 
 test('credit-note PDFs require login and valid IDs, and preserve issued financial evidence',async()=>{
- const dir=mkdtempSync('/tmp/fx-credit-http-'),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
+ const dir=mkdtempSync(join(tmpdir(),'fx-credit-http-')),db=openDatabase(dir),config={dataDir:dir,passwordHash:hash,sessionSecret:'test'.repeat(16),production:false,port:3000,url:'http://localhost:3000',trustedProxyIps:[]};
  const server=createApp({db,config});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  try{
   const login=await fetch(base+'/api/login',{method:'POST',headers:{Origin:config.url,'Content-Type':'application/json'},body:JSON.stringify({username:'owner',password})});
@@ -171,7 +173,7 @@ test('privacy applies atomically, expires multiple review tokens and respects ho
 }));
 
 test('legacy issued invoices are snapshotted on additive migration and survive reopen',async()=>{
- const dir=mkdtempSync('/tmp/fx-migration-');let db=openDatabase(dir);
+ const dir=mkdtempSync(join(tmpdir(),'fx-migration-'));let db=openDatabase(dir);
  try{db.prepare("INSERT INTO customers(id,name,created_at,updated_at) VALUES('legacy','Legacy customer',1,1)").run();
  db.prepare("INSERT INTO invoices(id,customer_id,status,lines_json,total_cents,subtotal_cents,created_at,updated_at) VALUES('legacy-invoice','legacy','sent','[]',500,500,1,1)").run();
  db.prepare("DELETE FROM migrations WHERE name='financial-documents-v1'").run();db.close();db=openDatabase(dir);
