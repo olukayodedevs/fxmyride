@@ -86,12 +86,12 @@
    append(table('Event staff assignments',d.assignments.map(a=>({...a,building:d.events.find(e=>e.id===a.campaign_id)?.name||a.campaign_id,staff_name:d.staff.find(u=>u.id===a.user_id)?.name||a.user_id})),[['Building','building'],['Staff member','staff_name']]));
    append(form('Assign staff to event',name,[F('campaign_id','Service day','text',campaigns),F('user_id','Active staff member','text',options(d.staff)),F('registration_id','Optional resident request','text',[['','Entire event'],...residents])],v=>({action:'assign',campaign_id:v.campaign_id,user_id:v.user_id,...(v.registration_id?{registration_id:v.registration_id}:{})}),'events.assign'));
    append(table('Allocated event stock',d.inventory_allocations,[['Item','name'],['SKU','sku'],['Allocated','quantity'],['Used','used_quantity']]));
-   if(context.has('inventory.view')){
-    const stock=await api('inventory');const items=Array.isArray(stock)?stock:Array.isArray(stock.items)?stock.items:[];
+   if(context.has('inventory.view')&&context.has('inventory.manage')){
+    let items=[];try{const stock=await api('inventory');items=Array.isArray(stock)?stock:Array.isArray(stock.items)?stock.items:[];}catch{notice('Stock catalogue unavailable here. Existing allocations are still shown above.');}
     append(form('Reserve inventory for an event',name,[F('campaign_id','Service day','text',campaigns),F('item_id','Inventory item','text',options(items)),F('quantity','Total reserved quantity','number',null,1)],v=>({action:'allocate_inventory',...v}),'inventory.manage'));
     append(form('Record event stock used',name,[F('id','Resident job','text',residents),F('item_id','Inventory item','text',options(items)),F('quantity','Quantity used','number',null,1)],v=>({action:'consume_inventory',...v}),'inventory.manage'));
    }
-   if(context.has('services.view')||context.has('services.edit')){
+   if(context.has('services.view')){
     const catalogue=await api('catalogue'),services=options(catalogue.services.filter(x=>x.active));
     append(form('Calculate event service estimate (preview only)','catalogue',[F('service_id','Service','text',services),F('quantity','Number of services','number',null,1),F('promotion_code','Promotion code (optional)')],v=>({action:'quote',...v}),'services.view',(result,status)=>{status.textContent='Estimate: '+result.description+' · Subtotal '+money(result.subtotal_cents)+' · Tax '+money(result.tax_cents)+' · Total '+money(result.total_cents)+' CAD. Preview only; nothing sent or booked.';}));
    }
