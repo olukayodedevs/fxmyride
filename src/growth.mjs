@@ -317,6 +317,16 @@ export function handleGrowthAPI(context) {
   if (route === 'blog-editorial') {
     if (!editorialAccess(user)) fail('No blog access.', 403);
     if (method === 'GET') {
+      const draftKey = query.get('draft_key');
+      if (draftKey !== null) {
+        if (!/^[a-zA-Z0-9._-]{1,100}$/.test(draftKey)) fail('Use a valid draft key.');
+        const saved = db.prepare('SELECT * FROM blog_autosaves WHERE user_id=? AND draft_key=?').get(user.id, draftKey);
+        if (!saved) fail('Autosave not found.', 404);
+        const post = saved.post_id ? getPost(db, saved.post_id) : null;
+        if (post && !visible(user, post)) fail('No access to this article.', 403);
+        return {draft_key: saved.draft_key, post_id: saved.post_id, base_version: saved.base_version, saved_at: saved.saved_at,
+          current_version: post?.version || 0, content: readJSON(saved.content_json)};
+      }
       const postId = query.get('id');
       if (postId) {
         const post = getPost(db, postId);
