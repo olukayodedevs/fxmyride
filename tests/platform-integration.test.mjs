@@ -181,3 +181,14 @@ test('legacy issued invoices are snapshotted on additive migration and survive r
  db.close();db=openDatabase(dir);assert.equal(db.prepare('SELECT count(*) n FROM financial_invoice_snapshots').get().n,1);
  }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('editorial autosave recovery is private and supports new unsaved articles',()=>fixture(({db,api,owner})=>{
+ const saved=api('blog-editorial',{action:'autosave',draft_key:'new-article-recovery',content:{title:'Recovered title',body:'<p>Recovered text</p>',slug:'recovered-title'}});
+ assert.equal(saved.ok,true);
+ const result=adminAPI(db,owner,'blog-editorial','GET',{},new URLSearchParams({draft_key:'new-article-recovery'}),{});
+ assert.equal(result.content.title,'Recovered title');
+ assert.equal(result.post_id,null);
+ assert.equal(result.current_version,0);
+ assert.throws(()=>adminAPI(db,owner,'blog-editorial','GET',{},new URLSearchParams({draft_key:'../unsafe'}),{}),{status:400});
+});
+
