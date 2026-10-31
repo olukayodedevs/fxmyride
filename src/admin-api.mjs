@@ -356,7 +356,8 @@ if(route==='operations'){
  else if(action.startsWith('communication_')||action.startsWith('automation_'))check(action==='automation_rule'||action==='automation_generate_drafts'?'communications.automations':'communications.manage');
  else if(action.startsWith('inventory_'))check('inventory.manage');
  else if(action.includes('dispatch')||action.includes('assignment'))check('dispatch.manage');
- else const now=Date.now(),action=String(d?.action||'');
+ else check('leads.edit');
+ const now=Date.now();
  if(method==='GET'){
   const view=query?.get('view')||'overview';
   if(view==='overview'||view==='reports'){
