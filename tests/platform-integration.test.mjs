@@ -190,5 +190,5 @@ test('editorial autosave recovery supports new unsaved articles',()=>fixture(({a
  assert.equal(result.post_id,null);
  assert.equal(result.current_version,0);
  assert.throws(()=>api('blog-editorial',null,{draft_key:'../unsafe'}),{status:400});
-});
+}));
 
