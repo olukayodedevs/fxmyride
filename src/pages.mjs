@@ -1714,7 +1714,7 @@ export function adminPage(s={}){
         <div class="admin-menu-backdrop" id="admin-menu-backdrop" hidden></div>
         <aside class="admin-sidebar" id="admin-sidebar">
           
-          <div class="admin-brand"><span class="admin-brand-icon">F<span>×</span></span><div><strong>FxMyRide</strong><small>BUSINESS</small></div></div>
+          <div class="admin-brand"><span class="admin-brand-icon">F</span><div><strong>FxMyRide</strong><small>BUSINESS</small></div></div>
           <div id="admin-search-slot" class="admin-search-slot"></div>
           <nav class="admin-tabs" id="admin-tabs" aria-label="Dashboard sections"></nav>
           <div class="admin-sidebar-bottom"><span class="admin-online-dot"></span> Private management portal</div>
