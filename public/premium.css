@@ -804,3 +804,6 @@ body.crm-modal-body{overflow:hidden}
 .admin-app .crm-modal-close:hover{background:#f3f5f8}
 .admin-app #crm-detail.crm-modal-open .crm-profile-head{padding-right:80px}
 @media(max-width:650px){.admin-app #crm-detail.crm-modal-open{padding:0}.admin-app #crm-detail.crm-modal-open>.crm-detail{max-height:100dvh;min-height:100dvh;border-radius:0;padding:18px}.admin-app #crm-detail.crm-modal-open .crm-profile-head{padding-right:0;clear:both}}
+
+/* Narrow desktop management sidebar; preserve existing mobile drawer behavior. */
+@media(min-width:851px){.admin-app{grid-template-columns:208px minmax(0,1fr)}.admin-app .admin-sidebar{padding-left:9px;padding-right:9px}.admin-app .admin-brand{padding-left:7px;padding-right:7px}.admin-app .admin-tabs button{padding-left:9px;padding-right:8px;gap:9px}}
