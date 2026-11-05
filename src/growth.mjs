@@ -439,8 +439,9 @@ export function handleGrowthAPI(context) {
       analytics_notice: 'Aggregate page views only; includes repeat visits and bots. No visitor identifiers stored.'};
   }
   if (route === 'media-management') {
-    requirePermission(user, 'media.upload');
     if (method === 'GET') {
+      // Blog editors can browse existing uploads without being allowed to modify them.
+      if (!['media.upload','posts.create','posts.editOwn','posts.editAll','posts.publish'].some(permission => can(user, permission))) fail('No access to image library.', 403);
       const media = db.prepare(`SELECT m.id,m.path,m.alt,m.filename,m.user_id,m.created_at,l.archived_at,l.deleted_at
         FROM media m LEFT JOIN media_lifecycle l ON l.media_id=m.id ORDER BY m.created_at DESC LIMIT 1000`).all();
       // Usage counts power the gallery's Used/Unused filter; references remain
@@ -453,6 +454,7 @@ export function handleGrowthAPI(context) {
         (SELECT COUNT(*) FROM page_revisions WHERE instr(snapshot_json,?1)>0) AS n`);
       return media.map(item=>({...item,reference_count:countRefs.get(item.path)?.n||0}));
     }
+    requirePermission(user, 'media.upload');
     if (method !== 'POST') fail('Method not allowed.', 405);
     const media = db.prepare('SELECT * FROM media WHERE id=?').get(String(data.id || ''));
     if (!media) fail('Image not found.', 404);
