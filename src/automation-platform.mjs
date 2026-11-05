@@ -1,7 +1,8 @@
-import {createHash, createHmac, randomUUID, timingSafeEqual} from 'node:crypto';
+import {createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, timingSafeEqual} from 'node:crypto';
 import {existsSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {can, requirePermission} from './permissions.mjs';
+import {assertSensitiveAction} from './governance.mjs';
 
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const channels=['email','sms'];
@@ -54,6 +55,10 @@ export function migrateAutomationPlatform(db){
  CREATE TABLE IF NOT EXISTS integration_connections(
   provider TEXT PRIMARY KEY,label TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 0,
   environment TEXT NOT NULL DEFAULT 'sandbox',last_webhook_at INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS integration_secrets(
+  provider TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('credential','webhook')),
+  sealed_value TEXT NOT NULL,updated_at INTEGER NOT NULL,
+  PRIMARY KEY(provider,kind));
  CREATE TABLE IF NOT EXISTS integration_webhook_receipts(
   provider TEXT NOT NULL REFERENCES integration_connections(provider),event_id TEXT NOT NULL,body_hash TEXT NOT NULL,
   event_type TEXT NOT NULL,received_at INTEGER NOT NULL,PRIMARY KEY(provider,event_id));
@@ -265,18 +270,47 @@ function approveRun(db,user,data,now){
  });
 }
 
-function integrationSecret(config,provider,kind){
+function integrationKey(config){
+ const raw=config?.integrationEncryptionKey??process.env.INTEGRATION_ENCRYPTION_KEY;
+ return typeof raw==='string'&&/^[a-f0-9]{64}$/i.test(raw)?Buffer.from(raw,'hex'):null;
+}
+function sealIntegrationSecret(key,provider,kind,value){
+ const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,nonce);
+ cipher.setAAD(Buffer.from('fxmyride.integration.v1:'+provider+':'+kind));
+ const encrypted=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);
+ return JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),data:encrypted.toString('base64')});
+}
+function integrationSecret(db,config,provider,kind){
  const definition=providers[provider];if(!definition)return '';
  const configured=kind==='webhook'?config?.integrationWebhookSecrets?.[provider]:config?.integrationCredentials?.[provider];
- return typeof configured==='string'?configured:process.env[definition[kind]]||'';
+ const environment=typeof configured==='string'?configured:process.env[definition[kind]]||'';
+ if(environment)return environment;
+ const record=one(db,'SELECT sealed_value FROM integration_secrets WHERE provider=? AND kind=?',provider,kind),key=integrationKey(config);
+ if(!record||!key)return '';
+ try{
+  const packed=JSON.parse(record.sealed_value);
+  if(packed.version!==1||!/^[a-f0-9]{24}$/.test(packed.nonce)||!/^[a-f0-9]{32}$/.test(packed.tag))return '';
+  const decipher=createDecipheriv('aes-256-gcm',key,Buffer.from(packed.nonce,'hex'));
+  decipher.setAAD(Buffer.from('fxmyride.integration.v1:'+provider+':'+kind));
+  decipher.setAuthTag(Buffer.from(packed.tag,'hex'));
+  return Buffer.concat([decipher.update(Buffer.from(packed.data,'base64')),decipher.final()]).toString('utf8');
+ }catch{return '';}
 }
 function integrationState(db,config){
- const connections=rows(db,'SELECT * FROM integration_connections');
+ const connections=rows(db,'SELECT * FROM integration_connections'),stored=rows(db,'SELECT provider,kind FROM integration_secrets');
+ const vaultKeyConfigured=!!integrationKey(config);
  return Object.entries(providers).map(([provider,definition])=>{
   const saved=connections.find(item=>item.provider===provider);
+  const secretStatus=kind=>{
+   const configured=kind==='webhook'?config?.integrationWebhookSecrets?.[provider]:config?.integrationCredentials?.[provider];
+   const fromEnv=typeof configured==='string'?configured:process.env[definition[kind]]||'';
+   return fromEnv?'environment':stored.some(x=>x.provider===provider&&x.kind===kind)?'encrypted_vault':'missing';
+  };
+  const credentialSource=secretStatus('credential'),webhookSource=secretStatus('webhook');
   return {provider,name:definition.label,label:saved?.label||'',enabled:!!saved?.enabled,environment:saved?.environment||'sandbox',
-   credential_configured:!!integrationSecret(config,provider,'credential'),webhook_configured:!!integrationSecret(config,provider,'webhook'),
-   status:saved?.last_webhook_at?'webhook_verified':integrationSecret(config,provider,'credential')?'configuration_present':'unconfigured',
+   credential_configured:credentialSource!=='missing',webhook_configured:webhookSource!=='missing',
+   credential_source:credentialSource,webhook_source:webhookSource,vault_key_configured:vaultKeyConfigured,
+   status:saved?.last_webhook_at?'signed_gateway_event_recorded':credentialSource!=='missing'?'credentials_saved_not_connected':'setup_required',
    last_webhook_at:saved?.last_webhook_at||null,required_credential_env:definition.credential,required_webhook_env:definition.webhook,
    health_verified:false,delivery_enabled:false,verification_protocol:'fxmyride_hmac_v1',native_provider_signature_supported:false};
  });
@@ -289,7 +323,7 @@ function integrationState(db,config){
 export function verifyIntegrationWebhook(db,provider,{rawBody,timestamp,signature,now=Date.now()}={},config={}){
  if(!Object.hasOwn(providers,provider))fail('Integration not found.',404);
  const connection=one(db,'SELECT * FROM integration_connections WHERE provider=?',provider);
- const secret=integrationSecret(config,provider,'webhook');
+ const secret=integrationSecret(db,config,provider,'webhook');
  const log=(status,code)=>db.prepare('INSERT INTO integration_logs(id,provider,action,status,code,created_at) VALUES(?,?,?,?,?,?)').run(randomUUID(),provider,'webhook',status,code,now);
  if(!connection?.enabled||secret.length<32){log('rejected','not_configured');fail('Webhook verification is not configured.',503);}
  const body=Buffer.isBuffer(rawBody)?rawBody:Buffer.from(typeof rawBody==='string'?rawBody:'');
@@ -388,10 +422,32 @@ export function handleAutomationPlatformAPI({db,user,route,method,data={},query=
  if(route==='integrations'){
   if(method==='GET'){requirePermission(user,'integrations.view');return {connections:integrationState(db,config),logs:rows(db,'SELECT * FROM integration_logs ORDER BY created_at DESC LIMIT 200'),delivery_enabled:false};}
   requirePermission(user,'integrations.manage');if(method!=='POST')fail('Method not allowed.',405);
+  if(data.action==='secrets'){
+   const provider=String(data.provider||''),key=integrationKey(config);
+   if(!Object.hasOwn(providers,provider))fail('Choose an integration provider.');
+   if(!key)fail('Set INTEGRATION_ENCRYPTION_KEY on the server before storing API credentials.',503);
+   const allowed=['action','provider','credential','webhook_secret','remove_credential','remove_webhook','approval_password','approval_code'];
+   if(Object.keys(data).some(name=>!allowed.includes(name)))fail('Unsupported credential field.');
+   const credential=data.credential??'',webhook=data.webhook_secret??'';
+   if(typeof credential!=='string'||typeof webhook!=='string'||typeof data.remove_credential!=='undefined'&&typeof data.remove_credential!=='boolean'||typeof data.remove_webhook!=='undefined'&&typeof data.remove_webhook!=='boolean')fail('Check credential fields.');
+   if((credential&&credential.length<8)||(webhook&&webhook.length<32)||credential.length>8000||webhook.length>8000)fail('API credentials must be at least 8 characters and webhook keys at least 32 characters.');
+   if((credential&&data.remove_credential)||(webhook&&data.remove_webhook))fail('Choose to replace or remove a credential, not both.');
+   if(!credential&&!webhook&&!data.remove_credential&&!data.remove_webhook)fail('Enter a credential or choose a credential to remove.');
+   assertSensitiveAction(db,user,data,'integration.credential_update');
+   transact(db,()=>{
+    for(const [kind,value,remove] of [['credential',credential,data.remove_credential],['webhook',webhook,data.remove_webhook]]){
+     if(remove)db.prepare('DELETE FROM integration_secrets WHERE provider=? AND kind=?').run(provider,kind);
+     else if(value)db.prepare(`INSERT INTO integration_secrets(provider,kind,sealed_value,updated_at) VALUES(?,?,?,?)
+      ON CONFLICT(provider,kind) DO UPDATE SET sealed_value=excluded.sealed_value,updated_at=excluded.updated_at`).run(provider,kind,sealIntegrationSecret(key,provider,kind,value),now);
+    }
+    auditEvent(db,user,'integration.credentials_updated',provider,now);
+   });
+   return {ok:true,delivery_enabled:false,credentials_never_returned:true,connection:integrationState(db,config).find(row=>row.provider===provider)};
+  }
   if(data.action!=='save')fail('Unknown integration action.');
   const {provider,enabled,environment='sandbox'}=data,label=String(data.label||'').trim();
   if(!Object.hasOwn(providers,provider)||typeof enabled!=='boolean'||!['sandbox','live'].includes(environment)||label.length>100)fail('Check integration configuration.');
-  if(Object.keys(data).some(key=>!['action','provider','enabled','environment','label'].includes(key)))fail('Credentials must be configured privately on the server.');
+  if(Object.keys(data).some(key=>!['action','provider','enabled','environment','label'].includes(key)))fail('Credentials must be configured through the protected credentials action.');
   db.prepare(`INSERT INTO integration_connections(provider,label,enabled,environment,created_at,updated_at) VALUES(?,?,?,?,?,?)
    ON CONFLICT(provider) DO UPDATE SET label=excluded.label,enabled=excluded.enabled,environment=excluded.environment,updated_at=excluded.updated_at`).run(provider,label,enabled?1:0,environment,now,now);
   auditEvent(db,user,'integration.configuration_saved',provider,now);return {ok:true,delivery_enabled:false,connection:integrationState(db,config).find(row=>row.provider===provider)};
