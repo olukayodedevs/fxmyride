@@ -157,7 +157,7 @@
     {id:'stripe',name:'Stripe',kind:'Online payments',site:'https://stripe.com',hint:'Restricted API key and webhook signing secret'},
     {id:'calendar',name:'Calendar',kind:'Appointments',site:'https://calendar.google.com',hint:'Calendar provider and OAuth authorization'},
     {id:'accounting',name:'Accounting',kind:'Bookkeeping',site:'https://quickbooks.intuit.com',hint:'Choose an accounting provider and authorize access'},
-    {id:'square',name:'Square',kind:'In-person Tap to Pay',site:'https://squareup.com',hint:'Planned: Square POS handoff, transaction confirmation and job reconciliation',planned:true}
+    {id:'square',name:'Square',kind:'In-person Tap to Pay',site:'https://squareup.com',hint:'Square Point of Sale app handoff from a customer invoice',square:true}
    ];
 
  /* Integration centre: mobile-first provider selection */
@@ -171,7 +171,7 @@
     grid.querySelectorAll('button[data-provider]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.provider===id)));
     const r=byId.get(id),configured=!!r?.credential_configured;
     setup.innerHTML='<h3>'+E(p.name)+' setup</h3><p>'+E(p.hint)+'</p>'+
-      (p.planned?'<p><strong>Coming later:</strong> Square Tap to Pay is not installed. This screen does not process payments or activate NFC.</p>':
+      (p.square?'<p>Square POS app handoff is built into customer invoices and disabled by default. Create a Square developer application and register an HTTPS callback at <code>/square-pos-return</code>. Configure SQUARE_POS_APP_ID, SQUARE_POS_WEB_CALLBACK_URL and SQUARE_POS_HANDOFF_ENABLED=true on an HTTPS development/staging server.</p><p>Square POS does not offer Sandbox card testing. No automatic paid status or charges are triggered from this setup screen; verify any payment in Square before recording it.</p>':
       '<p><strong>Current state:</strong> '+E(r?.status||'Not configured')+'. Credential: '+(configured?'Present on server':'Not configured')+'. Webhook secret: '+(r?.webhook_configured?'Present':'Not configured')+'.</p><p>API secrets must be provisioned securely on the development server. A credential-entry or OAuth flow and live provider test are not installed yet; this page does not collect secrets.</p>')+
       '<p><a href="'+E(p.site)+'" target="_blank" rel="noopener noreferrer">Open '+E(p.name)+' provider website</a></p>';
    };
@@ -182,8 +182,8 @@
     const heading=document.createElement('div');heading.className='bm-provider-heading';heading.append(logo);
     const title=document.createElement('strong');title.textContent=p.name;heading.append(title);item.append(heading);
     const kind=document.createElement('p');kind.textContent=p.kind;item.append(kind);
-    const state=document.createElement('p');state.className='bm-provider-status';state.textContent=p.planned?'Coming later':ready?'Configured · adapter not verified':'Not connected';item.append(state);
-    const button=document.createElement('button');button.type='button';button.className='btn outline';button.dataset.provider=p.id;button.textContent=p.planned?'View plan':'View setup';button.onclick=()=>selectProvider(p.id);item.append(button);grid.append(item);
+    const state=document.createElement('p');state.className='bm-provider-status';state.textContent=p.square?'App handoff · setup required':ready?'Configured · adapter not verified':'Not connected';item.append(state);
+    const button=document.createElement('button');button.type='button';button.className='btn outline';button.dataset.provider=p.id;button.textContent='View setup';button.onclick=()=>selectProvider(p.id);item.append(button);grid.append(item);
    }
    panel.append(grid,setup);append(panel);selectProvider('resend');
    append(table('Recent webhook activity',d.logs||[],[['Provider','provider'],['Action','action'],['Result','status'],['Code','code'],['When',r=>date(r.created_at)]]));
