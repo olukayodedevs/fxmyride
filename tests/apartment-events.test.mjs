@@ -26,6 +26,16 @@ test('resident requests require consent but allow optional vehicle details',()=>
  assert.throws(()=>validateApartmentRequest({...payload,year:'invalid'}));
  assert.throws(()=>validateApartmentRequest({...payload,selection:'invalid'}));
 });
+test('Collegeview unit number is optional, but contact and consent remain required',()=>{
+ const minimal=validateApartmentRequest({...payload,unit:'',email:'',year:'',make:'',model:''});
+ assert.equal(minimal.unit,'');
+ const html=apartmentPage(eventFor(db,'cvc'),true);
+ assert.match(html,/Unit number <small>\(optional\)<\/small>/);
+ assert.doesNotMatch(html,/<input name="unit" maxlength="40" autocomplete="off" required>/);
+ assert.throws(()=>validateApartmentRequest({...payload,unit:'',slug:'another-apartment'}),/unit/i);
+ assert.throws(()=>validateApartmentRequest({...payload,unit:'',phone:''}));
+ assert.throws(()=>validateApartmentRequest({...payload,unit:'',consent:false}));
+});
 test('Collegeview short URL resolves while stored campaign slug remains unchanged',()=>{
  const viaShort=eventFor(db,'cvc'),viaLegacy=eventFor(db,'collegeview-commons');
  assert.deepEqual(viaShort,viaLegacy);
