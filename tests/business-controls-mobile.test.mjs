@@ -40,7 +40,7 @@ test('workspace tabs use the icon-led connected style from the approved referenc
  assert.match(css,/\.bm-category-switch button\[aria-pressed=true\]/);
  assert.match(css,/\.bm-category-switch button:focus-visible/);
  assert.match(page,/business-manager\.css\?v=20261105-icon-list/);
- assert.match(page,/business-manager\.js\?v=20261105-photo-gallery/);
+ assert.match(page,/business-manager\.js\?v=20261105-event-pages/);
 });
 test('all allowed business tools appear as accessible full-width icon rows',()=>{
  assert.match(js,/class="bm-tool-row"/);
