@@ -440,8 +440,19 @@ export function handleGrowthAPI(context) {
   }
   if (route === 'media-management') {
     requirePermission(user, 'media.upload');
-    if (method === 'GET') return db.prepare(`SELECT m.id,m.path,m.alt,m.filename,m.user_id,m.created_at,l.archived_at,l.deleted_at
-      FROM media m LEFT JOIN media_lifecycle l ON l.media_id=m.id ORDER BY m.created_at DESC LIMIT 1000`).all();
+    if (method === 'GET') {
+      const media = db.prepare(`SELECT m.id,m.path,m.alt,m.filename,m.user_id,m.created_at,l.archived_at,l.deleted_at
+        FROM media m LEFT JOIN media_lifecycle l ON l.media_id=m.id ORDER BY m.created_at DESC LIMIT 1000`).all();
+      // Usage counts power the gallery's Used/Unused filter; references remain
+      // protected server-side and are never removed without a second check.
+      const countRefs = db.prepare(`SELECT
+        (SELECT COUNT(*) FROM posts WHERE cover=?1 OR instr(body,?1)>0) +
+        (SELECT COUNT(*) FROM revisions WHERE instr(snapshot,?1)>0) +
+        (SELECT COUNT(*) FROM blog_autosaves WHERE instr(content_json,?1)>0) +
+        (SELECT COUNT(*) FROM managed_pages WHERE instr(content_json,?1)>0) +
+        (SELECT COUNT(*) FROM page_revisions WHERE instr(snapshot_json,?1)>0) AS n`);
+      return media.map(item=>({...item,reference_count:countRefs.get(item.path)?.n||0}));
+    }
     if (method !== 'POST') fail('Method not allowed.', 405);
     const media = db.prepare('SELECT * FROM media WHERE id=?').get(String(data.id || ''));
     if (!media) fail('Image not found.', 404);
