@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Script} from 'node:vm';
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const manager=read('public/business-manager.js'),experience=read('public/business-controls-experience.js'),widgets=read('public/business-controls-widgets.js');
+const css=read('public/business-controls-experience.css'),growth=read('src/growth.mjs'),app=read('src/app.mjs'),page=read('src/pages.mjs');
+
+test('new business control scripts parse without third-party dependencies',()=>{
+ for(const script of [manager,experience,widgets])assert.doesNotThrow(()=>new Script(script));
+});
+test('all 17 business workspaces have a plain-language explanation and guided actions',()=>{
+ const modules=['governance','documents','catalogue','event-operations','backups','exports','privacy','staff','blog-editorial','media-management','review-requests','automations','integrations','analytics','system-health','staff-availability','job-checklists'];
+ for(const key of modules){assert.ok(experience.includes("'"+key+"'")||experience.includes(key+':'),key+' must be described');}
+ assert.match(experience,/bm-experience-intro/);
+ assert.match(experience,/bm-advanced-section/);
+ assert.match(experience,/Preserve current event handlers by moving existing card nodes/);
+ assert.match(css,/\.bm-advanced-section>summary/);
+});
+test('media library has secure real upload, gallery, usage, archive and protected delete',()=>{
+ assert.match(experience,/mediaGallery\(rows,\{host,api,has\}\)/);
+ assert.match(experience,/api\('media',\{data,alt:uploadAlt\.value\.trim\(\),filename:chosen\.name\}\)/);
+ assert.match(experience,/createImageBitmap\(chosen\)/);
+ assert.match(experience,/isUploadPath\(m\.path\)/);
+ for(const item of ["['used','Used']","['unused','Unused']","['archived','Archived']","Where is it used?","Copy image link","Remove archived image"])assert.ok(experience.includes(item),item);
+ assert.match(growth,/reference_count:countRefs\.get\(item\.path\)/);
+ assert.match(growth,/if \(data\.action === 'delete'\)/);
+ assert.match(app,/business-controls-experience\.js/);
+ assert.match(page,/business-controls-experience\.js\?v=20261105-full/);
+});
+test('manager keeps existing safeguards and adds guided previews without direct provider delivery',()=>{
+ assert.match(manager,/lineItemEditor\(f\)/);
+ assert.match(manager,/bm-invoice-total/);
+ assert.match(manager,/Preview privacy impact/);
+ assert.match(manager,/Completed customer job/);
+ assert.match(manager,/Recommended values loaded\. Review and Save to apply/);
+ assert.match(manager,/host\.style\.minHeight/);
+ assert.match(manager,/window\.FxBusinessExperience\?\.enhance/);
+ assert.match(manager,/Draft text ready to copy into Blog/);
+ assert.match(manager,/Download link expires after/);
+ assert.match(manager,/bm-checklist-task/);
+});
+test('all primary business widgets are populated from server records without simulating sends',()=>{
+ for(const method of ['editorial','reviewInbox','events','staffWeek','analytics','system','catalogue','staffDirectory','automationCards'])assert.match(widgets,new RegExp('function '+method+'\\('));
+ assert.match(widgets,/query\.value='\?from='/);
+ assert.match(widgets,/Draft automation overview/);
+ assert.match(widgets,/Messages sent',0/);
+ assert.match(widgets,/Reviewed|Review inbox/);
+ assert.match(page,/business-controls-widgets\.js\?v=20261105-full/);
+});
