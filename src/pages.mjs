@@ -115,7 +115,7 @@ function shell(
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
   ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261105-mobile">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
-  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-photo-gallery"><script src="/business-manager.js?v=20261105-photo-gallery" defer></script><script src="/business-controls-experience.js?v=20261105-photo-gallery" defer></script><script src="/business-controls-widgets.js?v=20261105-full" defer></script><script src="/admin.js?v=20261105-photo-gallery" defer></script>':''}
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261105-event-pages" defer></script><script src="/business-controls-experience.js?v=20261105-event-pages" defer></script><script src="/business-controls-widgets.js?v=20261105-event-pages" defer></script><script src="/admin.js?v=20261105-event-pages" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
