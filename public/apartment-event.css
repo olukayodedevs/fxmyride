@@ -92,3 +92,10 @@
  .booking .submit{min-height:54px;padding:13px}
 }
 @media(max-width:350px){.resident-grid{grid-template-columns:1fr}.resident-grid .resident-unit{grid-column:1}.event-highlights{grid-template-columns:1fr}.field-grid{grid-template-columns:1fr}}
+
+
+.event-jump{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;margin-top:8px;border-radius:999px;background:#bd252d;color:#fff;font-weight:800;font-size:12px;text-decoration:none}
+.event-jump span{font-size:15px}
+.event-jump:focus-visible{outline:3px solid #182f4d;outline-offset:3px}
+#booking{scroll-margin-top:16px}
+@media(min-width:601px){.event-jump{display:none}}
