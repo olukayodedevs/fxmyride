@@ -139,3 +139,42 @@
  #bm-content .bm-gallery-grid{gap:7px}
 }
 @media(prefers-reduced-motion:reduce){#bm-content .bm-gallery-item{transition:none}}
+
+
+/* Action-first catalogue, staff roster, checklists and invoice builder. */
+#bm-content .bm-x-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 0}
+#bm-content .bm-x-service-card{display:grid;align-content:start;gap:10px;min-width:0;padding:16px;border-radius:12px;background:#fff;border:1px solid #e1e7ef}
+#bm-content .bm-x-service-card>strong{font-weight:780;color:#1e3049}
+#bm-content .bm-x-service-card>small{font-size:.78rem;color:#60738c}
+#bm-content .bm-x-service-card>p{font-size:.82rem;color:#5c6f85;line-height:1.5;margin:0}
+#bm-content .bm-x-service-card .bm-x-pill{justify-self:start}
+#bm-content .bm-x-service-card .bm-x-actions{margin-top:2px}
+#bm-content .bm-x-service-card .bm-x-actions .btn{white-space:normal;font-size:.79rem!important}
+#bm-content .bm-checklist-active{border:1px solid #dce4ed;background:#fff;border-radius:14px;padding:17px;margin:0 0 16px}
+#bm-content .bm-checklist-progress{display:grid;gap:11px;margin:0 0 16px}
+#bm-content .bm-checklist-progress h3{font-size:1.03rem;color:#1f3047;margin:0;letter-spacing:-.02em}
+#bm-content .bm-checklist-progress progress{display:block;width:100%;height:13px;accent-color:#1b8765;border-radius:999px}
+#bm-content .bm-checklist-items{display:grid;gap:8px}
+#bm-content .bm-checklist-task{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #e2e8f0;background:#fbfcfe;border-radius:10px;cursor:pointer}
+#bm-content .bm-checklist-task input{width:19px;height:19px;flex:none;accent-color:#187652}
+#bm-content .bm-checklist-task span{flex:1;font-size:.88rem;font-weight:700;color:#21344e;min-width:0}
+#bm-content .bm-checklist-task input:checked+span{text-decoration:line-through;color:#738099}
+#bm-content .bm-checklist-task small{font-size:.72rem;font-weight:700;color:#63748b}
+#bm-content .bm-save-confirmation{display:block;margin:8px 0 14px;padding:11px 13px;border:1px solid #b5e4ce;background:#effaf3;border-radius:9px;color:#0b6946;font-weight:750;font-size:.84rem}
+#bm-content .bm-line-editor{display:grid;gap:12px;min-width:0;grid-column:1/-1;padding:14px;background:#f7f9fc;border:1px solid #e0e7f0;border-radius:12px}
+#bm-content .bm-line-editor h3{font-size:1rem;font-weight:800;color:#20334e;margin:0}
+#bm-content .bm-line-editor p{font-size:.83rem;line-height:1.5;color:#64748b;margin:0}
+#bm-content .bm-invoice-lines{display:grid;gap:8px}
+#bm-content .bm-invoice-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(85px,.6fr) minmax(95px,1fr) auto;gap:8px;align-items:end;min-width:0}
+#bm-content .bm-invoice-line label{display:grid;gap:5px;font-weight:700;font-size:.77rem;color:#425773;min-width:0}
+#bm-content .bm-invoice-line input{width:100%;min-width:0;box-sizing:border-box;min-height:42px;padding:9px 8px;border:1px solid #cbd6e5;border-radius:8px;font-size:.86rem;background:white}
+#bm-content .bm-invoice-line button{min-height:42px!important;margin:0!important;padding:8px 10px!important}
+#bm-content .bm-invoice-total{display:block;font-weight:800;color:#20344e!important;background:#eaf0f9;border-radius:8px;padding:11px;line-height:1.5}
+@media(max-width:700px){
+ #bm-content .bm-x-service-grid{grid-template-columns:minmax(0,1fr)}
+ #bm-content .bm-checklist-task{gap:8px;padding:11px}
+ #bm-content .bm-checklist-task small{font-size:.68rem}
+ #bm-content .bm-invoice-line{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px;background:#fff;border:1px solid #e2e8f0;border-radius:9px}
+ #bm-content .bm-invoice-line label:first-child{grid-column:1/-1}
+ #bm-content .bm-invoice-line button{align-self:end}
+}
