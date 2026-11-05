@@ -88,15 +88,23 @@
     </div>
 
     <div id="tire-fields" hidden>
-      <label for="tire-service">Tire service needed</label>
-      <select id="tire-service" name="tire-service" disabled>
-        <option>Seasonal tire change</option>
-        <option>Tire mounting</option>
-        <option>Wheel balancing</option>
-        <option>Mounting and balancing</option>
-        <option>Flat tire / tire concern</option>
-        <option>Other / not sure</option>
+      <label for="tire-service">What type of tire service do you need?</label>
+      <select id="tire-service" name="tire-service" required disabled>
+        <option value="">Select a tire service</option>
+        <optgroup label="Tire change &amp; winter tires">
+          <option value="Seasonal on-rim swap">On-rim tire changeover — request pricing</option>
+          <option value="Seasonal off-rim swap">Off-rim tire changeover — request pricing</option>
+          <option value="New winter tires + installation">Purchase new winter tires + installation — request quote</option>
+          <option value="Not sure — please contact me">Not sure — please contact me</option>
+        </optgroup>
+        <optgroup label="Other tire services">
+          <option value="Tire mounting">Tire mounting</option>
+          <option value="Wheel balancing">Wheel balancing</option>
+          <option value="Mounting and balancing">Mounting and balancing</option>
+          <option value="Flat tire / tire concern">Flat tire / tire concern</option>
+        </optgroup>
       </select>
+      <p class="small">We’ll confirm availability and pricing before booking. The Collegeview resident offer applies only to its event.</p>
       <div class="form-pair">
         <div>
           <label for="tire-size">Tire size (optional)</label>
