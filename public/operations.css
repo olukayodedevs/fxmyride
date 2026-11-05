@@ -186,3 +186,34 @@
 
 /* Phase 2 batch 3: filter feedback */
 .phase2-count{font-size:13px;color:#52657a;margin:8px 0 12px}.phase2-filters input[type=search]{min-width:0}.ops-card .phase2-filters{margin-top:12px}@media(max-width:600px){.phase2-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.phase2-filters label{min-width:0}.phase2-filters button{grid-column:1/-1}}
+
+
+/* Mobile width containment and purpose-built calendar agenda — Nov 2026 */
+.admin-app .calendar-agenda{display:flex;flex-direction:column;gap:9px;min-width:0;max-width:100%;width:100%;border:0;background:transparent;box-shadow:none;overflow:visible}
+.admin-app .calendar-agenda-item{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid #e3e7ee;border-radius:13px;padding:13px;min-width:0;box-shadow:0 4px 14px #10182808}
+.admin-app .calendar-agenda-date{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f7e9ec;border-radius:10px;flex:0 0 55px;min-height:54px;color:#ad2531}
+.admin-app .calendar-agenda-date strong{font-size:19px;line-height:1.1}
+.admin-app .calendar-agenda-date small{font-size:11px;font-weight:750}
+.admin-app .calendar-agenda-info{min-width:0;display:grid;gap:4px}
+.admin-app .calendar-agenda-info strong{font-size:14px;overflow-wrap:anywhere;color:#202a37}
+.admin-app .calendar-agenda-info span{font-size:12px;line-height:1.35;color:#657284}
+.admin-app .calendar-agenda-empty{background:#fff;border:1px dashed #ccd4df;border-radius:13px;padding:24px 18px;font-size:14px;color:#596678;line-height:1.6}
+@media(max-width:850px){
+ body:has(.admin-app){overflow-x:hidden}
+ .admin-app{min-width:0;max-width:100%;width:100%;overflow-x:clip}
+ .admin-app .admin-workspace,.admin-app .admin-main,.admin-app #admin-panel{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+ .admin-app #admin-panel>*{min-width:0;max-width:100%;box-sizing:border-box}
+ .admin-app .table-wrap,.admin-app .ops-table-wrap{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .admin-app .panel,.admin-app .ops-card{min-width:0;max-width:100%;box-sizing:border-box}
+ .admin-app .calendar-grid{min-width:0!important;max-width:100%!important}
+ .admin-app #calendar-grid{overflow:visible!important}
+ .admin-app .calendar-agenda{display:flex!important}
+ .admin-app .calendar-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:13px}
+ .admin-app .calendar-toolbar strong{grid-column:1/-1;grid-row:1;order:initial;min-width:0;width:100%;font-size:17px;text-align:left}
+ .admin-app .calendar-toolbar .btn{width:100%;min-width:0;min-height:44px;padding:9px 5px;font-size:11px}
+ .admin-app .phase2-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px}
+ .admin-app .phase2-filters label{min-width:0}
+ .admin-app .phase2-filters label:first-child{grid-column:1/-1}
+ .admin-app #calendar-clear{grid-column:1/-1}
+}
+@media(max-width:360px){.admin-app .calendar-toolbar .btn{font-size:10px}}
