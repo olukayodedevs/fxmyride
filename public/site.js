@@ -95,10 +95,28 @@ const service=$('#service'),feedback=$('#feedback'),stepOne=$('#step-one'),stepT
 // Safari on local HTTP lacks crypto.randomUUID; getRandomValues is also supported there.
 const requestId=()=>{const c=globalThis.crypto;if(c?.randomUUID)return c.randomUUID();if(!c?.getRandomValues)throw Error('This browser cannot generate a secure request ID.');const bytes=new Uint8Array(16);c.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');};
 const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=requestId(),done=false;
-const sync=()=>{for(const [name,show] of [['vehicle',true],['tire',service.value==='Tire'],['oil',service.value==='Oil Change'],['battery',service.value==='Battery']]){const el=$('#'+name+'-fields');if(!el)continue;el.hidden=!show;el.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=!show);}window.refreshFxVehicleSearches?.();};
+const tireRequest=$('#tire-service'),tireOption=$('#rims'),tireOptionWrap=$('#tire-option-wrap');
+const syncTireOption=()=>{
+ if(!tireRequest||!tireOption||!tireOptionWrap)return;
+ const active=service.value==='Tire'&&tireRequest.value==='Seasonal tire change';
+ tireOptionWrap.hidden=!active;
+ tireOption.disabled=!active;
+ tireOption.required=active;
+ // Do not submit an old on/off-rim choice when a different service is selected.
+ if(!active)tireOption.value='';
+};
+const sync=()=>{for(const [name,show] of [['vehicle',true],['tire',service.value==='Tire'],['oil',service.value==='Oil Change'],['battery',service.value==='Battery']]){const el=$('#'+name+'-fields');if(!el)continue;el.hidden=!show;el.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=!show);}syncTireOption();window.refreshFxVehicleSearches?.();};
 const updateBookingCta=()=>{const label=service.value==='Tire'?'Book My Tire Service':service.value==='Oil Change'?'Book My Oil Change':service.value==='Battery'?'Get Battery Help':'Request My Service';if(submit)submit.textContent=label;};
+tireRequest?.addEventListener('change',syncTireOption);
 service.onchange=()=>{sync();updateBookingCta();};
-const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}const tireRequest=$('#tire-service');if(tireRequest&&params.has('request')){const requests={'Seasonal on-rim swap':'Seasonal on-rim swap','Seasonal off-rim swap':'Seasonal off-rim swap','Tire mounting and balancing':'Mounting and balancing','Wheel balancing':'Wheel balancing'};const requested=requests[params.get('request')];if(requested&&[...tireRequest.options].some(x=>x.value===requested)){tireRequest.value=requested;service.value='Tire';}const rims=$('#rims');if(rims&&params.get('request')==='Seasonal off-rim swap')rims.value='No — not on rims';else if(rims&&params.get('request')==='Seasonal on-rim swap')rims.value='Yes — on rims';}sync();updateBookingCta();
+const params=new URLSearchParams(location.search),pkg=$('#package');if(pkg&&params.has('package')&&[...pkg.options].some(x=>x.value===params.get('package'))){service.value='Oil Change';pkg.value=params.get('package');}
+if(tireRequest&&params.has('request')){
+ const requests={'Seasonal on-rim swap':'Seasonal tire change','Seasonal off-rim swap':'Seasonal tire change','New winter tires + installation':'Seasonal tire change','Not sure — please contact me':'Seasonal tire change','Tire mounting and balancing':'Mounting and balancing','Wheel balancing':'Wheel balancing'};
+ const request=params.get('request'),requested=requests[request];
+ if(requested&&[...tireRequest.options].some(x=>x.value===requested)){tireRequest.value=requested;service.value='Tire';}
+ if(tireOption&&['Seasonal on-rim swap','Seasonal off-rim swap','New winter tires + installation','Not sure — please contact me'].includes(request))tireOption.value=request;
+}
+sync();updateBookingCta();
 $('#name').maxLength=100;$('#phone').maxLength=30;$('#phone').pattern='[+()0-9 .-]{10,30}';
 const choice=$('#appointment-choice'),appointment=$('#appointment-fields'),date=$('#preferred-date');
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
