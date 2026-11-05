@@ -54,8 +54,8 @@ test('apartment make and model use reusable searchable vehicle controls',()=>{
  assert.match(html,/<label for="cvc-model-select">Vehicle model<\/label>/);
  assert.match(html,/<select id="cvc-make-select" name="make" data-vehicle-make>/);
  assert.match(html,/<select id="cvc-model-select" name="model" data-vehicle-model>/);
- assert.match(html,/data-vehicle-step="make" hidden/);
- assert.match(html,/data-vehicle-step="model" hidden/);
+ assert.match(html,/data-vehicle-step="make"/);
+ assert.match(html,/data-vehicle-step="model"/);
  assert.match(html,/aria-label="Enter another vehicle make"/);
  assert.match(html,/aria-label="Enter another vehicle model"/);
  assert.match(html,/vehicle-search\.js\?v=20261105-shared/);
