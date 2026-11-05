@@ -9,6 +9,45 @@
  const bool=(name,label,value=false)=>F(name,label,'boolean',[[false,'No'],[true,'Yes']],value);
  const approvals=()=>[F('approval_password','Your current password','password'),F('approval_code','Authenticator or recovery code')];
  const modules=[['governance','Settings centre','settings.edit'],['documents','Financial documents','documents.view'],['catalogue','Service catalogue','services.view'],['event-operations','Event operations','events.view'],['backups','Backups & recovery','backups.view'],['exports','Secure exports','data.export'],['privacy','Privacy requests','privacy.manage'],['staff','Staff roles & invitations','users.manage'],['blog-editorial','Editorial calendar','posts.create'],['media-management','Media library','media.upload'],['review-requests','Reviews & responses','reviews.request'],['automations','Automation centre','communications.view'],['integrations','Integration centre','integrations.view'],['analytics','Business analytics','reports.view'],['system-health','System health','system.view'],['staff-availability','Staff availability','dispatch.view'],['job-checklists','Job checklists','leads.view']];
+ const toolMeta={
+  'event-operations':['Appointments & Events','calendar'],
+  'job-checklists':['Jobs & Checklists','clipboard'],
+  'staff-availability':['Technicians & Availability','users'],
+  documents:['Invoices & Documents','file'],
+  catalogue:['Services & Pricing','tag'],
+  'review-requests':['Reviews & Responses','star'],
+  analytics:['Business Analytics','chart'],
+  governance:['Settings Centre','settings'],
+  staff:['Staff Roles & Invitations','users'],
+  'media-management':['Media Library','image'],
+  'blog-editorial':['Editorial Calendar','calendar'],
+  automations:['Automation Centre','workflow'],
+  integrations:['Integration Centre','plug'],
+  backups:['Backups & Recovery','database'],
+  exports:['Secure Exports','download'],
+  privacy:['Privacy Requests','lock'],
+  'system-health':['System Health','heart']
+ };
+ const toolOrder=['event-operations','job-checklists','staff-availability','documents','catalogue','review-requests','analytics','governance','staff','media-management','blog-editorial','automations','integrations','backups','exports','privacy','system-health'];
+ const iconPaths={
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/>',
+  clipboard:'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4h6V2H9zM9 14l2 2 4-4"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>',
+  tag:'<path d="M20.5 13.5 13 21 2 10V2h8l10.5 10.5a1.4 1.4 0 0 1 0 2z"/><circle cx="7" cy="7" r="1"/>',
+  star:'<path d="m12 2 3.1 6.3 7 .9-5.1 5 .9 7-5.9-3.1L6.1 21l1-7-5.1-5 7-.9z"/>',
+  chart:'<path d="M3 3v18h18M8 17v-5M13 17V8M18 17V5"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15 21 17l-4 4-2-1.6-2 .6-.9 2.1H9.9L9 20l-2-.6L5 21l-3-4 1.6-2-.6-2L1 12V10l2-1 .6-2L2 5l3-3 2 1.6 2-.6L10 1h4l1 2 2 .6L19 2l3 3-1.6 2 .6 2 2 1v2l-2 1z"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  workflow:'<rect x="2" y="3" width="7" height="6" rx="1"/><rect x="15" y="15" width="7" height="6" rx="1"/><path d="M9 6h5a4 4 0 0 1 4 4v5M5 9v7h10"/>',
+  plug:'<path d="M12 22v-7M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0z"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+  download:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',
+  lock:'<rect x="4" y="11" width="16" height="11" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/>',
+  heart:'<path d="M3 12h4l3-6 4 12 3-6h4"/>',
+  wrench:'<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4l-5.1 5.1a2 2 0 0 0 2.8 2.8l5.1-5.1a5 5 0 0 0 6.4-6.4L14 12l-3-3z"/>'
+ };
+ const icon=name=>'<svg class="bm-line-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[name]||iconPaths.file)+'</svg>';
  let context,active='';
  function field(f){const value=f.value??'',required=f.required?' required':'';let control;
   if(f.options)control='<select name="'+E(f.name)+'"'+required+'>'+f.options.map(o=>{const [v,l]=Array.isArray(o)?o:[o,pretty(o)];return '<option value="'+E(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+E(l)+'</option>';}).join('')+'</select>';
@@ -36,23 +75,50 @@
  function outputLink(result,feedback){const path=result.path||('/staff-invitation/'+result.token);const link=document.createElement('a');link.href=path;link.textContent=new URL(path,location.origin).href;feedback.textContent='Link created. No message was sent. Copy it before leaving: ';feedback.append(link);}
  async function preferences(host,data,api,has){host.replaceChildren();const note=document.createElement('p');note.textContent=data.notice||'Each setting shows whether it changes operations or is a saved default.';host.append(note);for(const [group,values] of Object.entries(data.preferences)){const defs=data.definitions[group],section=card(pretty(group));const fields=Object.entries(values).map(([name,value])=>{const d=defs[name];return F(name,d.label+(d.enforcement==='enforced'?' · Active rule':' · Saved default'),d.type==='number'?'number':d.type==='boolean'?'boolean':d.pattern==='time'?'time':d.pattern==='email'?'email':'text',d.choices?.map(v=>[v,typeof v==='boolean'?(v?'Yes':'No'):v]),value);});if(group==='security')fields.push(...approvals());const f=document.createElement('form');f.className='bm-form';f.innerHTML=fields.map(field).join('')+(has('settings.edit')?'<div class="bm-actions"><button class="btn">Save '+E(pretty(group))+'</button><button type="reset" class="btn outline">Cancel changes</button></div>':'')+'<p role="status" class="bm-feedback"></p>';section.append(f);f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();f.oninput=()=>{f.dataset.dirty=String(new URLSearchParams(new FormData(f)).toString()!==f.dataset.snapshot);};f.onreset=()=>delete f.dataset.dirty;f.onsubmit=async e=>{e.preventDefault();const status=f.querySelector('[role=status]'),button=f.querySelector('button'),all=read(f,fields),{approval_password,approval_code,...values}=all;button.disabled=true;try{await api('admin/business-preferences',{group,values,approval_password,approval_code});delete f.dataset.dirty;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();status.textContent='Settings saved.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};host.append(section);}}
  function confirmLeave(){return new Promise(resolve=>{const dialog=document.createElement('dialog');dialog.className='bm-leave-dialog';dialog.setAttribute('aria-labelledby','bm-leave-title');dialog.innerHTML='<div class="bm-leave-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div><h2 id="bm-leave-title">Unsaved changes</h2><p>You have edits that haven’t been saved. Would you like to keep working or discard them?</p><div class="bm-leave-actions"><button type="button" data-keep>Continue editing</button><button type="button" data-leave>Discard changes</button></div>';document.body.append(dialog);let finished=false;const done=value=>{if(finished)return;finished=true;dialog.close();dialog.remove();resolve(value);};dialog.querySelector('[data-keep]').onclick=()=>done(false);dialog.querySelector('[data-leave]').onclick=()=>done(true);dialog.addEventListener('cancel',e=>{e.preventDefault();done(false);});dialog.showModal();dialog.querySelector('[data-keep]').focus();});}
+ function revealBusinessContent(host){
+  if(!host?.isConnected)return;
+  const jump=()=>{if(!host.isConnected)return;const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;host.scrollIntoView({behavior:reduced?'auto':'smooth',block:'start',inline:'nearest'});};
+  // Wait for async tool data and browser layout before scrolling; never scroll to Loading.
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(jump));else jump();
+ }
+ const addSectionHeader=(host,name)=>{
+  const meta=toolMeta[name];if(!meta)return;
+  const heading=document.createElement('header');heading.className='bm-selected-heading';
+  heading.innerHTML='<span class="bm-selected-icon">'+icon(meta[1])+'</span><span><span class="bm-selected-kicker">Business Controls</span><h2>'+E(meta[0])+'</h2></span>';
+  host.prepend(heading);
+ };
  let navigating=false;
  async function show(name,{force=false,scroll=true}={}){
   if(navigating)return;
-  if(active===name&&!force)return;
   const host=document.querySelector('#bm-content');
+  if(active===name&&!force){if(scroll)revealBusinessContent(host);return;}
   const dirty=[...host.querySelectorAll('form[data-dirty="true"]')].some(f=>f.dataset.snapshot!==new URLSearchParams(new FormData(f)).toString());
   if(dirty&&!(await confirmLeave()))return;
   navigating=true;active=name;
   document.querySelectorAll('.bm-navigation [data-bm-section]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.bmSection===name)));
   host.innerHTML='<p role="status">Loading…</p>';
-  if(scroll){host.scrollIntoView({behavior:'smooth',block:'start'});}
   try{await render(name,host);}
   catch(error){host.innerHTML='<section class="panel"><p role="alert">'+E(error.message)+'</p><button type="button" id="bm-retry" class="btn">Try again</button></section>';host.querySelector('#bm-retry').onclick=()=>show(name,{force:true,scroll:false});}
-  finally{navigating=false;}
+  finally{addSectionHeader(host,name);navigating=false;if(scroll)revealBusinessContent(host);}
  }
  async function render(name,host){const api=(route,data)=>context.api('admin/'+route,data);host.replaceChildren();
   if(name==='governance'){const d=await api(name);await preferences(host,d,context.api,context.has);host.append(table('Configuration history',d.history,[['Section','group_name'],['Changed',r=>date(r.created_at)]]));return;}
+  if(name==='job-checklists'){
+   host.append(form('Open a job checklist','job-checklists',[F('work_order_id','Work order ID')],v=>v,null));
+   const f=host.querySelector('form');
+   f.onsubmit=async e=>{
+    e.preventDefault();const id=f.elements.work_order_id.value;
+    try{
+     const d=await context.api('admin/job-checklists?work_order_id='+encodeURIComponent(id));
+     host.replaceChildren(
+      table('Checklist',d.items,[['Task','label'],['Required',r=>r.required?'Yes':'No'],['Completed',r=>r.completed?'Yes':'No']]),
+      form('Add a checklist item','job-checklists',[F('label','Task'),bool('required','Required',true)],v=>({action:'add',work_order_id:id,...v}),'leads.edit',(r,status)=>{status.textContent='Saved. Reopen this checklist to refresh.';}),
+      form('Update completion','job-checklists',[F('id','Item','text',options(d.items,'label')),bool('completed','Completed')],v=>({action:'complete',work_order_id:id,...v}),'leads.edit',(r,status)=>{status.textContent='Saved. Reopen this checklist to refresh.';}));
+     addSectionHeader(host,'job-checklists');revealBusinessContent(host);
+    }catch(err){context.msg(err.message);}
+   };
+   return;
+  }
   const d=await api(name==='staff'?'roles':name);
   const append=(...nodes)=>host.append(...nodes);
   if(name==='documents'){
