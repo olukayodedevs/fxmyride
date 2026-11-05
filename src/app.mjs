@@ -73,7 +73,7 @@ if(route==='/api/apartment-requests'&&req.method==='POST'){
  const existing=db.prepare('SELECT id,status FROM leads WHERE id=?').get(d.id);
  if(existing)return send(res,200,{ok:true,reference:d.id});
  const recent=db.prepare("SELECT details FROM leads WHERE service='Tire' AND phone=? AND created_at>?").all(d.phone,Date.now()-10*60*1000);
- if(recent.some(row=>{try{const details=JSON.parse(row.details);return details['apartment-slug']===event.slug&&details.unit===d.unit;}catch{return false;}}))return send(res,409,{error:'We recently received a request from this phone and unit. Please contact us if you need to change it.'});
+ if(recent.some(row=>{try{const details=JSON.parse(row.details);return details['apartment-slug']===event.slug&&details.unit===d.unit;}catch{return false;}}))return send(res,409,{error:'We recently received a request from this phone number for this resident service. Please contact us if you need to change it.'});
  const choices={'on-rim':'On-rim changeover (4 tires)','off-rim':'Off-rim changeover — quote required','new-tires':'New winter tires + installation — quote required','unsure':'Not sure — contact requested'};
  const details={'apartment':event.name,'apartment-slug':event.slug,'event-date':event.serviceDate,'resident-price':event.price,'unit':d.unit,'vehicle-year':d.year,'vehicle-make':d.make,'vehicle-model':d.model,'tire-service':choices[d.choice],'tire-size':d.tireSize,'preferred-time':d.preference,'notes':d.notes,'request-type':'Apartment event — not confirmed'};
  const notification=externalActions&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM?'pending':'not_configured';
