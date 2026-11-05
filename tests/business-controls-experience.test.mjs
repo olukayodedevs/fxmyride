@@ -63,6 +63,11 @@ test('Blog and Media Library share one real thumbnail gallery with upload and in
  assert.match(blog,/window\.FxBusinessExperience\.openMediaLibrary/);
  assert.match(blog,/onInsert:addToArticle/);
  assert.match(blog,/onCover:useCover/);
+ assert.match(blog,/id="blog-cover-photo"/);
+ assert.match(blog,/id="blog-cover-state"/);
+ assert.match(blog,/paintCover\(\)/);
+ assert.match(blog,/Advanced cover path and description/);
+ assert.match(css,/\.blog-cover-visual/);
  assert.match(blog,/editor\.dispatchEvent\(new Event\('input'/);
  assert.match(blog,/form\.elements\.cover\.dispatchEvent\(new Event\('input'/);
  assert.match(experience,/function mediaGallery\(rows,\{host,api,has,onInsert,onCover\}=\{\}\)/);
