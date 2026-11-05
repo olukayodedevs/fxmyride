@@ -14,7 +14,7 @@ test('shared booking forms separate general tire services from changeover and pu
  assert.doesNotMatch(first,/Seasonal on-rim swap|Seasonal off-rim swap|New winter tires \+ installation/);
  assert.match(markup,/<div id="tire-option-wrap" hidden>/);
  assert.match(markup,/<label for="rims">Which tire option do you need\?<\/label>/);
- assert.deepEqual([...second.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]),[
+ assert.deepEqual([...second.matchAll(/<option value="([^"]*)">/g)].map(x=>x[1]),[
   '','Seasonal on-rim swap','Seasonal off-rim swap','New winter tires + installation','Not sure — please contact me'
  ]);
  assert.doesNotMatch(markup,/\$39\.99/,'CVC-specific discounted price must not leak into public bookings');
