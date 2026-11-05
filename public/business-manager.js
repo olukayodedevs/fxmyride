@@ -102,7 +102,7 @@
   host.innerHTML='<p role="status">Loading…</p>';
   try{await render(name,host);}
   catch(error){host.innerHTML='<section class="panel"><p role="alert">'+E(error.message)+'</p><button type="button" id="bm-retry" class="btn">Try again</button></section>';host.querySelector('#bm-retry').onclick=()=>show(name,{force:true,scroll:false});}
-  finally{host.style.minHeight='';addSectionHeader(host,name);navigating=false;const pending=pendingTool;pendingTool=null;if(pending)void show(pending.name,pending);else if(scroll)revealBusinessContent(host);}
+  finally{host.style.minHeight='';addSectionHeader(host,name);window.FxBusinessExperience?.enhance?.(name,host);navigating=false;const pending=pendingTool;pendingTool=null;if(pending)void show(pending.name,pending);else if(scroll)revealBusinessContent(host);}
  }
  async function render(name,host){const api=(route,data)=>context.api('admin/'+route,data);host.replaceChildren();
   if(name==='governance'){const d=await api(name);await preferences(host,d,context.api,context.has);host.append(table('Configuration history',d.history,[['Section','group_name'],['Changed',r=>date(r.created_at)]]));return;}
@@ -122,7 +122,7 @@
    };
    return;
   }
-  const d=await api(name==='staff'?'roles':name);
+  const dataRoute=name==='staff'?'roles':name==='analytics'?'analytics'+(window.FxBusinessWidgets?.analyticsQuery.value||''):name;const d=await api(dataRoute);
   const append=(...nodes)=>host.append(...nodes);
   if(name==='documents'){
    notice(d.retention.finalized_policy);append(table('Invoice documents',d.documents,[['Number',r=>r.invoice_number||r.id.slice(0,8)],['State','status'],['Total',r=>money(r.total_cents)],['Issued',r=>date(r.issued_at)],['Legal holds','legal_holds']]));
@@ -146,7 +146,7 @@
    append(table('Price history',d.prices,[['Service','service_id'],['Labour',r=>money(r.labour_cents)],['Materials',r=>money(r.materials_cents)],['Effective',r=>date(r.effective_from)]]));return;
   }
   if(name==='event-operations'){
-   append(table('Service days',d.events,[['Building','name'],['Date','serviceDate'],['Requests','registered'],['Waitlisted','waitlisted'],['State','status']]),table('Resident requests',d.registrations,[['Resident','name'],['Unit','unit'],['Status','status'],['Service','selection']]));const residents=options(d.registrations.map(r=>({...r,name:(r.name||r.unit)+' · '+r.status})));
+   window.FxBusinessWidgets?.events?.(d,{host});append(table('Service days',d.events,[['Building','name'],['Date','serviceDate'],['Requests','registered'],['Waitlisted','waitlisted'],['State','status']]),table('Resident requests',d.registrations,[['Resident','name'],['Unit','unit'],['Status','status'],['Service','selection']]));const residents=options(d.registrations.map(r=>({...r,name:(r.name||r.unit)+' · '+r.status})));
    append(form('Add a service day',name,[F('name','Building'),F('slug','Page identifier'),F('serviceDate','Service date','date'),F('deadline','Request deadline','date'),F('price','On-rim price (CAD)','money'),F('capacity','Request capacity (0 = unlimited)','number',null,0),bool('open','Accept requests'),bool('waitlist_enabled','Enable waitlist')],v=>{const {waitlist_enabled,price,...event}=v;return {action:'save_event',event:{...event,price:price/100},waitlist_enabled};},'events.manage'));
    // Batch C: expose existing event operations APIs without duplicating backend workflows.
    append(table('Event templates',d.templates,[['Template','name'],['Capacity',r=>r.config.capacity??'—'],['Resident price',r=>r.config.price??'—']]));
@@ -213,15 +213,15 @@
   if(name==='blog-editorial'||name==='media-management'){
    if(name==='media-management'){
     if(!context.has('media.upload')){notice('Media management requires upload permission.');return;}
-    const media=await api('media-management');append(table('Media library',media,[['Filename','filename'],['Alt text','alt'],['Archived',r=>r.archived_at?'Yes':'No'],['Deleted',r=>r.deleted_at?'Yes':'No']]));
+    const media=d;window.FxBusinessExperience?.mediaGallery?.(media,{host,api,has:context.has});append(table('Media library',media,[['Filename','filename'],['Alt text','alt'],['Archived',r=>r.archived_at?'Yes':'No'],['Deleted',r=>r.deleted_at?'Yes':'No']]));
     const available=options(media.filter(r=>!r.deleted_at),'filename');
     append(form('Edit image description','media-management',[F('id','Image','text',available),F('alt','Accessible image description','textarea')],v=>({action:'update_alt',...v}),'media.upload'));
     append(form('Archive or restore','media-management',[F('id','Image','text',available),F('action','Action','text',['archive','restore'])],v=>v,'media.upload'));
     append(form('Check references','media-management',[F('id','Image','text',available)],v=>({action:'references',...v}),'media.upload',(result,status)=>{status.textContent=result.references.length?'Used by: '+result.references.map(r=>r.kind+' '+r.id).join(', '):'No references found. Archive before removal.';}));
     if(context.has('media.delete'))append(form('Remove unused archived image','media-management',[F('id','Archived image','text',options(media.filter(r=>r.archived_at&&!r.deleted_at),'filename')),bool('confirm','Confirm protected removal')],v=>({action:'delete',...v}),'media.delete'));
-    notice('Upload new images from the Blog editor. Referenced images cannot be removed.');return;
+    notice('Use the gallery above to upload, preview, describe or archive images. References are checked before protected removal.');return;
    }
-   append(table('Editorial calendar',d.calendar,[['Title','title'],['Workflow','workflow'],['Published',r=>r.published?'Yes':'No'],['Scheduled',r=>date(r.publish_at)],['Updated',r=>date(r.updated_at)]]));const posts=d.calendar;
+   window.FxBusinessWidgets?.editorial?.(d,{host});append(table('Editorial calendar',d.calendar,[['Title','title'],['Workflow','workflow'],['Published',r=>r.published?'Yes':'No'],['Scheduled',r=>date(r.publish_at)],['Updated',r=>date(r.updated_at)]]));const posts=d.calendar;
    append(form('Editorial decision',name,[F('id','Article','text',options(posts,'title')),F('action','Decision','text',['approve','unpublish','submit'])],v=>({...v,version:posts.find(p=>p.id===v.id)?.version}),'posts.publish'));
    append(table('Recoverable autosaves',d.autosaves,[['Article','post_id'],['Draft key','draft_key'],['Base version','base_version'],['Saved',r=>date(r.saved_at)]]));
    const recovery=card('Recover an autosaved draft','Recovery is a preview only. Copy the content into the Blog editor; it will not overwrite the published article.');
@@ -237,7 +237,7 @@
   }
   if(name==='review-requests'){
    notice('Review links require a completed customer job and permission. Nothing is sent automatically.');append(table('Review invitations',d.requests,[['Job','work_order_title'],['Created',r=>date(r.created_at)],['Expires',r=>date(r.expires_at)],['Submitted',r=>r.submitted_review_id?'Yes':'No']]));append(form('Create a verified review link',name,[F('work_order_id','Completed work order ID'),bool('consent','Permission to request feedback'),F('expires_days','Expires after days','number',null,30)],v=>({action:'create',...v}),'reviews.request',outputLink));
-   if(context.has('reviews.manage')||context.has('reviews.respond')){const reviews=await api('reviews'),items=options(reviews.map(r=>({...r,name:r.name+' · '+r.rating+'/5 · '+r.moderation})));
+   if(context.has('reviews.manage')||context.has('reviews.respond')){const reviews=await api('reviews'),items=options(reviews.map(r=>({...r,name:r.name+' · '+r.rating+'/5 · '+r.moderation})));window.FxBusinessWidgets?.reviewInbox?.(reviews,{host,has:context.has});
     append(table('Review moderation queue',reviews,[['Customer','name'],['Rating','rating'],['State','moderation'],['Verified',r=>r.verified?'Yes':'No'],['Consent',r=>r.consent?'Yes':'No'],['Published',r=>r.published?'Yes':'No']]));
     append(form('Moderate a review','reviews',[F('id','Review','text',items),F('moderation','Decision','text',['approved','pending','rejected','spam']),F('note','Internal moderation note','textarea')],v=>({action:'moderate',...v}),'reviews.manage'));
     if(context.has('reviews.respond'))append(form('Business response','reviews',[F('id','Review','text',items),F('response','Public response','textarea'),bool('published','Publish response')],v=>({action:'response',...v}),'reviews.respond'));
@@ -307,9 +307,11 @@
    return;
   }
   if(name==='analytics'){
+   window.FxBusinessWidgets?.analytics?.(d,{host,query:window.FxBusinessWidgets.analyticsQuery,refresh:()=>show('analytics',{force:true,scroll:false})});
    append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');return;
   }
   if(name==='system-health'){
+   window.FxBusinessWidgets?.system?.(d,{host});
    const hero=document.createElement('section');hero.className='bm-feature-hero';hero.innerHTML='<p class="bm-feature-eyebrow">Operations</p><h2>System health</h2><p>Diagnostics for the environment you are currently using. A healthy development database does not prove the live website has passed production checks.</p>';append(hero);
    const stats=document.createElement('div');stats.className='bm-stat-grid';
    const errorCount=(d.errors_last_24h||[]).reduce((n,r)=>n+Number(r.count||0),0);
@@ -324,6 +326,7 @@
    return;
   }
   if(name==='staff-availability'){
+   window.FxBusinessWidgets?.staffWeek?.(d,{host});
    append(table('Availability',d.availability,[['Staff','name'],['Type','kind'],['From',r=>date(r.start_at)],['To',r=>date(r.end_at)]]),form('Add availability',name,[F('user_id','Staff member','text',options(d.staff)),F('kind','Type','text',['available','unavailable']),F('start_at','From','datetime-local'),F('end_at','To','datetime-local'),F('notes','Notes')],v=>({action:'save',...v}),'dispatch.manage'));return;
   }
  }
