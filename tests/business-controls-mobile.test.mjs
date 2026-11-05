@@ -56,6 +56,8 @@ test('tool navigation scrolls after content render, including repeat clicks and 
  const show=js.slice(js.indexOf('async function show('),js.indexOf('async function render('));
  assert.ok(show.indexOf('await render(name,host)')<show.lastIndexOf('if(scroll)revealBusinessContent(host)'));
  assert.match(show,/if\(active===name&&!force\)\{if\(scroll\)revealBusinessContent\(host\);return;\}/);
+ assert.match(show,/if\(navigating\)\{pendingTool=\{name,force,scroll\};return;\}/);
+ assert.match(show,/if\(pending\)void show\(pending.name,pending\)/);
  assert.doesNotMatch(show,/host\.scrollIntoView/);
  assert.match(show,/host\.style\.minHeight=previousHeight\+'px'/);
  assert.match(show,/finally\{host\.style\.minHeight=''/);
