@@ -1,3 +1,4 @@
+import {buildSquarePosLinks} from './square-pos.mjs';
 import {actionPage} from './action-pages.mjs';
 import {platformMethods} from './platform.mjs';
 import {getInvoiceDocument,getCreditNoteDocument} from './financial-documents.mjs';
@@ -86,7 +87,30 @@ if(route==='/api/apartment-requests'&&req.method==='POST'){
  return send(res,201,{ok:true,reference:d.id,registration_id:registration.id,status:registration.status,appointment_confirmed:false});
 }
 if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(ip),20,3600))return send(res,429,{error:'Rate limit.'});const d=await readJson(req);if(d.event==='phone_click')metric('phone_clicks');return send(res,200,{ok:true});}
+if(route==='/square-pos-return'&&req.method==='GET'){
+ return send(res,200,'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Square return · FxMyRide</title></head><body style="font:16px system-ui;max-width:34rem;margin:5rem auto;padding:1.25rem"><h1>Returned from Square</h1><p>Do not assume payment is complete from this return page. Verify the transaction in Square before recording a payment in FxMyRide.</p><p>For canceled or offline payments, check their final status in Square.</p><p><a href="/admin">Return to FxMyRide dashboard</a></p></body></html>','text/html',{'Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none' "});
+}
 const user=currentUser(db,req,config.sessionSecret);
+if(route==='/api/admin/square-pos'&&req.method==='GET'){
+ if(!user)return send(res,401,{error:'Please sign in again.'});
+ if(!can(user,'finance.view'))return send(res,403,{error:'You do not have access to invoices.'});
+ const invoiceId=url.searchParams.get('invoice_id');
+ if(!invoiceId||!/^[a-f0-9-]{36}$/i.test(invoiceId))return send(res,400,{error:'Choose a valid invoice.'});
+ const invoice=db.prepare('SELECT id,work_order_id,total_cents,status,currency FROM invoices WHERE id=?').get(invoiceId);
+ if(!invoice||invoice.status==='void')return send(res,404,{error:'Choose an active invoice.'});
+ if(!canAccessWorkOrder(db,user,invoice.work_order_id))return send(res,403,{error:'Invoice is outside your assigned work.'});
+ const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM payment_records WHERE invoice_id=? AND status='received'").get(invoice.id).amount;
+ const outstanding=invoice.total_cents-paid;
+ if(!Number.isSafeInteger(outstanding)||outstanding<=0||invoice.currency!=='CAD')return send(res,409,{error:'There is no eligible CAD balance to collect.'});
+ if(process.env.SQUARE_POS_HANDOFF_ENABLED!=='true')return send(res,200,{available:false,reason:'Square handoff is off by default. Configure a Square POS application ID and registered HTTPS callback before enabling.'});
+ if(!config.url.startsWith('https://'))return send(res,200,{available:false,reason:'Square handoff needs an HTTPS development or staging site. Your local Wi-Fi HTTP address cannot be the registered Square callback.'});
+ const callbackUrl=process.env.SQUARE_POS_WEB_CALLBACK_URL||'';
+ let links;
+ try{if(new URL(callbackUrl).origin!==new URL(config.url).origin)throw Error('Square callback origin must match SITE_URL.');links=buildSquarePosLinks({clientId:process.env.SQUARE_POS_APP_ID||'',callbackUrl,amountCents:outstanding,invoiceId:invoice.id});}
+ catch(error){return send(res,200,{available:false,reason:error.message});}
+ return send(res,200,{available:true,amount_cents:outstanding,currency:'CAD',...links,warning:'Square app opens on this phone. Return does not verify payment; check Square before recording it.'});
+}
+
 if(route==='/api/admin/credit-note-pdf'&&req.method==='GET'){
  if(!user)return send(res,401,{error:'Please sign in again.'});
  if(!can(user,'finance.view')||!can(user,'documents.view'))return send(res,403,{error:'Permission denied.'});
