@@ -64,7 +64,9 @@ test('tool navigation scrolls after content render, including repeat clicks and 
  assert.match(js,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(jump\)\)/);
  assert.match(js,/scrollIntoView\(\{behavior:reduced\?'auto':'smooth',block:'start',inline:'nearest'\}\)/);
  assert.match(js,/if\(name==='job-checklists'\)/);
- assert.match(js,/addSectionHeader\(host,'job-checklists'\);revealBusinessContent\(host\)/);
+ assert.match(js,/addSectionHeader\(host,'job-checklists'\)/);
+ assert.match(js,/window\.FxBusinessExperience\?\.enhance\?\.\('job-checklists',host\)/);
+ assert.match(js,/revealBusinessContent\(host\)/);
  assert.match(css,/#bm-content\{scroll-margin-top:22px/);
 });
 test('system health reports observed environment without claiming production acceptance',()=>{
