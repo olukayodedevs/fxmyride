@@ -131,3 +131,30 @@
  .booking .time-choices label span{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.booking .time-choices label span{transition:none}}
+
+
+/* CVC searchable vehicle make/model; native dropdowns remain the fallback. */
+.vehicle-details .cvc-search-enhanced>select[data-vehicle-make],
+.vehicle-details .cvc-search-enhanced>select[data-vehicle-model]{display:none!important}
+.vehicle-details .cvc-combo{position:relative;min-width:0;width:100%}
+.vehicle-details .cvc-combo>input[type=search]{width:100%;min-width:0;min-height:48px;margin-top:7px!important;padding:11px 37px 11px 12px!important;background:#fff!important;border:1px solid #cbd4df!important;border-radius:11px!important;font-size:16px!important;box-shadow:0 1px 3px #15223809}
+.vehicle-details .cvc-combo>input[type=search]:focus{outline:2px solid #bd252d;outline-offset:1px;border-color:#bd252d!important}
+.vehicle-details .cvc-combo::after{content:"⌕";position:absolute;right:12px;top:18px;color:#798492;font-size:22px;line-height:1;pointer-events:none}
+.vehicle-details .cvc-combo-options{position:absolute;z-index:50;top:calc(100% + 5px);left:0;width:100%;min-width:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #d9dfe8;border-radius:12px;background:#fff;box-shadow:0 14px 36px #12213929;padding:5px;box-sizing:border-box}
+.vehicle-details .cvc-combo-options[hidden]{display:none!important}
+.vehicle-details .cvc-combo-option{display:block;text-align:left;width:100%;min-height:44px;padding:10px 11px;margin:0;border:0;border-radius:8px;background:transparent;color:#263446;font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+.vehicle-details .cvc-combo-option:hover,
+.vehicle-details .cvc-combo-option.is-active{background:#fcecee;color:#a01e29}
+.vehicle-details .cvc-combo-option[aria-selected=true]{font-weight:800}
+.vehicle-details .cvc-combo-hint{font-size:12px;line-height:1.45;margin:6px 8px;color:#64748b}
+.vehicle-details .cvc-search-enhanced>label{display:block;margin:0;font-size:13px;font-weight:700}
+.vehicle-details .cvc-search-enhanced>input[data-vehicle-other-make],
+.vehicle-details .cvc-search-enhanced>input[data-vehicle-other-model]{margin-top:8px}
+@media(max-width:600px){
+ .vehicle-details .field-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:9px}
+ .vehicle-details .cvc-combo>input[type=search]{min-height:46px!important;padding-left:10px!important;padding-right:29px!important}
+ .vehicle-details .cvc-combo::after{right:7px}
+ .vehicle-details .cvc-combo-option{font-size:12px}
+}
+@media(max-width:350px){.vehicle-details .field-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.vehicle-details .cvc-combo-options{scroll-behavior:auto}}
