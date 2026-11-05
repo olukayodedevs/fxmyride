@@ -64,7 +64,7 @@
     const row=b('article','bm-x-review'),head=b('div','bm-x-review-head'),detail=b('p');
     const stars=b('span','bm-x-stars','★'.repeat(Math.min(5,Math.max(0,Number(r.rating||0))))+'☆'.repeat(5-Math.min(5,Math.max(0,Number(r.rating||0)))));
     head.append(b('strong','',r.name||'Customer'),stars,pill(nice(r.moderation||'pending'),r.moderation==='approved'?'good':''));row.append(head);
-    const summary=String(r.text||r.body||r.comment||'Review details are available in the moderation record.');detail.textContent=summary.slice(0,500);
+    const summary=String(r.quote||r.text||r.body||r.comment||'Review details are available in the moderation record.');detail.textContent=summary.slice(0,500);
     row.append(detail,b('small','',r.verified?'Verified customer review':'Unverified feedback'));
     const actions=b('div','bm-x-actions');
     if(has('reviews.manage'))actions.append(button('Moderate review',()=>openPanel(host,'Moderate a review',target=>{
@@ -162,5 +162,63 @@
   }
   board.append(cards);addTop(host,board);
  }
- window.FxBusinessWidgets={editorial,reviewInbox,events,staffWeek,analytics,system,analyticsQuery:{value:''}};
+
+ function catalogue(d,{host}){
+  const board=section('Service catalogue','Browse your service offerings. Price updates are recorded separately from website package publishing.');
+  const controls=b('div','bm-x-controls'),search=b('input'),status=b('select');
+  search.type='search';search.placeholder='Search services';search.setAttribute('aria-label','Find service');
+  [['all','All services'],['active','Active'],['inactive','Inactive']].forEach(([v,t])=>{const o=b('option','',t);o.value=v;status.append(o);});
+  const cards=b('div','bm-x-service-grid');controls.append(search,status);board.append(controls,cards);
+  const draw=()=>{
+   cards.replaceChildren();
+   const list=(d.services||[]).filter(x=>(status.value==='all'||Boolean(x.active)===(status.value==='active'))&&[x.name,x.category,x.description].join(' ').toLowerCase().includes(search.value.toLowerCase()));
+   if(!list.length){cards.append(b('p','bm-x-empty','No services match your filters.'));return;}
+   for(const service of list){
+    const card=b('article','bm-x-service-card'),prices=(d.prices||[]).filter(p=>p.service_id===service.id).sort((a,b)=>b.effective_from-a.effective_from),p=prices[0];
+    const header=b('div','bm-x-review-head');header.append(b('strong','',service.name),pill(service.active?'Active':'Inactive',service.active?'good':''));
+    card.append(header,b('small','',service.category||'Service'));
+    card.append(b('p','',p?'Recorded labour + materials: '+fmt(Number(p.labour_cents||0)+Number(p.materials_cents||0))+' before applicable tax.':'No price history recorded. Website price may be configured separately.'));
+    const actions=b('div','bm-x-actions');
+    actions.append(button('Edit price',()=>openPanel(host,'New effective price',panel=>{
+     const select=panel.querySelector('select[name="service_id"]');if(select&&[...select.options].some(o=>o.value===service.id))select.value=service.id;
+    }),'btn outline'));
+    actions.append(button('Website package',()=>openPanel(host,'Publish a website package price',panel=>{
+     const select=panel.querySelector('select[name="service_id"]');if(select&&[...select.options].some(o=>o.value===service.id))select.value=service.id;
+    }),'btn outline'));
+    card.append(actions);cards.append(card);
+   }
+  };
+  [search,status].forEach(x=>x.addEventListener('input',draw));draw();addTop(host,board);
+ }
+ function staffDirectory(staff,{host}){
+  const board=section('Staff directory','See who can access FxMyRide. Invites and permission changes remain subject to existing authorization checks.');
+  const controls=b('div','bm-x-controls'),search=b('input'),state=b('select');
+  search.type='search';search.placeholder='Find a team member';
+  [['all','All staff'],['active','Active'],['inactive','Inactive']].forEach(([v,t])=>{let o=b('option','',t);o.value=v;state.append(o);});controls.append(search,state);
+  const grid=b('div','bm-x-service-grid');
+  const draw=()=>{
+   grid.replaceChildren();const rows=staff.filter(u=>(state.value==='all'||Boolean(u.active)===(state.value==='active'))&&[u.name,u.username].join(' ').toLowerCase().includes(search.value.toLowerCase()));
+   if(!rows.length)grid.append(b('p','bm-x-empty','No matching staff.'));else for(const u of rows){
+    const item=b('article','bm-x-service-card'),head=b('div','bm-x-review-head');head.append(b('strong','',u.name),pill(u.active?'Active':'Inactive',u.active?'good':''));
+    item.append(head,b('small','',u.username||'Staff member'));grid.append(item);
+   }
+  };
+  [search,state].forEach(x=>x.addEventListener('input',draw));draw();board.append(controls,button('Invite team member',()=>openPanel(host,'Create an unsent invitation'),'btn outline'),grid);addTop(host,board);
+ }
+ function automationCards(d,{host}){
+  const board=section('Draft automation overview','Rule actions create internal drafts only. No text or email is sent to customers automatically.');
+  const stats=b('div','bm-x-kpis');
+  const rules=d.rules||[],runs=d.runs||[];
+  for(const [name,val] of [['Total rules',rules.length],['Draft rules enabled',rules.filter(r=>r.enabled).length],['Failed runs',runs.filter(r=>r.status==='failed').length],['Messages sent',0]]){
+   const item=b('div','bm-x-kpi');item.append(b('small','',name),b('strong','',String(val)));stats.append(item);
+  }
+  const grid=b('div','bm-x-service-grid');
+  const workflows=[['Appointment reminders','Booking-related customer communication drafts'],['Job completed','Completion updates and service records'],['Review follow-up','Request feedback only where consent allows']];
+  for(const [name,detail] of workflows){
+   const item=b('article','bm-x-service-card');item.append(b('strong','',name),b('p','',detail),pill('Draft only'));
+   item.append(button('Configure a draft rule',()=>openPanel(host,'Add a draft automation'),'btn outline'));grid.append(item);
+  }
+  board.append(stats,grid);addTop(host,board);
+ }
+ window.FxBusinessWidgets={editorial,reviewInbox,events,staffWeek,analytics,system,catalogue,staffDirectory,automationCards,analyticsQuery:{value:''}};
 })();
