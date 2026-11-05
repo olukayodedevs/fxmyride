@@ -103,19 +103,29 @@
 @media(prefers-reduced-motion:reduce){.bm-provider-card{transition:none}}
 
 
-/* Two short, accessible business-tool categories. No horizontal swiping. */
-.bm-category-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:620px}
-.bm-category-switch button{border:1px solid #d8dee7;border-radius:11px;background:#fff;color:#405066;min-height:46px;padding:10px 12px;font-size:.9rem;font-weight:750;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px}
-.bm-category-switch button small{font-size:.72rem;color:inherit;opacity:.7}
-.bm-category-switch button[aria-pressed=true]{background:#18263a;color:#fff;border-color:#18263a;box-shadow:0 4px 10px #18263a18}
-.bm-category-switch button:focus-visible{outline:3px solid #bd252d;outline-offset:2px}
+/* Distinct, connected workspace selector; tool buttons remain separate beneath it. */
+.bm-nav-bar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 0 -8px}
+.bm-nav-bar strong{font-size:.89rem;letter-spacing:-.012em;color:#1b293e}
+.bm-nav-bar span{font-size:.78rem;color:#69758a}
+.bm-category-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;width:100%;max-width:none;background:#15243c;border:1px solid #15243c;border-radius:15px;padding:5px;box-shadow:0 10px 22px #101b3220;overflow:hidden}
+.bm-category-switch button{appearance:none;border:0!important;border-radius:0!important;margin:0!important;background:transparent!important;color:#c3cedd!important;min-width:0;min-height:65px;padding:11px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:inherit;transition:background .15s ease,color .15s ease}
+.bm-category-switch button+button{border-left:1px solid #ffffff28!important}
+.bm-category-switch button>span{font-size:1rem;line-height:1.3;font-weight:850;letter-spacing:-.025em}
+.bm-category-switch button>small{font-size:.71rem;line-height:1.25;font-weight:600;color:inherit;opacity:.79;letter-spacing:.002em}
+.bm-category-switch button[aria-pressed=true]{background:#fff!important;color:#17253a!important;border-radius:10px!important;box-shadow:0 2px 9px #090f1e3c,inset 0 -3px 0 #b52030!important}
+.bm-category-switch button[aria-pressed=true]>small{color:#7a3540;opacity:1}
+.bm-category-switch button:not([aria-pressed=true]):hover{background:#253858!important;color:#fff!important}
+.bm-category-switch button:focus-visible{outline:3px solid #f6ba49;outline-offset:-4px;z-index:1}
 .bm-navigation{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px!important;overflow:visible!important;scroll-snap-type:none!important;max-width:100%;padding:4px 0 16px!important}
 .bm-navigation .btn{white-space:normal!important;display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;width:100%;min-height:54px!important;padding:10px 11px!important;font-size:.84rem!important;line-height:1.3;border-radius:11px!important;overflow-wrap:anywhere}
 .bm-navigation .btn[hidden]{display:none!important}
 @media(max-width:720px){
- .bm-category-switch{max-width:none}
- .bm-category-switch button{min-width:0;font-size:.86rem;padding:9px}
- .bm-nav-bar span{max-width:56%;text-align:right}
+ .bm-category-switch{width:100%;border-radius:13px;padding:4px}
+ .bm-category-switch button{min-height:62px;padding:9px 5px}
+ .bm-category-switch button>span{font-size:.94rem}
+ .bm-category-switch button>small{font-size:.66rem}
+ .bm-nav-bar span{font-size:.7rem;max-width:52%;text-align:right}
  .bm-navigation{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
  .bm-navigation .btn{min-height:54px!important;flex:unset!important;font-size:.8rem!important;padding:8px!important}
 }
+@media(prefers-reduced-motion:reduce){.bm-category-switch button{transition:none}}
