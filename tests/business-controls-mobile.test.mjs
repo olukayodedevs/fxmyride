@@ -29,16 +29,39 @@ test('mobile tables use labeled records and navigation remains compact',()=>{
  assert.match(css,/@media\(max-width:720px\)/);
  assert.match(page,/business-manager\.js\?v=20261105/);
 });
-test('Operations and Management are connected, visually distinct workspace tabs',()=>{
+test('workspace tabs use the icon-led connected style from the approved reference',()=>{
  assert.match(js,/data-bm-category="operations" aria-controls="bm-tool-nav" aria-pressed="false"/);
  assert.match(js,/data-bm-category="management" aria-controls="bm-tool-nav" aria-pressed="false"/);
- assert.match(js,/Run daily work/);
- assert.match(js,/Business setup/);
+ assert.match(js,/icon\('wrench'\)/);
+ assert.match(js,/icon\('settings'\)/);
+ assert.match(js,/Run the business/);
+ assert.match(js,/Manage the business/);
  assert.match(css,/\.bm-category-switch\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:0/);
  assert.match(css,/\.bm-category-switch button\[aria-pressed=true\]/);
  assert.match(css,/\.bm-category-switch button:focus-visible/);
- assert.match(page,/business-manager\.css\?v=20261105-segmented/);
- assert.match(page,/business-manager\.js\?v=20261105-segmented/);
+ assert.match(page,/business-manager\.css\?v=20261105-icon-list/);
+ assert.match(page,/business-manager\.js\?v=20261105-icon-list/);
+});
+test('all allowed business tools appear as accessible full-width icon rows',()=>{
+ assert.match(js,/class="bm-tool-row"/);
+ assert.match(js,/class="bm-tool-icon"/);
+ assert.match(js,/icon\(toolMeta\[key\]\?\.\[1\]\)/);
+ assert.match(js,/class="bm-tool-chevron"/);
+ for(const item of ['Appointments & Events','Jobs & Checklists','Technicians & Availability','Invoices & Documents','Media Library','Integration Centre'])assert.ok(js.includes(item));
+ assert.match(css,/\.bm-navigation \.bm-tool-row\[hidden\]\{display:none!important\}/);
+ assert.match(css,/\.bm-tool-name\{/);
+ assert.match(css,/\.bm-navigation \.bm-tool-row\[aria-current=true\]/);
+});
+test('tool navigation scrolls after content render, including repeat clicks and job checklists',()=>{
+ const show=js.slice(js.indexOf('async function show('),js.indexOf('async function render('));
+ assert.ok(show.indexOf('await render(name,host)')<show.indexOf('if(scroll)revealBusinessContent(host)'));
+ assert.match(show,/if\(active===name&&!force\)\{if\(scroll\)revealBusinessContent\(host\);return;\}/);
+ assert.doesNotMatch(show,/host\.scrollIntoView/);
+ assert.match(js,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(jump\)\)/);
+ assert.match(js,/scrollIntoView\(\{behavior:reduced\?'auto':'smooth',block:'start',inline:'nearest'\}\)/);
+ assert.match(js,/if\(name==='job-checklists'\)/);
+ assert.match(js,/addSectionHeader\(host,'job-checklists'\);revealBusinessContent\(host\)/);
+ assert.match(css,/#bm-content\{scroll-margin-top:22px/);
 });
 test('system health reports observed environment without claiming production acceptance',()=>{
  assert.match(js,/A healthy development database does not prove/);
