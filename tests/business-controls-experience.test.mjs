@@ -107,9 +107,12 @@ test('event tabs show isolated subpages instead of scrolling to unrelated forms'
  assert.match(widgets,/controls\[key\]\.setAttribute\('aria-selected',String\(selected\)\)/);
  assert.match(widgets,/switchView\('requests',true\)/);
  assert.match(widgets,/eventMemory\.eventId=picker\.value/);
+ assert.match(widgets,/filter\(a=>a\.campaign_id===event\.id\)/);
+ assert.match(widgets,/No technicians assigned to this service day/);
+ assert.match(widgets,/No inventory reserved for this service day/);
  assert.match(widgets,/eventMemory\.tab=id/);
  assert.match(widgets,/pages\[target\]\|\|pages\.overview/);
- assert.match(widgets,/if\(title==='resident requests'\)\{card\.remove\(\);continue;\}/);
+ assert.match(widgets,/\['resident requests','event staff assignments','allocated event stock'\]\.includes\(title\)/);
  assert.match(manager,/if\(name==='event-operations'\)window\.FxBusinessWidgets\?\.finishEvents\?\.\(host\)/);
  assert.match(experience,/if\(name==='event-operations'\)return/);
  assert.match(css,/\.bm-x-event-pane\[hidden\]\{display:none!important\}/);
