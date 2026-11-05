@@ -82,6 +82,18 @@
   const board=section('Service day overview','Select a building to see its resident requests. Scheduling or changing status uses the existing authorized forms.');
   const picker=b('select');picker.setAttribute('aria-label','Select a service day');
   for(const e of d.events||[]){const op=b('option','',e.name+' · '+(e.serviceDate||'Date not set'));op.value=e.id;picker.append(op);}
+  const tabs=b('div','bm-x-event-tabs');
+  for(const [label,target] of [['Overview',null],['Resident Requests','Update a resident request'],['Schedule','Schedule accepted resident'],['Staff & Inventory','Assign staff to event'],['Settings','Add a service day']]){
+   const tab=button(label,()=>{
+    tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===tab)));
+    if(target)openPanel(host,target,panel=>{
+     const campaign=panel.querySelector('select[name="campaign_id"]');
+     if(campaign&&[...campaign.options].some(o=>o.value===picker.value))campaign.value=picker.value;
+    });
+    else board.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+   },'bm-x-event-tab');
+   tab.setAttribute('aria-pressed',String(!target));tabs.append(tab);
+  }
   const stats=b('div','bm-x-kpis'),requests=b('div','bm-x-event-requests');
   const draw=()=>{
    const ev=(d.events||[]).find(e=>e.id===picker.value),matches=(d.registrations||[]).filter(r=>r.campaign_id===picker.value||r.event_id===picker.value||r.slug===ev?.slug);
@@ -99,7 +111,7 @@
    }
   };
   picker.onchange=draw;const controls=b('div','bm-x-controls');controls.append(picker,button('Create service day',()=>openPanel(host,'Add a service day'),'btn outline'));
-  board.append(controls,stats,requests);draw();addTop(host,board);
+  board.append(controls,tabs,stats,requests);draw();addTop(host,board);
  }
  function staffWeek(d,{host}){
   const board=section('Weekly team calendar','Choose a team member and a week. Tap a day to prepare an availability or time-off entry.');
