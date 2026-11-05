@@ -60,10 +60,6 @@ const callButton=(s,label=s.phoneCta)=>canCall(s)
 export function form(service=''){
   const html=formTemplate
     .replace(
-      '<option>Flat tire / tire concern</option>',
-      '<option>Tire mounting</option><option>Wheel balancing</option><option>Mounting and balancing</option><option>Flat tire / tire concern</option>'
-    )
-    .replace(
       `<option value="${service}">${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`,
       `<option value="${service}" selected>${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`
     );
@@ -1303,7 +1299,7 @@ function flyerBookingPage(s,path){
   <a class="skip" href="#main">Skip to content</a>
   <header class="flyer-header">
     <div class="flyer-container">
-      <img src="/logo-black.svg" alt="FxMyRide" width="170" height="44">
+      <a href="/" class="flyer-home-link" aria-label="FxMyRide — return to homepage"><img src="/logo-black.svg" alt="FxMyRide" width="170" height="44"></a>
       <span>Mobile auto care · KWC</span>
     </div>
   </header>
