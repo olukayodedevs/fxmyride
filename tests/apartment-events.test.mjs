@@ -33,6 +33,20 @@ test('Collegeview short URL resolves while stored campaign slug remains unchange
  assert.match(html,/data-vehicle-step="make"/);
  assert.match(html,/data-vehicle-year>/);
 });
+test('CVC resident request is compact and offers Morning Afternoon Evening',()=>{
+ const event=eventFor(db,'cvc'),html=apartmentPage(event,true);
+ for(const time of ['Morning','Afternoon','Evening']){
+  assert.match(html,new RegExp('type="radio" name="preference" value="'+time+'" required'));
+  assert.equal(validateApartmentRequest({...payload,preference:time}).preference,time);
+ }
+ assert.throws(()=>validateApartmentRequest({...payload,preference:'Overnight'}));
+ assert.match(html,/<div class="resident-grid">/);
+ assert.match(html,/class="resident-name"/);
+ assert.match(html,/class="resident-unit"/);
+ assert.match(html,/class="resident-phone"/);
+ assert.match(html,/class="resident-email"/);
+ assert.doesNotMatch(html,/<select name="preference"/);
+});
 test('apartment configuration validates dates and capacity',()=>{
  const e=eventFor(db,'collegeview-commons');
  assert.deepEqual(validateApartmentEvent(e),e);
