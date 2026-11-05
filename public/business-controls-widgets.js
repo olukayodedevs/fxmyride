@@ -113,10 +113,11 @@
    });
    tabs.append(tab);controls[id]=tab;panes.append(pane);
   }
-  const stats=b('div','bm-x-kpis'),overviewRequests=b('div','bm-x-event-requests'),requests=b('div','bm-x-event-requests');
+  const stats=b('div','bm-x-kpis'),overviewRequests=b('div','bm-x-event-requests'),requests=b('div','bm-x-event-requests'),staffSummary=b('div','bm-x-event-staff-summary');
   views.overview.append(stats,overviewRequests);views.requests.append(requests);
+  if(views.staff)views.staff.append(staffSummary);
   const matchFor=(event,registration)=>registration.campaign_id===event?.id||registration.event_id===event?.id||registration.slug===event?.slug;
-  const matches=()=>{const event=events.find(e=>e.id===picker.value);return (d.registrations||[]).filter(r=>matchFor(event,r));};
+  const matches=()=>{const event=events.find(e=>e.id===picker.value);return event?(d.registrations||[]).filter(r=>matchFor(event,r)):[];};
   const selectedEvent=()=>events.find(e=>e.id===picker.value);
   const selectForms=()=>{
    const first=matches()[0]?.id;
@@ -177,6 +178,25 @@
    requests.append(b('h3','','Residents for '+event.name));
    if(!residents.length)requests.append(b('p','bm-x-empty','No resident requests linked to this service day.'));
    for(const r of residents)requests.append(makeRequestRow(r,has('events.manage')));
+   if(views.staff){
+    staffSummary.replaceChildren();
+    const assigned=(d.assignments||[]).filter(a=>a.campaign_id===event.id);
+    const allocated=(d.inventory_allocations||[]).filter(a=>a.campaign_id===event.id);
+    staffSummary.append(b('h3','','Assigned technicians'));
+    if(!assigned.length)staffSummary.append(b('p','bm-x-empty','No technicians assigned to this service day.'));
+    for(const a of assigned){
+     const tech=(d.staff||[]).find(u=>u.id===a.user_id);
+     const row=b('div','bm-x-agenda-row');row.append(b('strong','',tech?.name||'Technician'));
+     staffSummary.append(row);
+    }
+    staffSummary.append(b('h3','','Reserved inventory'));
+    if(!allocated.length)staffSummary.append(b('p','bm-x-empty','No inventory reserved for this service day.'));
+    for(const a of allocated){
+     const row=b('div','bm-x-agenda-row');
+     row.append(b('strong','',a.name||a.sku||'Inventory item'),b('small','','Reserved '+Number(a.quantity||0)+' · Used '+Number(a.used_quantity||0)));
+     staffSummary.append(row);
+    }
+   }
    selectForms();
   };
   picker.addEventListener('change',()=>{eventMemory.eventId=picker.value;draw();});
@@ -201,7 +221,7 @@
   for(const card of panels){
    const title=card.querySelector('h2,h3')?.textContent?.toLowerCase().trim()||'';
    // The selected-building resident inbox above replaces the old unfiltered global table.
-   if(title==='resident requests'){card.remove();continue;}
+   if(['resident requests','event staff assignments','allocated event stock'].includes(title)){card.remove();continue;}
    const target=targetFor(card);
    (pages[target]||pages.overview).append(card);
   }
