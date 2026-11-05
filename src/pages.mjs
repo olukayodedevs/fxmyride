@@ -110,11 +110,11 @@ function shell(
   <meta property="og:url" content="${esc(config.url+path)}">
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
   ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261105-mobile">':''}
-  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-ux" defer></script>
+  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
   ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-segmented"><script src="/business-manager.js?v=20261105-segmented" defer></script><script src="/admin.js?v=20261105-mobile" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
@@ -1288,12 +1288,12 @@ function flyerBookingPage(s,path){
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css?v=20261105-tire-ux">
+  <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css">
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script>
   <script src="/vehicle-search.js?v=20261105-shared" defer></script>
-  <script src="/site.js?v=20261105-tire-ux" defer></script>
+  <script src="/site.js?v=20261105-tire-categories" defer></script>
 </head>
 <body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
