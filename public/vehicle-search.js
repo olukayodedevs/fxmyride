@@ -85,7 +85,7 @@
    else if(e.key==='Enter'&&!list.hidden){e.preventDefault();if(options.length)pick(options[index<0?0:index]);}
    else if(e.key==='Escape'||e.key==='Tab')close();
   });
-  input.addEventListener('blur',()=>{if(!wrapper.contains(document.activeElement))close();});
+  input.addEventListener('blur',()=>{if(!wrapper.contains(document.activeElement)){close();sync();}});
   document.addEventListener('pointerdown',e=>{if(!wrapper.contains(e.target))close();});
   select.addEventListener('change',()=>{sync();});
   new MutationObserver(()=>{if(!list.hidden)draw();else sync();}).observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled']});
