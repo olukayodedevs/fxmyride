@@ -18,7 +18,7 @@ test('all 17 business workspaces have a plain-language explanation and guided ac
  assert.match(css,/\.bm-advanced-section>summary/);
 });
 test('media library has secure real upload, gallery, usage, archive and protected delete',()=>{
- assert.match(experience,/mediaGallery\(rows,\{host,api,has\}\)/);
+ assert.match(experience,/mediaGallery\(rows,\{host,api,has,onInsert,onCover\}=\{\}\)/);
  assert.match(experience,/api\('media',\{data,alt:uploadAlt\.value\.trim\(\),filename:chosen\.name\}\)/);
  assert.match(experience,/createImageBitmap\(chosen\)/);
  assert.match(experience,/isUploadPath\(m\.path\)/);
@@ -52,7 +52,7 @@ test('all primary business widgets are populated from server records without sim
  assert.match(widgets,/Draft automation overview/);
  assert.match(widgets,/Messages sent',0/);
  assert.match(widgets,/Reviewed|Review inbox/);
- assert.match(page,/business-controls-widgets\.js\?v=20261105-photo-gallery/);
+ assert.match(page,/business-controls-widgets\.js\?v=20261105-full/);
 });
 
 
