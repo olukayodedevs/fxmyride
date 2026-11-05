@@ -92,7 +92,9 @@ if(guide){
 }
 const f=$('#lead-form');if(!f)return;
 const service=$('#service'),feedback=$('#feedback'),stepOne=$('#step-one'),stepTwo=$('#step-two');
-const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=crypto.randomUUID(),done=false;
+// Safari on local HTTP lacks crypto.randomUUID; getRandomValues is also supported there.
+const requestId=()=>{const c=globalThis.crypto;if(c?.randomUUID)return c.randomUUID();if(!c?.getRandomValues)throw Error('This browser cannot generate a secure request ID.');const bytes=new Uint8Array(16);c.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');};
+const next=$('#continue'),submit=f.querySelector('[type=submit]');let id=requestId(),done=false;
 const sync=()=>{for(const [name,show] of [['vehicle',true],['tire',service.value==='Tire'],['oil',service.value==='Oil Change'],['battery',service.value==='Battery']]){const el=$('#'+name+'-fields');if(!el)continue;el.hidden=!show;el.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=!show);}};
 const updateBookingCta=()=>{const label=service.value==='Tire'?'Book My Tire Service':service.value==='Oil Change'?'Book My Oil Change':service.value==='Battery'?'Get Battery Help':'Request My Service';if(submit)submit.textContent=label;};
 service.onchange=()=>{sync();updateBookingCta();};
