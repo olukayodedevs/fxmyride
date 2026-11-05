@@ -26,7 +26,7 @@ test('media library has secure real upload, gallery, usage, archive and protecte
  assert.match(growth,/reference_count:countRefs\.get\(item\.path\)/);
  assert.match(growth,/if \(data\.action === 'delete'\)/);
  assert.match(app,/business-controls-experience\.js/);
- assert.match(page,/business-controls-experience\.js\?v=20261105-full/);
+ assert.match(page,/business-controls-experience\.js\?v=20261105-photo-gallery/);
 });
 test('manager keeps existing safeguards and adds guided previews without direct provider delivery',()=>{
  assert.match(manager,/lineItemEditor\(f\)/);
@@ -52,5 +52,43 @@ test('all primary business widgets are populated from server records without sim
  assert.match(widgets,/Draft automation overview/);
  assert.match(widgets,/Messages sent',0/);
  assert.match(widgets,/Reviewed|Review inbox/);
- assert.match(page,/business-controls-widgets\.js\?v=20261105-full/);
+ assert.match(page,/business-controls-widgets\.js\?v=20261105-photo-gallery/);
+});
+
+
+test('Blog and Media Library share one real thumbnail gallery with upload and insertion actions',()=>{
+ const blog=read('public/admin.js');
+ assert.match(blog,/Browse Media Library/);
+ assert.match(blog,/Quick upload from your device/);
+ assert.match(blog,/window\.FxBusinessExperience\.openMediaLibrary/);
+ assert.match(blog,/onInsert:addToArticle/);
+ assert.match(blog,/onCover:useCover/);
+ assert.match(blog,/editor\.dispatchEvent\(new Event\('input'/);
+ assert.match(blog,/form\.elements\.cover\.dispatchEvent\(new Event\('input'/);
+ assert.match(experience,/function mediaGallery\(rows,\{host,api,has,onInsert,onCover\}=\{\}\)/);
+ assert.match(experience,/async function openMediaLibrary\(\{api,has,onInsert,onCover\}=\{\}\)/);
+ assert.match(experience,/dialog\.showModal\(\)/);
+ assert.match(experience,/const rows=await api\('media-management'\)/);
+ assert.match(experience,/Insert into article/);
+ assert.match(experience,/Use as cover image/);
+ assert.match(experience,/Archive image/);
+ assert.match(experience,/Restore image/);
+ assert.match(experience,/Copy image link/);
+ assert.match(experience,/Remove archived image/);
+ assert.match(experience,/api\('media',\{data,alt:uploadAlt\.value\.trim\(\),filename:chosen\.name\}\)/);
+ assert.match(css,/\.bm-media-dialog::backdrop/);
+ assert.match(css,/\.bm-media-dialog \.bm-gallery-grid/);
+ assert.match(css,/\.blog-photo-panel/);
+ assert.match(page,/business-controls-experience\.css\?v=20261105-photo-gallery/);
+ assert.match(page,/admin\.js\?v=20261105-photo-gallery/);
+});
+test('gallery controls are permission-aware and images cannot be inserted from arbitrary paths',()=>{
+ assert.match(experience,/if\(has\?\.\('media\.upload'\)\)title\.append\(uploadButton\)/);
+ assert.match(experience,/if\(has\?\.\('media\.upload'\)\)acts\.append/);
+ assert.match(experience,/if\(has\?\.\('media\.delete'\)&&m\.archived_at\)/);
+ assert.match(experience,/isUploadPath\(m\.path\)/);
+ assert.match(experience,/if\(!m\.archived_at&&isUploadPath\(m\.path\)&&onInsert\)/);
+ assert.match(read('public/admin.js'),/image\.archived_at\|\|image\.deleted_at/);
+ assert.match(manager,/if\(window\.FxBusinessExperience\?\.mediaGallery\)/);
+ assert.match(manager,/return;\s*\}\s*\/\/ Keep the existing forms as a fallback/);
 });
