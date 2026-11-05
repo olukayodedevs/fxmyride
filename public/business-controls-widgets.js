@@ -130,9 +130,19 @@
     });
    }
   };
+  const pageTitles={
+   overview:['Service day overview','Key details and recent resident requests for this service day.'],
+   requests:['Resident requests','Review residents and complete request-related actions for the selected building.'],
+   schedule:['Schedule','Schedule an accepted resident and manage future service-day dates.'],
+   staff:['Staff & Inventory','See assigned technicians and reserved stock for this service day.'],
+   settings:['Service day settings','Manage service days and reusable event templates.']
+  };
   const switchView=(id,scroll=false)=>{
    if(!views[id])id='overview';
    eventMemory.tab=id;
+   const [title,description]=pageTitles[id];
+   const head=board.querySelector('.bm-x-header');
+   if(head){head.querySelector('h2').textContent=title;head.querySelector('p').textContent=description;}
    for(const [key,pane] of Object.entries(views)){
     const selected=key===id;
     pane.hidden=!selected;
