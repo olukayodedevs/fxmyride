@@ -182,17 +182,44 @@
  async function render(name,host){const api=(route,data)=>context.api('admin/'+route,data);host.replaceChildren();
   if(name==='governance'){const d=await api(name);await preferences(host,d,context.api,context.has);host.append(table('Configuration history',d.history,[['Section','group_name'],['Changed',r=>date(r.created_at)]]));return;}
   if(name==='job-checklists'){
-   host.append(form('Open a job checklist','job-checklists',[F('work_order_id','Work order ID')],v=>v,null));
-   const f=host.querySelector('form');
+   let jobs=[];try{
+    const crm=await api('crm'),names=new Map((crm.customers||[]).map(c=>[c.id,c.name]));
+    jobs=(crm.orders||[]).map(j=>({id:j.id,name:(j.title||'Work order')+' · '+(names.get(j.customer_id)||'Customer')+' · '+(j.status||'draft')})).slice(0,2000);
+   }catch{notice('The work order list is unavailable. You can still enter a valid work order ID.');}
+   const fields=[F('work_order_id',jobs.length?'Choose a work order':'Work order ID','text',jobs.length?options(jobs):undefined)];
+   const openForm=form('Open a job checklist','job-checklists',fields,v=>v,null,null,{submitLabel:'Open checklist',cancel:false});
+   host.append(openForm);
+   const f=openForm.querySelector('form');
    f.onsubmit=async e=>{
     e.preventDefault();const id=f.elements.work_order_id.value;
+    if(!id)return;
+    const current=document.createElement('section');current.className='bm-checklist-active';
+    const progress=document.createElement('div');progress.className='bm-checklist-progress';
+    const itemsRoot=document.createElement('div');itemsRoot.className='bm-checklist-items';
+    current.append(progress,itemsRoot);
+    const redraw=items=>{
+     const done=items.filter(t=>t.completed).length,total=items.length;
+     progress.replaceChildren();
+     const h=document.createElement('h3');h.textContent='Job checklist · '+done+' of '+total+' completed';progress.append(h);
+     const meter=document.createElement('progress');meter.max=Math.max(1,total);meter.value=done;meter.setAttribute('aria-label','Checklist progress');progress.append(meter);
+     itemsRoot.replaceChildren();
+     if(!items.length){const empty=document.createElement('p');empty.textContent='No tasks yet. Add a required task below to start your checklist.';itemsRoot.append(empty);}
+     for(const task of items){
+      const label=document.createElement('label');label.className='bm-checklist-task';
+      const check=document.createElement('input');check.type='checkbox';check.checked=!!task.completed;check.disabled=!context.has('leads.edit');check.setAttribute('aria-label','Completed: '+task.label);
+      const text=document.createElement('span');text.textContent=task.label;const required=document.createElement('small');required.textContent=task.required?'Required':'Optional';
+      label.append(check,text,required);itemsRoot.append(label);
+      check.onchange=async()=>{check.disabled=true;try{await api('job-checklists',{action:'complete',work_order_id:id,id:task.id,completed:check.checked});const updated=await api('job-checklists?work_order_id='+encodeURIComponent(id));redraw(updated.items);}catch(err){check.checked=!!task.completed;context.msg(err.message);check.disabled=false;}};
+     }
+    };
     try{
-     const d=await context.api('admin/job-checklists?work_order_id='+encodeURIComponent(id));
-     host.replaceChildren(
-      table('Checklist',d.items,[['Task','label'],['Required',r=>r.required?'Yes':'No'],['Completed',r=>r.completed?'Yes':'No']]),
-      form('Add a checklist item','job-checklists',[F('label','Task'),bool('required','Required',true)],v=>({action:'add',work_order_id:id,...v}),'leads.edit',(r,status)=>{status.textContent='Saved. Reopen this checklist to refresh.';}),
-      form('Update completion','job-checklists',[F('id','Item','text',options(d.items,'label')),bool('completed','Completed')],v=>({action:'complete',work_order_id:id,...v}),'leads.edit',(r,status)=>{status.textContent='Saved. Reopen this checklist to refresh.';}));
-     addSectionHeader(host,'job-checklists');revealBusinessContent(host);
+     const result=await api('job-checklists?work_order_id='+encodeURIComponent(id));
+     const add=form('Add checklist task','job-checklists',[F('label','Task name'),bool('required','Required before job completion',true)],v=>({action:'add',work_order_id:id,...v}),'leads.edit',async(_r,status)=>{const latest=await api('job-checklists?work_order_id='+encodeURIComponent(id));redraw(latest.items);status.textContent='Task added successfully.';},{submitLabel:'Add task',cancel:false});
+     host.replaceChildren(current,add);
+     redraw(result.items);
+     addSectionHeader(host,'job-checklists');
+     window.FxBusinessExperience?.enhance?.('job-checklists',host);
+     revealBusinessContent(host);
     }catch(err){context.msg(err.message);}
    };
    return;
