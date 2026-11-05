@@ -404,6 +404,15 @@ else if(name==='customers'){
     fin.insertAdjacentHTML('beforeend','<p><button type="button" class="btn" id="crm-print-invoice">View invoice</button> <button type="button" class="btn outline" id="crm-download-invoice">Download PDF</button> <button type="button" class="btn outline" id="crm-email-invoice">Prepare email</button></p>');
     $('#crm-print-invoice').onclick=()=>{window.open('/api/admin/invoice-pdf?id='+encodeURIComponent(i.id),'_blank','noopener');};$('#crm-download-invoice').onclick=()=>{window.location.href='/api/admin/invoice-pdf?id='+encodeURIComponent(i.id)+'&download=1';};
     $('#crm-email-invoice').onclick=()=>{if(!c.email){msg('Add a customer email address first.');return;}const subject='FxMyRide invoice FX-'+i.id.slice(0,8).toUpperCase(),body=['Hello '+c.name+',','','Please find your FxMyRide invoice for '+fmt(i.total_cents)+'.','You can pay by cash, e-transfer or another agreed method. Online payment is optional.','','Thank you,','FxMyRide'].join('\\n');location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);msg('Email draft opened. Save the invoice as PDF and attach it before sending.');};
+    const sq=document.createElement('div');sq.className='panel';sq.style.marginTop='1rem';sq.innerHTML='<h3>Square Tap to Pay</h3><p id="crm-square-note">Checking Square setup…</p><a class="btn" id="crm-square-link" style="display:none">Collect with Square app</a>';fin.append(sq);
+    const sqLink=sq.querySelector('#crm-square-link'),sqNote=sq.querySelector('#crm-square-note');
+    api('admin/square-pos?invoice_id='+encodeURIComponent(i.id)).then(result=>{
+     if(!result.available){sqNote.textContent=result.reason||'Square POS is not configured.';return;}
+     const os=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'ios':/Android/i.test(navigator.userAgent)?'android':null;
+     if(!os){sqNote.textContent='Open this invoice on an iPhone or Android phone with the Square Point of Sale app installed.';return;}
+     sqLink.href=result[os];sqLink.style.display='inline-flex';
+     sqNote.textContent='Collect '+fmt(result.amount_cents)+' in Square POS. Confirm the result in Square before recording payment here. Square returning to FxMyRide is not proof of payment.';
+    }).catch(error=>{sqNote.textContent='Square setup unavailable: '+error.message;});
     $('#crm-inv-status').onsubmit=run(async ev=>{await api('admin/finance',{action:'invoice_status',id:i.id,...fields(ev.target)},'POST');await load('customers');});if($('#crm-payment'))$('#crm-payment').onsubmit=run(async ev=>{const d=fields(ev.target);await api('admin/finance',{action:'payment',invoice_id:i.id,amount_cents:Math.round(Number(d.amount)*100),provider:d.provider,provider_reference:d.provider_reference},'POST');await load('customers');msg('Payment recorded manually.');});});
   if(has('leads.edit')){
    document.querySelectorAll('[data-convert]').forEach(b=>b.onclick=run(async()=>saveAction({action:'convert',lead_id:cl[+b.dataset.convert].id})));
