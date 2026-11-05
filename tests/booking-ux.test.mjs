@@ -5,26 +5,20 @@ import {form,publicPaths} from '../src/pages.mjs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
-test('every shared booking form offers four principal seasonal tire choices',()=>{
- const markup=form('Tire');
- const seasonal=markup.match(/<optgroup label="Tire change &amp; winter tires">([\s\S]*?)<\/optgroup>/);
- assert.ok(seasonal,'seasonal option group must exist');
- const options=[...seasonal[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)];
- assert.equal(options.length,4);
- assert.deepEqual(options.map(m=>m[1]),[
-  'Seasonal on-rim swap',
-  'Seasonal off-rim swap',
-  'New winter tires + installation',
-  'Not sure — please contact me'
+test('shared booking forms separate general tire services from changeover and purchase options',()=>{
+ const markup=form('Tire'),first=markup.slice(markup.indexOf('<select id="tire-service"'),markup.indexOf('</select>',markup.indexOf('<select id="tire-service"'))+9);
+ const second=markup.slice(markup.indexOf('<select id="rims"'),markup.indexOf('</select>',markup.indexOf('<select id="rims"'))+9);
+ assert.match(first,/<option value="Seasonal tire change">Tire changeover or new tires<\/option>/);
+ for(const service of ['Tire mounting','Wheel balancing','Mounting and balancing','Flat tire / tire concern','Other / not sure'])
+  assert.ok(first.includes('<option value="'+service+'">'));
+ assert.doesNotMatch(first,/Seasonal on-rim swap|Seasonal off-rim swap|New winter tires \+ installation/);
+ assert.match(markup,/<div id="tire-option-wrap" hidden>/);
+ assert.match(markup,/<label for="rims">Which tire option do you need\?<\/label>/);
+ assert.deepEqual([...second.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]),[
+  '','Seasonal on-rim swap','Seasonal off-rim swap','New winter tires + installation','Not sure — please contact me'
  ]);
- assert.match(markup,/On-rim tire changeover — request pricing/);
- assert.match(markup,/Off-rim tire changeover — request pricing/);
- assert.match(markup,/Purchase new winter tires \+ installation — request quote/);
- assert.match(markup,/Not sure — please contact me/);
- assert.match(markup,/<select id="tire-service" name="tire-service" required disabled>/);
  assert.doesNotMatch(markup,/\$39\.99/,'CVC-specific discounted price must not leak into public bookings');
- for(const route of ['/booknow','/booknow/tires','/booknow/oil-change','/booknow/battery'])
-  assert.ok(publicPaths.includes(route));
+ for(const route of ['/booknow','/booknow/tires','/booknow/oil-change','/booknow/battery'])assert.ok(publicPaths.includes(route));
 });
 
 test('all standalone booknow landing pages include an accessible home link around the logo',()=>{
