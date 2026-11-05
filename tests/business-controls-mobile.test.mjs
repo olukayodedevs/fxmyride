@@ -54,7 +54,7 @@ test('all allowed business tools appear as accessible full-width icon rows',()=>
 });
 test('tool navigation scrolls after content render, including repeat clicks and job checklists',()=>{
  const show=js.slice(js.indexOf('async function show('),js.indexOf('async function render('));
- assert.ok(show.indexOf('await render(name,host)')<show.indexOf('if(scroll)revealBusinessContent(host)'));
+ assert.ok(show.indexOf('await render(name,host)')<show.lastIndexOf('if(scroll)revealBusinessContent(host)'));
  assert.match(show,/if\(active===name&&!force\)\{if\(scroll\)revealBusinessContent\(host\);return;\}/);
  assert.doesNotMatch(show,/host\.scrollIntoView/);
  assert.match(js,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(jump\)\)/);
