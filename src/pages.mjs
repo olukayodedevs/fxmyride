@@ -118,7 +118,7 @@ function shell(
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=phase2-batch3-20261030">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<link rel="stylesheet" href="/business-manager.css"><script src="/business-manager.js" defer></script><script src="/admin.js?v=platform-20261030" defer></script>':''}
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=batch-e-provider-ux-20261105"><script src="/business-manager.js?v=batch-e-provider-ux-20261105" defer></script><script src="/admin.js?v=platform-20261030" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
