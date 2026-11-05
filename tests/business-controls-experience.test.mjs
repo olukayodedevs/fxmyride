@@ -120,3 +120,15 @@ test('event tabs show isolated subpages instead of scrolling to unrelated forms'
  assert.match(css,/\.bm-x-event-pane\[hidden\]\{display:none!important\}/);
  assert.match(css,/\.bm-x-event-tab\[aria-selected=true\]/);
 });
+
+test('blog autosaves and credit idempotency use secure UUID fallback on local HTTP',()=>{
+ const admin=read('public/admin.js');
+ for(const script of [admin,manager]){
+  assert.match(script,/const browserUUID=\(\)=>/);
+  assert.match(script,/c\?\.getRandomValues/);
+  assert.match(script,/bytes\[6\]=\(bytes\[6\]&15\)\|64/);
+ }
+ assert.match(admin,/const draftKey=p\.id\|\|browserUUID\(\)/);
+ assert.match(manager,/idempotency_key:browserUUID\(\)/);
+ assert.doesNotMatch(admin,/p\.id\|\|crypto\.randomUUID\(\)/);
+});
