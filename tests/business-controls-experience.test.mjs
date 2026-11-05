@@ -92,3 +92,21 @@ test('gallery controls are permission-aware and images cannot be inserted from a
  assert.match(manager,/if\(window\.FxBusinessExperience\?\.mediaGallery\)/);
  assert.match(manager,/return;\s*\}\s*\/\/ Keep the existing forms as a fallback/);
 });
+
+test('event tabs show isolated subpages instead of scrolling to unrelated forms',()=>{
+ assert.match(widgets,/function finishEvents\(host\)/);
+ assert.match(widgets,/board\.classList\.add\('bm-x-event-workspace'\)/);
+ assert.match(widgets,/tabs\.setAttribute\('role','tablist'\)/);
+ assert.match(widgets,/pane\.setAttribute\('role','tabpanel'\)/);
+ assert.match(widgets,/pane\.hidden=!selected/);
+ assert.match(widgets,/controls\[key\]\.setAttribute\('aria-selected',String\(selected\)\)/);
+ assert.match(widgets,/switchView\('requests',true\)/);
+ assert.match(widgets,/eventMemory\.eventId=picker\.value/);
+ assert.match(widgets,/eventMemory\.tab=id/);
+ assert.match(widgets,/pages\[target\]\|\|pages\.overview/);
+ assert.match(widgets,/if\(title==='resident requests'\)\{card\.remove\(\);continue;\}/);
+ assert.match(manager,/if\(name==='event-operations'\)window\.FxBusinessWidgets\?\.finishEvents\?\.\(host\)/);
+ assert.match(experience,/if\(name==='event-operations'\)return/);
+ assert.match(css,/\.bm-x-event-pane\[hidden\]\{display:none!important\}/);
+ assert.match(css,/\.bm-x-event-tab\[aria-selected=true\]/);
+});
