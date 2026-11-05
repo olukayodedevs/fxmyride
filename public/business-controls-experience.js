@@ -91,7 +91,7 @@
    grid.replaceChildren();
    if(!filtered.length)grid.append(el('p','bm-gallery-empty',media.length?'No images match this filter.':'No images yet. Use Upload image to add the first one.'));
    for(const m of filtered){
-    const card=button('',()=>{selected=m.id;redraw();renderDetails();},'bm-gallery-item');
+    const card=button('',()=>{selected=m.id;redraw();renderDetails();detail.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});},'bm-gallery-item');
     card.setAttribute('aria-label','Open '+(m.alt||m.filename));
     card.setAttribute('aria-pressed',String(selected===m.id));
     const thumb=el('div','bm-gallery-thumb');
@@ -107,8 +107,8 @@
   };
   const renderDetails=()=>{
    const m=media.find(x=>x.id===selected&&!x.deleted_at);
-   detail.replaceChildren();
-   if(!m){detail.append(el('p','','Select an image to see its information and options.'));return;}
+   detail.replaceChildren();detail.hidden=!m;
+   if(!m)return;
    const preview=el('div','bm-gallery-large');
    if(isUploadPath(m.path)){const image=el('img');image.src=m.path;image.alt=m.alt||m.filename;image.onerror=()=>{image.remove();preview.append(el('p','','Preview unavailable'));};preview.append(image);}
    detail.append(preview,el('h3','',m.filename||'Image'),el('p','bm-gallery-usage',m.archived_at?'Archived · not shown in active list':m.reference_count>0?'Used in '+m.reference_count+' places':'Not currently referenced by site content'));
@@ -123,7 +123,7 @@
    const copy=button('Copy image link',async()=>{
     const link=new URL(m.path,location.origin).href;
     try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(link);else{const input=el('input');input.value=link;document.body.append(input);input.select();if(!document.execCommand('copy'))throw Error('Copy manually');input.remove();}showMessage(feedback,'Image link copied.');}catch{showMessage(feedback,'Copy this image link: '+link);}
-   },'btn outline');acts.append(copy);
+   },'btn outline');if(isUploadPath(m.path))acts.append(copy);
    if(has?.('media.upload'))acts.append(button('Where is it used?',async()=>{
     try{const result=await api('media-management',{action:'references',id:m.id});const refs=result.references||[];showMessage(feedback,refs.length?'Used in '+refs.length+' place(s): '+refs.map(r=>r.kind).join(', '):'No references found. This image appears unused.');}catch(e){showMessage(feedback,e.message,true);}
    },'btn outline'));
@@ -149,7 +149,7 @@
    }catch(error){showMessage(uploadFeedback,error.message||'Image upload failed.',true);}
    finally{submit.disabled=false;}
   });
-  section.append(title,uploader,controls,count,grid,detail,feedback);if(!has?.('media.upload'))uploader.hidden=true;
+  section.append(title,uploader,controls,count,detail,grid,feedback);if(!has?.('media.upload'))uploader.hidden=true;
   host.prepend(section);redraw();renderDetails();return section;
  }
  async function openMediaLibrary({api,has,onInsert,onCover}={}){
