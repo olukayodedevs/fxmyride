@@ -48,25 +48,30 @@ test('CVC resident request is compact and offers Morning Afternoon Evening',()=>
  assert.match(html,/class="resident-email"/);
  assert.doesNotMatch(html,/<select name="preference"/);
 });
-test('Collegeview make and model have accessible searchable controls with native fallback',()=>{
+test('apartment make and model use reusable searchable vehicle controls',()=>{
  const html=apartmentPage(eventFor(db,'cvc'),true);
  assert.match(html,/<label for="cvc-make-select">Vehicle make<\/label>/);
  assert.match(html,/<label for="cvc-model-select">Vehicle model<\/label>/);
  assert.match(html,/<select id="cvc-make-select" name="make" data-vehicle-make>/);
  assert.match(html,/<select id="cvc-model-select" name="model" data-vehicle-model>/);
+ assert.match(html,/data-vehicle-step="make" hidden/);
+ assert.match(html,/data-vehicle-step="model" hidden/);
  assert.match(html,/aria-label="Enter another vehicle make"/);
  assert.match(html,/aria-label="Enter another vehicle model"/);
- assert.match(html,/apartment-event\.js\?v=20261105-search/);
- const script=readFileSync(new URL('../public/apartment-event.js',import.meta.url),'utf8');
- assert.match(script,/root\.dataset\.slug==='collegeview-commons'/);
+ assert.match(html,/vehicle-search\.js\?v=20261105-shared/);
+ assert.match(html,/vehicle-search\.css\?v=20261105-shared/);
+ const script=readFileSync(new URL('../public/vehicle-search.js',import.meta.url),'utf8');
+ assert.match(script,/querySelectorAll\('\[data-vehicle-picker\]'\)/);
  assert.match(script,/type='search'/);
  assert.match(script,/aria-autocomplete','list'/);
  assert.match(script,/MutationObserver/);
  assert.match(script,/select\.dispatchEvent\(new Event\('change'/);
  assert.match(script,/item\.value==='Other'/);
- const css=readFileSync(new URL('../public/apartment-event.css',import.meta.url),'utf8');
- assert.match(css,/\.cvc-combo-option\.is-active/);
- assert.match(css,/\.cvc-search-enhanced>select\[data-vehicle-make\]/);
+ const css=readFileSync(new URL('../public/vehicle-search.css',import.meta.url),'utf8');
+ assert.match(css,/\.fx-vehicle-option\.is-active/);
+ assert.match(css,/\.fx-vehicle-combo\.is-enhanced>select\[data-vehicle-make\]/);
+ const cvcScript=readFileSync(new URL('../public/apartment-event.js',import.meta.url),'utf8');
+ assert.doesNotMatch(cvcScript,/root\.dataset\.slug==='collegeview-commons'/);
 });
 test('apartment configuration validates dates and capacity',()=>{
  const e=eventFor(db,'collegeview-commons');
