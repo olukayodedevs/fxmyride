@@ -56,7 +56,7 @@
    }
    options.forEach((o,i)=>{
     const button=document.createElement('button');button.type='button';button.id=list.id+'-'+i;
-    button.className='fx-vehicle-option';button.setAttribute('role','option');
+    button.className='fx-vehicle-option';button.tabIndex=-1;button.setAttribute('role','option');
     button.setAttribute('aria-selected',String(select.value===o.value));button.textContent=o.label;
     button.addEventListener('pointerdown',e=>e.preventDefault());
     button.addEventListener('click',()=>pick(o));list.append(button);
@@ -82,7 +82,7 @@
   });
   input.addEventListener('keydown',e=>{
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden)draw();move(e.key==='ArrowDown'?1:-1);}
-   else if(e.key==='Enter'&&!list.hidden){e.preventDefault();if(options.length)pick(options[index<0?0:index]);}
+   else if(e.key==='Enter'){e.preventDefault();if(!list.hidden&&options.length)pick(options[index<0?0:index]);}
    else if(e.key==='Escape'||e.key==='Tab')close();
   });
   input.addEventListener('blur',()=>{close();input.value=select.value?labelFor(select.value):'';});
