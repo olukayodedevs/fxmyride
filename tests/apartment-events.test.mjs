@@ -15,13 +15,23 @@ test('apartment event defaults and resident page do not use generic booking',()=
  assert.match(html,/No payment required/);
  assert.doesNotMatch(html,/id="lead-form"|mobile-bottom-nav|Request your callback/);
 });
-test('resident requests require consent and complete vehicle details',()=>{
+test('resident requests require consent but allow optional vehicle details',()=>{
  const valid=validateApartmentRequest(payload);
  assert.equal(valid.slug,'collegeview-commons');
  assert.equal(valid.unit,'405');
+ const withoutVehicle=validateApartmentRequest({...payload,year:'',make:'',model:''});
+ assert.deepEqual({year:withoutVehicle.year,make:withoutVehicle.make,model:withoutVehicle.model},{year:'',make:'',model:''});
  assert.throws(()=>validateApartmentRequest({...payload,consent:false}));
- assert.throws(()=>validateApartmentRequest({...payload,year:''}));
+ assert.throws(()=>validateApartmentRequest({...payload,year:'invalid'}));
  assert.throws(()=>validateApartmentRequest({...payload,selection:'invalid'}));
+});
+test('Collegeview short URL resolves while stored campaign slug remains unchanged',()=>{
+ const viaShort=eventFor(db,'cvc'),viaLegacy=eventFor(db,'collegeview-commons');
+ assert.deepEqual(viaShort,viaLegacy);
+ const html=apartmentPage(viaShort,true);
+ assert.match(html,/vehicle-details/);
+ assert.match(html,/data-vehicle-step="make"/);
+ assert.match(html,/data-vehicle-year>/);
 });
 test('apartment configuration validates dates and capacity',()=>{
  const e=eventFor(db,'collegeview-commons');
