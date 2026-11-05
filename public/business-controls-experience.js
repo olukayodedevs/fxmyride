@@ -49,6 +49,8 @@
   const introduction=document.createElement('div');introduction.className='bm-experience-intro';
   introduction.innerHTML='<strong>'+escape(definition[0])+'</strong><p>'+escape(definition[1])+'</p>';
   if(heading)heading.after(introduction);else host.prepend(introduction);
+  // Event Operations owns its own five separate pages; never move those forms into one long Advanced section.
+  if(name==='event-operations')return;
   const cards=[...host.children].filter(x=>x.classList?.contains('bm-card')||x.classList?.contains('panel')&&x.querySelector('h2,h3'));
   const featured=primary[name]||[],important=[];
   // Preserve current event handlers by moving existing card nodes, never rebuilding forms.
