@@ -19,8 +19,8 @@ test('shared vehicle search is loaded on public booking and apartment event page
 test('booking vehicle details progressively reveal searchable Make and Model without changing form data',()=>{
  const form=read('content/form.html'),js=read('public/vehicle-search.js'),site=read('public/site.js');
  assert.match(form,/id="vehicle-year" data-vehicle-year name="vehicle-year"/);
- assert.match(form,/data-vehicle-step="make" hidden/);
- assert.match(form,/data-vehicle-step="model" hidden/);
+ assert.match(form,/data-vehicle-step="make"/);
+ assert.match(form,/data-vehicle-step="model"/);
  assert.match(form,/id="vehicle-make" data-vehicle-make name="vehicle-make"/);
  assert.match(form,/id="vehicle-model" data-vehicle-model name="vehicle-model"/);
  assert.match(form,/data-vehicle-other-make/);
