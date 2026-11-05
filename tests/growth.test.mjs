@@ -10,6 +10,7 @@ import {migrateGrowth, handleGrowthAPI, submitVerifiedReview, resolveBlogRedirec
 const owner = {id: 'owner', name: 'Owner', username: 'owner', is_owner: 1, permissions: '[]'};
 const writer = {id: 'writer', name: 'Writer', username: 'writer', is_owner: 0, permissions: JSON.stringify(['posts.create', 'posts.editOwn', 'media.upload'])};
 const moderator = {id: 'moderator', name: 'Moderator', username: 'moderator', is_owner: 0, permissions: JSON.stringify(['reviews.manage'])};
+const imageReader = {id: 'image-reader', name: 'Blog image reader', username: 'image-reader', is_owner: 0, permissions: JSON.stringify(['posts.create'])};
 const article = (extra = {}) => ({title: 'Seasonal tire service guide', slug: 'tire-service-guide', excerpt: 'How to prepare your vehicle for a mobile tire service.',
   body: '<h2>Before service</h2><p>Park your vehicle on a suitable level surface and have the correct wheels ready for your service.</p>',
   published: false, workflow: 'draft', publish_at: null, category: 'Tires', cover: '', seo_title: 'Seasonal tire guide', ...extra});
@@ -18,7 +19,7 @@ function fixture(fn) {
   const directory = mkdtempSync(join(tmpdir(), 'fx-growth-'));
   const db = openDatabase(directory);
   migrateGrowth(db);
-  for (const user of [owner, writer, moderator]) db.prepare('INSERT OR IGNORE INTO users(id,username,name,password_hash,permissions,is_owner,created_at) VALUES(?,?,?,?,?,?,?)')
+  for (const user of [owner, writer, moderator, imageReader]) db.prepare('INSERT OR IGNORE INTO users(id,username,name,password_hash,permissions,is_owner,created_at) VALUES(?,?,?,?,?,?,?)')
     .run(user.id, user.username, user.name, 'test', user.permissions, user.is_owner, Date.now());
   const call = (user, route, method = 'GET', data = {}, query = {}) => handleGrowthAPI({db, user, route, method, data, query: new URLSearchParams(query), config: {url: 'https://fxmyride.ca'}});
   try { return fn({db, call}); } finally { db.close(); rmSync(directory, {recursive: true, force: true}); }
@@ -163,4 +164,12 @@ test('legacy manual reviews remain explicitly unverified and growth reports only
   assert.equal(report.reviews.verified, 0);
   assert.throws(() => call(writer, 'growth'), {status: 403});
   assert.equal(handleGrowthAPI({db, user: owner, route: 'unknown', method: 'GET'}), undefined);
+}));
+
+
+test('Blog editors can browse shared media without permission to edit or delete it', () => fixture(({call}) => {
+  const gallery = call(imageReader, 'media-management', 'GET');
+  assert.ok(Array.isArray(gallery));
+  assert.throws(() => call(imageReader, 'media-management', 'POST', {action:'archive',id:randomUUID()}), /access|permission/i);
+  assert.throws(() => call(moderator, 'media-management', 'GET'), /access|permission/i);
 }));
