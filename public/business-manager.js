@@ -424,7 +424,7 @@
    return;
   }
   if(name==='analytics'){
-   window.FxBusinessWidgets?.analytics?.(d,{host,query:window.FxBusinessWidgets.analyticsQuery,refresh:()=>show('analytics',{force:true,scroll:false})});
+   window.FxBusinessWidgets?.analytics?.(d,{host,api,query:window.FxBusinessWidgets.analyticsQuery,refresh:()=>show('analytics',{force:true,scroll:false})});
    append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');return;
   }
   if(name==='system-health'){
