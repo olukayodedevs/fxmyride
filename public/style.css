@@ -650,3 +650,10 @@ body:not([data-theme="yellow"]) .site-footer a{color:#fff}
  nav.mobile-bottom-nav{background:#fff!important;box-shadow:0 -5px 24px rgba(0,0,0,.08)}
  nav.mobile-bottom-nav>a>svg,nav.mobile-bottom-nav>a>svg *{fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 }
+
+/* Booking page logo navigation polish */
+.flyer-header .flyer-home-link{display:inline-flex;align-items:center;justify-content:flex-start;border-radius:8px;flex:0 0 auto;padding:5px 4px;margin:-5px -4px;text-decoration:none;transition:opacity .15s ease,box-shadow .15s ease}
+.flyer-header .flyer-home-link img{display:block;max-width:100%;height:auto}
+.flyer-header .flyer-home-link:hover{opacity:.78}
+.flyer-header .flyer-home-link:focus-visible{outline:3px solid #bd252d;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.flyer-header .flyer-home-link{transition:none}}
