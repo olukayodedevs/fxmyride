@@ -57,6 +57,8 @@ test('tool navigation scrolls after content render, including repeat clicks and 
  assert.ok(show.indexOf('await render(name,host)')<show.lastIndexOf('if(scroll)revealBusinessContent(host)'));
  assert.match(show,/if\(active===name&&!force\)\{if\(scroll\)revealBusinessContent\(host\);return;\}/);
  assert.doesNotMatch(show,/host\.scrollIntoView/);
+ assert.match(show,/host\.style\.minHeight=previousHeight\+'px'/);
+ assert.match(show,/finally\{host\.style\.minHeight=''/);
  assert.match(js,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(jump\)\)/);
  assert.match(js,/scrollIntoView\(\{behavior:reduced\?'auto':'smooth',block:'start',inline:'nearest'\}\)/);
  assert.match(js,/if\(name==='job-checklists'\)/);
