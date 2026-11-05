@@ -63,7 +63,82 @@
   const wrap=document.createElement('div');wrap.className='table-wrap';el.append(wrap);const controls=document.createElement('div');controls.className='bm-actions';const prev=document.createElement('button'),next=document.createElement('button'),count=document.createElement('span');prev.textContent='Previous';next.textContent='Next';prev.type=next.type='button';controls.append(prev,count,next);el.append(controls);let page=0;
   const render=()=>{const q=search.value.toLowerCase(),filtered=rows.filter(r=>columns.some(([,k])=>String(typeof k==='function'?k(r):r[k]??'').toLowerCase().includes(q)));page=Math.min(page,Math.max(0,Math.ceil(filtered.length/25)-1));const part=filtered.slice(page*25,page*25+25);wrap.innerHTML='<table class="bm-data-table" data-explorer-ready="1"><caption class="bm-sr">'+E(title)+'</caption><thead><tr>'+columns.map(([label])=>'<th scope="col">'+E(label)+'</th>').join('')+'</tr></thead><tbody>'+part.map(r=>'<tr>'+columns.map(([label,k])=>'<td data-label="'+E(label)+'">'+E(typeof k==='function'?k(r):r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';count.textContent=filtered.length+' records · Page '+(page+1);prev.disabled=page===0;next.disabled=(page+1)*25>=filtered.length;};search.oninput=()=>{page=0;render();};prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};render();return el;
  }
- function form(title,route,fields,build,permission,after,opts={}){if(permission&&!context.has(permission))return document.createElement('div');const el=card(title);const f=document.createElement('form');f.className='bm-form';f.innerHTML=fields.map(field).join('')+'<div class="bm-actions"><button type="submit" class="btn">'+E(opts.submitLabel||'Save')+'</button>'+(opts.cancel===false?'':'<button type="reset" class="btn outline">Cancel changes</button>')+'</div><p role="status" aria-live="polite" class="bm-feedback"></p>';el.append(f);let dirty=false;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();f.oninput=()=>{dirty=true;f.dataset.dirty=String(new URLSearchParams(new FormData(f)).toString()!==f.dataset.snapshot);};f.onreset=()=>{dirty=false;delete f.dataset.dirty;};f.onsubmit=async ev=>{ev.preventDefault();const button=f.querySelector('[type=submit]'),feedback=f.querySelector('[role=status]');button.disabled=true;feedback.textContent=opts.pendingLabel||'Working…';try{const result=await context.api('admin/'+route,build(read(f,fields)),'POST');dirty=false;delete f.dataset.dirty;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();feedback.textContent=opts.successLabel||'Saved.';if(after)await after(result,feedback);else await show(active,{force:true,scroll:false});}catch(error){feedback.textContent=error.message;feedback.setAttribute('role','alert');}finally{button.disabled=false;}};return el;}
+ function lineItemEditor(f){
+  const source=f.elements.lines_json;if(!source)return;
+  const parent=source.closest('label');if(parent)parent.hidden=true;
+  const editor=document.createElement('div');editor.className='bm-line-editor';
+  const heading=document.createElement('h3');heading.textContent='Replacement invoice line items';
+  const explanation=document.createElement('p');explanation.textContent='Enter descriptions, quantities and CAD unit prices. The credit and replacement stay subject to approval.';
+  const list=document.createElement('div');list.className='bm-invoice-lines';
+  const add=document.createElement('button');add.type='button';add.className='btn outline';add.textContent='Add line item';
+  const total=document.createElement('p');total.className='bm-invoice-total';total.setAttribute('role','status');
+  const rows=[];
+  const sync=()=>{
+   const lines=rows.map(item=>({description:item.desc.value.trim(),quantity:Number(item.qty.value),unit_cents:Math.round(Number(item.price.value)*100)}));
+   source.value=JSON.stringify(lines);
+   const subtotal=lines.reduce((n,l)=>n+((Number.isFinite(l.quantity)&&Number.isFinite(l.unit_cents))?l.quantity*l.unit_cents:0),0);
+   const rate=Number(f.elements.tax_rate?.value||0);
+   const tax=Number.isFinite(rate)?Math.round(subtotal*rate):0;
+   total.textContent='Preview · Subtotal '+money(subtotal)+' · Estimated tax '+money(tax)+' · Estimated total '+money(subtotal+tax)+' CAD';
+   f.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  const addLine=(init={})=>{
+   const row=document.createElement('div');row.className='bm-invoice-line';
+   const desc=document.createElement('input');desc.type='text';desc.placeholder='Service or item';desc.required=true;desc.maxLength=250;desc.value=init.description||'';
+   const qty=document.createElement('input');qty.type='number';qty.min='1';qty.step='1';qty.required=true;qty.value=init.quantity||1;
+   const price=document.createElement('input');price.type='number';price.min='0';price.step='.01';price.required=true;price.value=(Number(init.unit_cents||0)/100).toFixed(2);
+   const label=(text,control)=>{const l=document.createElement('label');l.textContent=text;l.append(control);return l;};
+   const remove=document.createElement('button');remove.type='button';remove.className='btn outline';remove.textContent='Remove';
+   const record={row,desc,qty,price};rows.push(record);
+   remove.onclick=()=>{if(rows.length===1)return;rows.splice(rows.indexOf(record),1);row.remove();sync();};
+   row.append(label('Description',desc),label('Qty',qty),label('Unit price (CAD)',price),remove);list.append(row);
+   [desc,qty,price].forEach(control=>control.addEventListener('input',sync));sync();
+  };
+  let initial=[];try{initial=JSON.parse(source.value)||[];}catch{}
+  if(!Array.isArray(initial)||!initial.length)initial=[{description:'',quantity:1,unit_cents:0}];
+  editor.append(heading,explanation,list,add,total);source.closest('label')?.after(editor);
+  initial.forEach(addLine);add.onclick=()=>addLine({description:'',quantity:1,unit_cents:0});
+  f.elements.tax_rate?.addEventListener('input',sync);
+ }
+ function form(title,route,fields,build,permission,after,opts={}){
+  if(permission&&!context.has(permission))return document.createElement('div');
+  const el=card(title),f=document.createElement('form');
+  f.className='bm-form';
+  const action=opts.submitLabel||(/^(Add|Create|Save|Update|Record|Publish|Issue|Place|Lock|Unlock|Remove|Revoke|Pause|Verify|Prepare|Retry|Moderate|Calculate|Schedule|Assign|Reserve|Apply|Test|Correct|Export)/i.test(title)?title:'Save '+title);
+  f.innerHTML=fields.map(field).join('')+'<div class="bm-actions"><button type="submit" class="btn">'+E(action)+'</button>'+(opts.cancel===false?'':'<button type="reset" class="btn outline">Cancel changes</button>')+'</div><p role="status" aria-live="polite" class="bm-feedback"></p>';
+  el.append(f);
+  if(title.startsWith('Correct an issued invoice'))lineItemEditor(f);
+  f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();
+  f.oninput=()=>{f.dataset.dirty=String(new URLSearchParams(new FormData(f)).toString()!==f.dataset.snapshot);};
+  f.onreset=()=>{delete f.dataset.dirty;};
+  const protectedAction=/^(Remove|Revoke|Apply a pending anonymization|Lock an accounting|Unlock an accounting|Correct an issued invoice|Publish a website|Archive or restore)/i.test(title);
+  f.onsubmit=async ev=>{
+   ev.preventDefault();
+   const button=f.querySelector('[type=submit]'),feedback=f.querySelector('[role=status]');
+   if(protectedAction&&!window.confirm('Confirm: '+title+'. Please review the selected records and the consequences before continuing.'))return;
+   button.disabled=true;feedback.setAttribute('role','status');feedback.textContent=opts.pendingLabel||'Processing…';
+   try{
+    const result=await context.api('admin/'+route,build(read(f,fields)),'POST');
+    delete f.dataset.dirty;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();
+    const message=opts.successLabel||title+' completed.';
+    feedback.textContent=message;
+    if(after)await after(result,feedback);
+    else{
+     const oldPosition=el.getBoundingClientRect().top,previousScroll=window.scrollY;
+     await show(active,{force:true,scroll:false});
+     const next=[...document.querySelectorAll('#bm-content .bm-card')].find(x=>x.querySelector('h2')?.textContent===title);
+     if(next){
+      const details=next.closest('details');if(details)details.open=true;
+      const notice=document.createElement('p');notice.className='bm-save-confirmation';notice.setAttribute('role','status');notice.textContent=message;
+      next.querySelector('h2')?.after(notice);
+      window.scrollTo({top:Math.max(0,previousScroll+next.getBoundingClientRect().top-oldPosition),behavior:'auto'});
+     }
+    }
+   }catch(error){feedback.textContent=error.message;feedback.setAttribute('role','alert');}
+   finally{button.disabled=false;}
+  };
+  return el;
+ }
  function roleEditor(roles,permissions){if(!context.has('roles.manage'))return document.createElement('div');
   const section=card('Custom role editor','Built-in roles are read-only. Permission changes to existing custom roles revoke affected staff sessions.');
   const f=document.createElement('form');f.className='bm-form';const custom=roles.filter(r=>!r.builtin);
