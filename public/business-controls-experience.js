@@ -93,7 +93,7 @@
    grid.replaceChildren();
    if(!filtered.length)grid.append(el('p','bm-gallery-empty',media.length?'No images match this filter.':'No images yet. Use Upload image to add the first one.'));
    for(const m of filtered){
-    const card=button('',()=>{selected=m.id;redraw();renderDetails();detail.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});},'bm-gallery-item');
+    const card=button('',()=>{selected=m.id;redraw();renderDetails();detail.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});},'bm-gallery-item');
     card.setAttribute('aria-label','Open '+(m.alt||m.filename));
     card.setAttribute('aria-pressed',String(selected===m.id));
     const thumb=el('div','bm-gallery-thumb');
