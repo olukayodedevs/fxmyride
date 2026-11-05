@@ -28,14 +28,14 @@
   exports:['Prepare a private export','Recent exports'],
   privacy:['Privacy requests'],
   staff:['Invitations','Create an unsent invitation'],
-  'blog-editorial':['Editorial calendar','Recover an autosaved draft'],
-  'media-management':['Media library'],
+  'blog-editorial':['Recover an autosaved draft'],
+  'media-management':[],
   'review-requests':['Review invitations','Review moderation queue'],
   automations:['Rules','Execution history'],
   integrations:['Your providers','Recent webhook activity'],
-  analytics:['Job completion','Lead conversion'],
+  analytics:[],
   'system-health':['Recent errors'],
-  'staff-availability':['Availability','Add availability'],
+  'staff-availability':['Add availability'],
   'job-checklists':['Open a job checklist','Checklist']
  };
  const panelTitle=node=>node.querySelector('h2,h3')?.textContent?.trim()||'';
@@ -44,7 +44,7 @@
   const definition=explanations[name];
   if(!definition||!host?.isConnected)return;
   host.querySelector('.bm-experience-intro')?.remove();
-  host.querySelector('.bm-advanced-section')?.replaceWith(...host.querySelector('.bm-advanced-section').children[1]?.children||[]);
+  const previous=host.querySelector('.bm-advanced-section');if(previous){for(const card of [...previous.querySelector('.bm-advanced-content')?.children||[]])host.append(card);previous.remove();}
   const heading=host.querySelector(':scope > .bm-selected-heading');
   const introduction=document.createElement('div');introduction.className='bm-experience-intro';
   introduction.innerHTML='<strong>'+escape(definition[0])+'</strong><p>'+escape(definition[1])+'</p>';
@@ -53,7 +53,7 @@
   const featured=primary[name]||[],important=[];
   // Preserve current event handlers by moving existing card nodes, never rebuilding forms.
   for(const card of cards){const title=panelTitle(card);if(featured.some(text=>matches(title,text)))important.push(card);}
-  if(important.length<Math.min(cards.length,2))for(const card of cards)if(important.length<Math.min(cards.length,2)&&!important.includes(card))important.push(card);
+  if(!['media-management','analytics','blog-editorial','staff-availability'].includes(name)&&important.length<Math.min(cards.length,2))for(const card of cards)if(important.length<Math.min(cards.length,2)&&!important.includes(card))important.push(card);
   if(cards.length<=2)return;
   const hidden=cards.filter(x=>!important.includes(x));
   if(!hidden.length)return;
