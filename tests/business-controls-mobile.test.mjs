@@ -29,6 +29,17 @@ test('mobile tables use labeled records and navigation remains compact',()=>{
  assert.match(css,/@media\(max-width:720px\)/);
  assert.match(page,/business-manager\.js\?v=20261105/);
 });
+test('Operations and Management are connected, visually distinct workspace tabs',()=>{
+ assert.match(js,/data-bm-category="operations" aria-controls="bm-tool-nav" aria-pressed="false"/);
+ assert.match(js,/data-bm-category="management" aria-controls="bm-tool-nav" aria-pressed="false"/);
+ assert.match(js,/Run daily work/);
+ assert.match(js,/Business setup/);
+ assert.match(css,/\.bm-category-switch\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:0/);
+ assert.match(css,/\.bm-category-switch button\[aria-pressed=true\]/);
+ assert.match(css,/\.bm-category-switch button:focus-visible/);
+ assert.match(page,/business-manager\.css\?v=20261105-segmented/);
+ assert.match(page,/business-manager\.js\?v=20261105-segmented/);
+});
 test('system health reports observed environment without claiming production acceptance',()=>{
  assert.match(js,/A healthy development database does not prove/);
  assert.match(js,/No recorded errors in the last 24 hours/);
