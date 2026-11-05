@@ -190,7 +190,7 @@
   host.innerHTML='<p role="status">Loading…</p>';
   try{await render(name,host);}
   catch(error){host.innerHTML='<section class="panel"><p role="alert">'+E(error.message)+'</p><button type="button" id="bm-retry" class="btn">Try again</button></section>';host.querySelector('#bm-retry').onclick=()=>show(name,{force:true,scroll:false});}
-  finally{host.style.minHeight='';addSectionHeader(host,name);window.FxBusinessExperience?.enhance?.(name,host);navigating=false;const pending=pendingTool;pendingTool=null;if(pending)void show(pending.name,pending);else if(scroll)revealBusinessContent(host);}
+  finally{host.style.minHeight='';addSectionHeader(host,name);window.FxBusinessExperience?.enhance?.(name,host);if(name==='event-operations')window.FxBusinessWidgets?.finishEvents?.(host);navigating=false;const pending=pendingTool;pendingTool=null;if(pending)void show(pending.name,pending);else if(scroll)revealBusinessContent(host);}
  }
  async function render(name,host){const api=(route,data)=>context.api('admin/'+route,data);host.replaceChildren();
   if(name==='governance'){const d=await api(name);await preferences(host,d,context.api,context.has);host.append(table('Configuration history',d.history,[['Section','group_name'],['Changed',r=>date(r.created_at)]]));return;}
