@@ -111,6 +111,8 @@ test('event tabs show isolated subpages instead of scrolling to unrelated forms'
  assert.match(widgets,/No technicians assigned to this service day/);
  assert.match(widgets,/No inventory reserved for this service day/);
  assert.match(widgets,/eventMemory\.tab=id/);
+ assert.match(widgets,/schedule:\['Schedule','Schedule an accepted resident/);
+ assert.match(widgets,/head\.querySelector\('h2'\)\.textContent=title/);
  assert.match(widgets,/pages\[target\]\|\|pages\.overview/);
  assert.match(widgets,/\['resident requests','event staff assignments','allocated event stock'\]\.includes\(title\)/);
  assert.match(manager,/if\(name==='event-operations'\)window\.FxBusinessWidgets\?\.finishEvents\?\.\(host\)/);
