@@ -40,6 +40,12 @@ test('manager keeps existing safeguards and adds guided previews without direct 
  assert.match(manager,/Download link expires after/);
  assert.match(manager,/bm-checklist-task/);
 });
+test('automation consent uses a permission-aware customer picker and preserves private fallback',()=>{
+ assert.match(manager,/if\(context\.has\('leads\.view'\)\)try\{/);
+ assert.match(manager,/customerChoices=options\(\(crm\.customers\|\|\[\]\)/);
+ assert.match(manager,/customerChoices\?\.length\?'Choose a customer':'Customer ID'/);
+ assert.match(manager,/Customer picker unavailable\. Enter a valid customer ID/);
+});
 test('all primary business widgets are populated from server records without simulating sends',()=>{
  for(const method of ['editorial','reviewInbox','events','staffWeek','analytics','system','catalogue','staffDirectory','automationCards'])assert.match(widgets,new RegExp('function '+method+'\\('));
  assert.match(widgets,/query\.value='\?from='/);
