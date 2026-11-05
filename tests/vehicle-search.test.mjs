@@ -39,6 +39,9 @@ test('booking vehicle details progressively reveal searchable Make and Model wit
  assert.match(js,/makeStep\.hidden=!hasYear/);
  assert.match(js,/modelStep\.hidden=!hasMake/);
  assert.match(site,/window\.refreshFxVehicleSearches\?\.\(\)/);
+ const native=read('public/vehicle-picker.js');
+ assert.match(native,/previous=model\.value/);
+ assert.match(native,/model\.value=items\.includes\(previous\)\|\|previous==='Other'\?previous:''/);
  assert.match(site,/'Seasonal on-rim swap':'Seasonal tire change'/);
  assert.match(site,/'Seasonal off-rim swap':'Mounting and balancing'/);
 });
