@@ -13,7 +13,7 @@
  function field(f){const value=f.value??'',required=f.required?' required':'';let control;
   if(f.options)control='<select name="'+E(f.name)+'"'+required+'>'+f.options.map(o=>{const [v,l]=Array.isArray(o)?o:[o,pretty(o)];return '<option value="'+E(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+E(l)+'</option>';}).join('')+'</select>';
   else if(f.type==='textarea')control='<textarea name="'+E(f.name)+'" rows="3"'+required+'>'+E(value)+'</textarea>';
-  else control='<input name="'+E(f.name)+'" type="'+E(f.type==='money'?'number':f.type)+'" value="'+E(value)+'"'+(f.type==='money'?' min="0" step="0.01"':f.type==='number'?' step="1"':'')+(f.type==='password'?' autocomplete="current-password"':'')+required+'>';
+  else control='<input name="'+E(f.name)+'" type="'+E(f.type==='money'?'number':f.type==='secret'?'password':f.type)+'" value="'+E(value)+'"'+(f.type==='money'?' min="0" step="0.01"':f.type==='number'?' step="1"':'')+(f.type==='password'?' autocomplete="current-password"':f.type==='secret'?' autocomplete="off" spellcheck="false" autocapitalize="off"':'')+required+'>';
   return '<label class="bm-field">'+E(f.label)+control+'</label>';
  }
  function read(form,fields){const values=Object.fromEntries(new FormData(form));for(const f of fields){const v=values[f.name];if(f.type==='boolean')values[f.name]=v==='true';else if(f.type==='number')values[f.name]=Number(v);else if(f.type==='money')values[f.name]=Math.round(Number(v)*100);else if(f.type==='datetime-local')values[f.name]=v?new Date(v).getTime():null;}return values;}
@@ -25,6 +25,78 @@
   const render=()=>{const q=search.value.toLowerCase(),filtered=rows.filter(r=>columns.some(([,k])=>String(typeof k==='function'?k(r):r[k]??'').toLowerCase().includes(q)));page=Math.min(page,Math.max(0,Math.ceil(filtered.length/25)-1));const part=filtered.slice(page*25,page*25+25);wrap.innerHTML='<table data-explorer-ready="1"><caption class="bm-sr">'+E(title)+'</caption><thead><tr>'+columns.map(([label])=>'<th scope="col">'+E(label)+'</th>').join('')+'</tr></thead><tbody>'+part.map(r=>'<tr>'+columns.map(([,k])=>'<td>'+E(typeof k==='function'?k(r):r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';count.textContent=filtered.length+' records · Page '+(page+1);prev.disabled=page===0;next.disabled=(page+1)*25>=filtered.length;};search.oninput=()=>{page=0;render();};prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};render();return el;
  }
  function form(title,route,fields,build,permission,after){if(permission&&!context.has(permission))return document.createElement('div');const el=card(title);const f=document.createElement('form');f.className='bm-form';f.innerHTML=fields.map(field).join('')+'<div class="bm-actions"><button type="submit" class="btn">Save</button><button type="reset" class="btn outline">Cancel changes</button></div><p role="status" aria-live="polite" class="bm-feedback"></p>';el.append(f);let dirty=false;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();f.oninput=()=>{dirty=true;f.dataset.dirty=String(new URLSearchParams(new FormData(f)).toString()!==f.dataset.snapshot);};f.onreset=()=>{dirty=false;delete f.dataset.dirty;};f.onsubmit=async ev=>{ev.preventDefault();const button=f.querySelector('[type=submit]'),feedback=f.querySelector('[role=status]');button.disabled=true;feedback.textContent='Saving…';try{const result=await context.api('admin/'+route,build(read(f,fields)),'POST');dirty=false;delete f.dataset.dirty;f.dataset.snapshot=new URLSearchParams(new FormData(f)).toString();feedback.textContent='Saved.';if(after)await after(result,feedback);else await show(active,{force:true,scroll:false});}catch(error){feedback.textContent=error.message;feedback.setAttribute('role','alert');}finally{button.disabled=false;}};return el;}
+
+ function providerMark(id){
+  if(id==='twilio')return '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#E31E3D"/><g fill="#fff"><circle cx="16" cy="16" r="5"/><circle cx="32" cy="16" r="5"/><circle cx="16" cy="32" r="5"/><circle cx="32" cy="32" r="5"/></g></svg>';
+  if(id==='square')return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="3" width="42" height="42" rx="11" fill="#171717"/><rect x="14" y="14" width="20" height="20" rx="4" fill="white"/><rect x="19" y="19" width="10" height="10" rx="2" fill="#171717"/></svg>';
+  if(id==='calendar')return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="10" width="34" height="32" rx="6" fill="#3569d8"/><rect x="11" y="19" width="26" height="19" rx="2" fill="#fff"/><path d="M16 5v10m16-10v10" stroke="#3569d8" stroke-width="5" stroke-linecap="round"/><path d="M19 29l4 4 7-9" stroke="#3569d8" stroke-width="3" fill="none"/></svg>';
+  if(id==='accounting')return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="4" width="32" height="40" rx="6" fill="#188657"/><path d="M15 15h18M15 22h18M15 29h7M27 29h6" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>';
+  if(id==='stripe')return '<span class="bm-brand-word bm-brand-stripe">stripe</span>';
+  return '<span class="bm-brand-word bm-brand-resend">R</span>';
+ }
+ function integrationCentre(d,host){
+  const specs={
+   resend:{name:'Resend',tag:'Transactional email',description:'API credentials for sending FxMyRide emails once a verified delivery adapter is enabled.',url:'https://resend.com/api-keys',link:'Get your Resend API key'},
+   twilio:{name:'Twilio',tag:'Text messages',description:'Twilio Account SID and Auth Token will be used by a future SMS adapter. SMS delivery is not enabled.',url:'https://console.twilio.com/',link:'Open Twilio Console'},
+   stripe:{name:'Stripe',tag:'Online payments',description:'Credentials can be recorded, but charges, refunds and native Stripe webhook verification are not wired up.',url:'https://dashboard.stripe.com/apikeys',link:'Open Stripe API keys'},
+   calendar:{name:'Calendar',tag:'Scheduling',description:'Calendar provider and OAuth account selection still need to be implemented.',url:'',link:''},
+   accounting:{name:'Accounting',tag:'Bookkeeping',description:'Choose a specific accounting provider in a later integration phase. Synchronization is not enabled.',url:'',link:''},
+   square:{name:'Square',tag:'Tap to Pay on phone · planned',description:'Future: connect Square Point of Sale so a technician can initiate a payment from FxMyRide and a customer can tap on the technician’s phone. No NFC charging is available in this build.',url:'https://developer.squareup.com/docs/pos-api/build-mobile-web',link:'Square mobile web documentation'}
+  };
+  const secureEntry=location.protocol==='https:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const intro=card('Connect your services','Choose a provider to review setup steps and connection status. Each card shows what is configured, not a verified live integration.');
+  const grid=document.createElement('div');grid.className='bm-provider-grid';intro.append(grid);
+  const detail=document.createElement('div');detail.className='bm-provider-detail';detail.id='bm-provider-detail';
+  const connections=Object.fromEntries(d.connections.map(item=>[item.provider,item]));
+  for(const id of ['resend','twilio','stripe','calendar','accounting','square']){
+   const cfg=specs[id],state=connections[id],status=id==='square'?'Coming later':state?.credential_configured?'API key saved — not connected':'Setup needed';
+   const tile=document.createElement('button');tile.type='button';tile.className='bm-provider-tile';tile.dataset.provider=id;tile.setAttribute('aria-pressed','false');
+   tile.innerHTML='<span class="bm-provider-logo bm-logo-'+id+'">'+providerMark(id)+'</span><span class="bm-provider-info"><strong>'+E(cfg.name)+'</strong><span>'+E(cfg.tag)+'</span><small>'+E(status)+'</small></span><span class="bm-provider-chevron" aria-hidden="true">›</span>';
+   tile.onclick=async()=>{
+    const dirty=[...detail.querySelectorAll('form[data-dirty="true"]')].some(f=>f.dataset.snapshot!==new URLSearchParams(new FormData(f)).toString());
+    if(dirty&&!(await confirmLeave()))return;
+    for(const b of grid.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===tile));
+    detail.replaceChildren();
+    const about=card(cfg.name+' setup',cfg.description);
+    const steps=document.createElement('ol');steps.className='bm-setup-steps';
+    if(id==='square'){
+     for(const step of ['Create or sign in to a Canadian Square merchant account.','Enable Tap to Pay in Square Point of Sale on a compatible iPhone or Android device.','Later, configure the Square developer app, secure POS callback and verified payment webhooks.']){const li=document.createElement('li');li.textContent=step;steps.append(li);}
+    }else{
+     for(const step of ['Open the provider dashboard and locate its API credential.','Configure the server-side API key and, if applicable, a webhook verification secret.','Build and test the provider-specific OAuth, signature and delivery adapter before activation.']){const li=document.createElement('li');li.textContent=step;steps.append(li);}
+    }
+    about.append(steps);
+    if(cfg.url){const a=document.createElement('a');a.href=cfg.url;a.target='_blank';a.rel='noopener noreferrer';a.className='btn outline bm-provider-docs';a.textContent=cfg.link;about.append(a);}
+    detail.append(about);
+    if(id==='square'){const planned=card('Square Tap to Pay — future integration','This is a roadmap card, not a Square connection. The phone needs the Square POS app for contactless card acceptance. We will add job-linked charges, transaction verification and refunds in a separately tested batch.');detail.append(planned);}
+    else {
+     const stateBox=card('Current configuration');
+     const list=document.createElement('dl');list.className='bm-connection-status';
+     const values=[
+      ['API credential',state?.credential_configured?'Saved via '+(state.credential_source==='encrypted_vault'?'encrypted vault':'server environment'):'Missing'],
+      ['Webhook verification key',state?.webhook_configured?'Saved via '+(state.webhook_source==='encrypted_vault'?'encrypted vault':'server environment'):'Missing'],
+      ['Native integration','Not connected or tested'],['Server encryption key',state?.vault_key_configured?'Available':'Not configured']
+     ];
+     for(const [label,value] of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;list.append(dt,dd);}
+     stateBox.append(list);detail.append(stateBox);
+     detail.append(form('Connection preferences','integrations',[F('label','Connection label','text',null,state?.label||''),bool('enabled','Allow FxMyRide signed gateway intake',!!state?.enabled),F('environment','Environment','text',['sandbox','live'],state?.environment||'sandbox')],v=>({action:'save',provider:id,...v}),'integrations.manage'));
+     if(context.has('integrations.manage')){
+      if(secureEntry&&state?.vault_key_configured){
+       detail.append(form('Secure API credentials (write-only)','integrations',[F('credential','API key or token (blank keeps existing)','secret'),F('webhook_secret','FxMyRide gateway secret (at least 32 characters)','secret'),bool('remove_credential','Delete saved API key from encrypted vault'),bool('remove_webhook','Delete saved webhook secret from encrypted vault'),...approvals()],v=>({action:'secrets',provider:id,...v}),'integrations.manage'));
+      }else{
+       const safe=card('API key setup','For security, we do not accept API keys over an unencrypted phone-to-laptop connection. Enter credentials only from HTTPS or the laptop’s own localhost address, with an encryption key configured.');
+       const pre=document.createElement('pre');pre.className='bm-env-vars';pre.textContent='INTEGRATION_ENCRYPTION_KEY=(64 hex characters)\n'+(state?.required_credential_env||'PROVIDER_API_KEY')+'=(server-only API credential)\n'+(state?.required_webhook_env||'PROVIDER_WEBHOOK_SECRET')+'=(server-only signing secret)';
+       safe.append(pre);
+       const p=document.createElement('p');p.className='bm-note';p.textContent='These are variable names and examples, not actual keys. Add server credentials to your private .env; never enter them in chat or commit them to Git. Restart the server after changing .env.';safe.append(p);detail.append(safe);
+      }
+     }
+    }
+    detail.scrollIntoView({behavior:'smooth',block:'start'});
+   };
+   grid.append(tile);
+  }
+  host.append(intro,detail,table('Recent webhook activity',d.logs||[],[['Provider','provider'],['Result','status'],['Code','code'],['When',r=>date(r.created_at)]]));
+  notice('Security: configured credentials are not proof of a live integration. Native provider signatures and external email, SMS, accounting and payment actions remain disabled.');
+ }
  function roleEditor(roles,permissions){if(!context.has('roles.manage'))return document.createElement('div');
   const section=card('Custom role editor','Built-in roles are read-only. Permission changes to existing custom roles revoke affected staff sessions.');
   const f=document.createElement('form');f.className='bm-form';const custom=roles.filter(r=>!r.builtin);
@@ -150,9 +222,7 @@
    append(form('Record consent or opt-out',name,[F('customer_id','Customer ID'),F('channel','Channel','text',['email','sms']),F('purpose','Purpose','text',['transactional','marketing']),F('status','Consent','text',['granted','withdrawn']),F('source','Source'),F('evidence','Supporting evidence','textarea')],v=>({action:'consent',...v}),'communications.manage'));
    if(context.has('communications.automations')){append(form('Pause or resume an existing rule',name,[F('rule_id','Rule','text',options(d.rules.map(r=>({...r,name:r.name+' ('+(r.enabled?'enabled':'paused')+')'})))) ,F('enabled','Action','text',[{id:'false',name:'Pause'},{id:'true',name:'Resume'}])],v=>{const rule=d.rules.find(r=>r.id===v.rule_id);if(!rule)throw Error('Select an existing rule.');return {action:'save_rule',id:rule.id,version:rule.version,name:rule.name,trigger_kind:rule.trigger_kind,channel:rule.channel,purpose:rule.purpose,template_id:rule.template_id,enabled:v.enabled==='true',approval_required:!!rule.approval_required,max_attempts:rule.max_attempts,retry_delay_minutes:rule.retry_delay_minutes,quiet_start:rule.quiet_start,quiet_end:rule.quiet_end,timezone:rule.timezone,conditions:JSON.parse(rule.conditions_json||'{}')};},'communications.automations'),form('Retry an eligible failed draft',name,[F('run_id','Execution','text',options(d.runs.filter(r=>['failed','blocked','deferred'].includes(r.status)&&r.attempts<(d.rules.find(rule=>rule.id===r.rule_id)?.max_attempts||0)).map(r=>({id:r.id,name:r.id.slice(0,8)+' — '+r.status}))))],v=>({action:'retry_run',id:v.run_id}),'communications.automations'));const templates=await api('message-templates');append(form('Add a draft automation',name,[F('name','Rule name'),F('trigger_kind','Trigger','text',d.triggers),F('channel','Channel','text',['email','sms']),F('template_id','Template','text',options(Array.isArray(templates)?templates:templates.templates||[])),bool('enabled','Enable draft generation'),bool('approval_required','Require internal approval',true),F('max_attempts','Maximum attempts','number',null,3)],v=>({action:'save_rule',...v}),'communications.automations'),form('Test a trigger',name,[F('kind','Trigger','text',d.triggers),F('source_id','Source record ID'),bool('dry_run','Preview only',true)],v=>({action:v.dry_run?'dry_run':'trigger',kind:v.kind,source_id:v.source_id}),'communications.automations',(r,status)=>{status.textContent='Trigger evaluated. No customer message was sent.';}));}return;
   }
-  if(name==='integrations'){
-   append(table('Connections',d.connections,[['Provider','provider'],['Enabled',r=>r.enabled?'Yes':'No'],['Environment','environment'],['Status',r=>r.status||r.health||r.state],['Credential configured',r=>r.credential_configured?'Yes':'No'],['Webhook secret configured',r=>r.webhook_configured?'Yes':'No'],['Native signatures',r=>r.native_provider_signature_supported?'Supported':'Not supported'],['Latest webhook',r=>date(r.last_webhook_at)]]),table('Recent webhook activity',d.logs||[],[['Provider','provider'],['Action','action'],['Result','status'],['Code','code'],['When',r=>date(r.created_at)]]));append(form('Connection settings',name,[F('provider','Provider','text',['resend','twilio','stripe','calendar','accounting']),F('label','Label'),bool('enabled','Enable signed gateway intake'),F('environment','Environment','text',['sandbox','live'])],v=>({action:'save',...v}),'integrations.manage'));notice('Configuration only: enabling a connection does not activate native Stripe, Twilio, Resend, calendar or accounting delivery. Secrets stay on the server; incoming webhooks require FxMyRide HMAC signatures. No native provider signature adapters are installed.');return;
-  }
+  if(name==='integrations'){integrationCentre(d,host);return;}
   if(name==='analytics'){
    append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');return;
   }
