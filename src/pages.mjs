@@ -1294,7 +1294,10 @@ function flyerBookingPage(s,path){
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/premium.css">
-  <script src="/site.js" defer></script>
+  <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
+  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script>
+  <script src="/vehicle-search.js?v=20261105-shared" defer></script>
+  <script src="/site.js?v=20261105-shared" defer></script>
 </head>
 <body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
