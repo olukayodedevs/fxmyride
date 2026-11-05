@@ -657,3 +657,12 @@ body:not([data-theme="yellow"]) .site-footer a{color:#fff}
 .flyer-header .flyer-home-link:hover{opacity:.78}
 .flyer-header .flyer-home-link:focus-visible{outline:3px solid #bd252d;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.flyer-header .flyer-home-link{transition:none}}
+
+
+/* Contextual tire choices - November 2026 */
+#tire-option-wrap[hidden]{display:none!important}
+#tire-option-wrap{grid-column:1/-1;min-width:0;margin:2px 0 10px;padding:14px 15px 15px;background:#f7f9fc;border:1px solid #dde5ed;border-radius:12px}
+#tire-option-wrap>label{display:block;font-weight:750;margin:0 0 8px;color:#1e293b}
+#tire-option-wrap>select{display:block;width:100%;min-height:48px;margin:0;border:1px solid #b7c3d1;border-radius:9px;background:#fff;color:#1e293b}
+#tire-option-wrap>select:focus-visible{outline:3px solid #bd252d;outline-offset:2px}
+@media(max-width:650px){#tire-option-wrap{padding:12px;margin:0 0 9px}}
