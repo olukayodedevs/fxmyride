@@ -1,5 +1,6 @@
 /* Shared, dependency-free controls for the existing Business Manager shell. */
 (()=>{'use strict';
+ const browserUUID=()=>{const c=globalThis.crypto;if(c?.randomUUID)return c.randomUUID();if(!c?.getRandomValues)throw Error('This browser cannot create a secure request ID.');const bytes=new Uint8Array(16);c.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');};
  const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const pretty=v=>String(v||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
  const money=v=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(v||0)/100);
@@ -242,7 +243,7 @@
   if(name==='documents'){
    notice(d.retention.finalized_policy);append(table('Invoice documents',d.documents,[['Number',r=>r.invoice_number||r.id.slice(0,8)],['State','status'],['Total',r=>money(r.total_cents)],['Issued',r=>date(r.issued_at)],['Legal holds','legal_holds']]));
    const docs=options(d.documents.map(r=>({...r,name:r.invoice_number||r.id})));
-   append(form('Issue an invoice','finance',[F('id','Invoice','text',docs)],v=>({action:'invoice_issue',...v}),'finance.approve'),form('Credit note — record only','finance',[F('invoice_id','Invoice','text',docs),F('amount_cents','Credit amount (CAD)','money'),F('reason','Reason','textarea')],v=>({action:'credit_note',...v,idempotency_key:crypto.randomUUID()}),'finance.approve'),form('Place a legal hold','documents',[F('invoice_id','Invoice','text',docs),F('reason','Reason','textarea')],v=>({action:'legal_hold',...v}),'documents.hold'));
+   append(form('Issue an invoice','finance',[F('id','Invoice','text',docs)],v=>({action:'invoice_issue',...v}),'finance.approve'),form('Credit note — record only','finance',[F('invoice_id','Invoice','text',docs),F('amount_cents','Credit amount (CAD)','money'),F('reason','Reason','textarea')],v=>({action:'credit_note',...v,idempotency_key:browserUUID()}),'finance.approve'),form('Place a legal hold','documents',[F('invoice_id','Invoice','text',docs),F('reason','Reason','textarea')],v=>({action:'legal_hold',...v}),'documents.hold'));
    const finance=context.has('finance.view')?await api('finance'):{credit_notes:[],period_locks:[]};
    if(context.has('finance.view'))append(table('Credit notes',finance.credit_notes,[['Number','number'],['Invoice','invoice_id'],['Amount',r=>money(r.total_cents)],['Created',r=>date(r.created_at)]]));
    if(context.has('finance.approve')){
