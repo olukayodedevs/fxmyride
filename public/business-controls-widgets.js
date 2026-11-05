@@ -78,12 +78,13 @@
   };
   [query,state].forEach(x=>x.addEventListener('input',draw));draw();addTop(host,board);
  }
- function events(d,{host}){
+ function events(d,{host,has}){
   const board=section('Service day overview','Select a building to see its resident requests. Scheduling or changing status uses the existing authorized forms.');
   const picker=b('select');picker.setAttribute('aria-label','Select a service day');
   for(const e of d.events||[]){const op=b('option','',e.name+' · '+(e.serviceDate||'Date not set'));op.value=e.id;picker.append(op);}
   const tabs=b('div','bm-x-event-tabs');
-  for(const [label,target] of [['Overview',null],['Resident Requests','Update a resident request'],['Schedule','Schedule accepted resident'],['Staff & Inventory','Assign staff to event'],['Settings','Add a service day']]){
+  for(const [label,target,permission] of [['Overview',null,null],['Resident Requests','Update a resident request','events.manage'],['Schedule','Schedule accepted resident','bookings.manage'],['Staff & Inventory','Assign staff to event','events.assign'],['Settings','Add a service day','events.manage']]){
+   if(permission&&!has(permission))continue;
    const tab=button(label,()=>{
     tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===tab)));
     if(target)openPanel(host,target,panel=>{
@@ -107,13 +108,13 @@
    for(const r of matches){
     const row=b('div','bm-x-agenda-row'),info=b('div');
     info.append(b('strong','',r.name||'Resident'),b('small','',nice(r.status)+' · '+r.selection+(r.unit?' · Unit '+r.unit:'')));
-    row.append(info,button('Manage',()=>openPanel(host,'Update a resident request',panel=>{const sel=panel.querySelector('select[name="id"]');if(sel&&[...sel.options].some(x=>x.value===r.id))sel.value=r.id;}),'btn outline'));requests.append(row);
+    row.append(info);if(has('events.manage'))row.append(button('Manage',()=>openPanel(host,'Update a resident request',panel=>{const sel=panel.querySelector('select[name="id"]');if(sel&&[...sel.options].some(x=>x.value===r.id))sel.value=r.id;}),'btn outline'));requests.append(row);
    }
   };
-  picker.onchange=draw;const controls=b('div','bm-x-controls');controls.append(picker,button('Create service day',()=>openPanel(host,'Add a service day'),'btn outline'));
+  picker.onchange=draw;const controls=b('div','bm-x-controls');controls.append(picker);if(has('events.manage'))controls.append(button('Create service day',()=>openPanel(host,'Add a service day'),'btn outline'));
   board.append(controls,tabs,stats,requests);draw();addTop(host,board);
  }
- function staffWeek(d,{host}){
+ function staffWeek(d,{host,has}){
   const board=section('Weekly team calendar','Choose a team member and a week. Tap a day to prepare an availability or time-off entry.');
   const filters=b('div','bm-x-controls'),staff=b('select'),date=b('input');date.type='date';date.value=dateKey(Date.now());
   [['','All technicians'],...(d.staff||[]).map(u=>[u.id,u.name])].forEach(([v,l])=>{const o=b('option','',l);o.value=v;staff.append(o);});
@@ -129,7 +130,7 @@
     const entries=(d.availability||[]).filter(a=>(!staff.value||a.user_id===staff.value)&&Number(a.start_at)<to&&Number(a.end_at)>from);
     const day=b('div','bm-x-week-day');day.append(b('strong','',days[i]+' '+current.getDate()));
     if(entries.length)for(const a of entries){const row=b('small',a.kind==='unavailable'?'bm-x-unavailable':'bm-x-available',nice(a.kind));day.append(row);}else day.append(b('small','','No entries'));
-    day.append(button('Add',()=>openPanel(host,'Add availability',form=>{
+    if(has('dispatch.manage'))day.append(button('Add',()=>openPanel(host,'Add availability',form=>{
      const f=form.querySelector('form');if(!f)return;
      const user=f.elements.user_id;if(user&&staff.value)user.value=staff.value;
      const local=dateKey(current);if(f.elements.start_at)f.elements.start_at.value=local+'T09:00';if(f.elements.end_at)f.elements.end_at.value=local+'T17:00';
@@ -186,7 +187,7 @@
   board.append(cards);addTop(host,board);
  }
 
- function catalogue(d,{host}){
+ function catalogue(d,{host,has}){
   const board=section('Service catalogue','Browse your service offerings. Price updates are recorded separately from website package publishing.');
   const controls=b('div','bm-x-controls'),search=b('input'),status=b('select');
   search.type='search';search.placeholder='Search services';search.setAttribute('aria-label','Find service');
@@ -202,10 +203,10 @@
     card.append(header,b('small','',service.category||'Service'));
     card.append(b('p','',p?'Recorded labour + materials: '+fmt(Number(p.labour_cents||0)+Number(p.materials_cents||0))+' before applicable tax.':'No price history recorded. Website price may be configured separately.'));
     const actions=b('div','bm-x-actions');
-    actions.append(button('Edit price',()=>openPanel(host,'New effective price',panel=>{
+    if(has('finance.manage'))actions.append(button('Edit price',()=>openPanel(host,'New effective price',panel=>{
      const select=panel.querySelector('select[name="service_id"]');if(select&&[...select.options].some(o=>o.value===service.id))select.value=service.id;
     }),'btn outline'));
-    actions.append(button('Website package',()=>openPanel(host,'Publish a website package price',panel=>{
+    if(has('services.publish'))actions.append(button('Website package',()=>openPanel(host,'Publish a website package price',panel=>{
      const select=panel.querySelector('select[name="service_id"]');if(select&&[...select.options].some(o=>o.value===service.id))select.value=service.id;
     }),'btn outline'));
     card.append(actions);cards.append(card);
@@ -228,7 +229,7 @@
   };
   [search,state].forEach(x=>x.addEventListener('input',draw));draw();board.append(controls,button('Invite team member',()=>openPanel(host,'Create an unsent invitation'),'btn outline'),grid);addTop(host,board);
  }
- function automationCards(d,{host}){
+ function automationCards(d,{host,has}){
   const board=section('Draft automation overview','Rule actions create internal drafts only. No text or email is sent to customers automatically.');
   const stats=b('div','bm-x-kpis');
   const rules=d.rules||[],runs=d.runs||[];
@@ -239,7 +240,7 @@
   const workflows=[['Appointment reminders','Booking-related customer communication drafts'],['Job completed','Completion updates and service records'],['Review follow-up','Request feedback only where consent allows']];
   for(const [name,detail] of workflows){
    const item=b('article','bm-x-service-card');item.append(b('strong','',name),b('p','',detail),pill('Draft only'));
-   item.append(button('Configure a draft rule',()=>openPanel(host,'Add a draft automation'),'btn outline'));grid.append(item);
+   if(has('communications.automations'))item.append(button('Configure a draft rule',()=>openPanel(host,'Add a draft automation'),'btn outline'));grid.append(item);
   }
   board.append(stats,grid);addTop(host,board);
  }
