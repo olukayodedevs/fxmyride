@@ -181,50 +181,78 @@
   }
   if(name==='integrations'){
    const providers=[
-    {id:'resend',name:'Resend',kind:'Customer email',site:'https://resend.com',hint:'API key and verified sending domain'},
-    {id:'twilio',name:'Twilio',kind:'SMS messaging',site:'https://www.twilio.com',hint:'Account SID, auth token and sending number'},
-    {id:'stripe',name:'Stripe',kind:'Online payments',site:'https://stripe.com',hint:'Restricted API key and webhook signing secret'},
-    {id:'calendar',name:'Calendar',kind:'Appointments',site:'https://calendar.google.com',hint:'Calendar provider and OAuth authorization'},
-    {id:'accounting',name:'Accounting',kind:'Bookkeeping',site:'https://quickbooks.intuit.com',hint:'Choose an accounting provider and authorize access'},
-    {id:'square',name:'Square',kind:'In-person Tap to Pay',site:'https://squareup.com',hint:'Square Point of Sale app handoff from a customer invoice',square:true}
+    {id:'square',name:'Square',kind:'Tap to Pay on phones',logo:'square',site:'https://squareup.com/ca/en',square:true,help:'Launch Square Point of Sale directly from a customer invoice.'},
+    {id:'resend',name:'Resend',kind:'Customer email',logo:'resend',site:'https://resend.com',help:'Email sending with a verified sending domain.'},
+    {id:'twilio',name:'Twilio',kind:'SMS messaging',logo:'twilio',site:'https://www.twilio.com',help:'SMS account credentials and sending number.'},
+    {id:'stripe',name:'Stripe',kind:'Online payments',logo:'stripe',site:'https://stripe.com',help:'Online payments and signed webhook events.'},
+    {id:'calendar',name:'Calendar',kind:'Appointment sync',logo:'googlecalendar',site:'https://calendar.google.com',help:'Connect an appointment calendar using authorized access.'},
+    {id:'accounting',name:'Accounting',kind:'Books & exports',logo:'quickbooks',site:'https://quickbooks.intuit.com',help:'Choose an accounting provider. QuickBooks is an example only; no adapter is active.'}
    ];
-
- /* Integration centre: mobile-first provider selection */
- const providerStyle=document.createElement('style');providerStyle.textContent='.bm-provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:18px 0}.bm-provider-card{border:1px solid #d3d8df;border-radius:14px;padding:16px;min-width:0;background:#fff}.bm-provider-heading{display:flex;align-items:center;gap:10px;font-size:1.08rem}.bm-provider-heading img{object-fit:contain;flex:none}.bm-provider-card p{margin:9px 0;color:#485568;font-size:.92rem}.bm-provider-card .bm-provider-status{font-weight:650}.bm-provider-card button{width:100%;min-height:42px}.bm-provider-card button[aria-pressed=true]{outline:2px solid #b51c28;outline-offset:2px}.bm-provider-setup{border:1px solid #d3d8df;border-radius:12px;padding:16px;overflow-wrap:anywhere}.bm-provider-setup p{margin:10px 0}@media(max-width:500px){.bm-provider-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bm-provider-card{padding:12px}.bm-provider-heading{gap:6px;flex-wrap:wrap}.bm-provider-card button{font-size:.85rem}}';document.head.append(providerStyle);
-   const panel=card('Connect your services','Connections are not active until a supported adapter is installed, credentials are configured securely, and a real connection test passes.');
+   const hero=document.createElement('section');hero.className='bm-feature-hero';hero.innerHTML='<p class="bm-feature-eyebrow">Connected services</p><h2>Integration centre</h2><p>Manage payments, email, messaging and operational tools in one place. Statuses reflect what is actually configured—not promises of a live connection.</p>';append(hero);
+   const panel=card('Your providers','Choose a provider to see its requirements and next steps.');
    const grid=document.createElement('div');grid.className='bm-provider-grid';
-   const setup=document.createElement('section');setup.className='bm-provider-setup';setup.setAttribute('aria-live','polite');
+   const setup=document.createElement('section');setup.className='bm-provider-setup';setup.setAttribute('aria-live','polite');setup.id='bm-provider-setup';
    const byId=new Map((d.connections||[]).map(r=>[r.provider,r]));
-   const selectProvider=id=>{
+   const selectProvider=(id,scroll=false)=>{
     const p=providers.find(x=>x.id===id);if(!p)return;
     grid.querySelectorAll('button[data-provider]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.provider===id)));
     const r=byId.get(id),configured=!!r?.credential_configured;
-    setup.innerHTML='<h3>'+E(p.name)+' setup</h3><p>'+E(p.hint)+'</p>'+
-      (p.square?'<p>Square POS app handoff is built into customer invoices and disabled by default. Create a Square developer application and register an HTTPS callback at <code>/square-pos-return</code>. Configure SQUARE_POS_APP_ID, SQUARE_POS_WEB_CALLBACK_URL and SQUARE_POS_HANDOFF_ENABLED=true on an HTTPS development/staging server.</p><p>Square POS does not offer Sandbox card testing. No automatic paid status or charges are triggered from this setup screen; verify any payment in Square before recording it.</p>':
-      '<p><strong>Current state:</strong> '+E(r?.status||'Not configured')+'. Credential: '+(configured?'Present on server':'Not configured')+'. Webhook secret: '+(r?.webhook_configured?'Present':'Not configured')+'.</p><p>API secrets must be provisioned securely on the development server. A credential-entry or OAuth flow and live provider test are not installed yet; this page does not collect secrets.</p>')+
-      '<p><a href="'+E(p.site)+'" target="_blank" rel="noopener noreferrer">Open '+E(p.name)+' provider website</a></p>';
+    if(p.square){
+     setup.innerHTML='<h3>Square · Tap to Pay</h3><p>Technicians can use <strong>Collect with Square app</strong> from customer invoices on this development branch. Square Point of Sale opens on that same supported iPhone or Android phone.</p>'+
+      '<div class="bm-provider-meta"><span class="bm-pill bm-pill--warn">Setup required</span><span class="bm-pill">Payments off by default</span></div>'+
+      '<ol class="bm-provider-steps"><li>Set up a Canadian Square merchant account and install Square Point of Sale on the technician phone.</li><li>Register a Square developer app and an HTTPS staging callback.</li><li>Configure the Square POS application ID and enable handoff only in staging.</li><li>Open a customer invoice on the phone to test app handoff. Verify results in Square before recording a payment.</li></ol>'+
+      '<p><strong>Important:</strong> NFC takes place inside Square. Your local HTTP Wi-Fi address is not a valid registered Square HTTPS callback. Automatic transaction reconciliation is not built yet.</p>'+
+      '<a class="bm-provider-link" target="_blank" rel="noopener noreferrer" href="https://developer.squareup.com/docs/pos-api/build-mobile-web">Square setup guide ↗</a>';
+    }else{
+     const credential=r?.required_credential_env||'Provider credential',webhook=r?.required_webhook_env||'Provider webhook secret';
+     setup.innerHTML='<h3>'+E(p.name)+' setup</h3><p>'+E(p.help)+'</p>'+
+      '<div class="bm-provider-meta"><span class="bm-pill bm-pill--warn">Adapter not active</span><span class="bm-pill">'+(configured?'Credential present':'Credential not configured')+'</span></div>'+
+      '<ol class="bm-provider-steps"><li>Open your '+E(p.name)+' provider account.</li><li>Provision <code>'+E(credential)+'</code> in the private server environment. If using gateway webhooks, also provision <code>'+E(webhook)+'</code> securely.</li><li>Implement and verify the native provider adapter and a real connection check before enabling live delivery.</li></ol>'+
+      '<p><strong>Current state:</strong> '+(configured?'A server credential is present.':'No server credential was detected.')+' '+(r?.webhook_configured?'A webhook secret is present.':'No webhook secret is configured.')+' This does not prove the provider is connected or working. The dashboard does not collect or display secrets.</p>'+
+      '<a class="bm-provider-link" target="_blank" rel="noopener noreferrer" href="'+E(p.site)+'">Open '+E(p.name)+' website ↗</a>';
+    }
+    if(scroll)setup.scrollIntoView({block:'nearest',behavior:'smooth'});
    };
    for(const p of providers){
-    const r=byId.get(p.id),ready=!!r?.credential_configured&&!!r?.enabled;
+    const r=byId.get(p.id),configured=!!r?.credential_configured;
     const item=document.createElement('article');item.className='bm-provider-card';
-    const logo=document.createElement('img');logo.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(p.site).hostname)+'&sz=64';logo.alt='';logo.loading='lazy';logo.width=32;logo.height=32;logo.referrerPolicy='no-referrer';
-    const heading=document.createElement('div');heading.className='bm-provider-heading';heading.append(logo);
+    const heading=document.createElement('div');heading.className='bm-provider-heading';
+    const logoBox=document.createElement('span');logoBox.className='bm-provider-logo';
+    const logo=document.createElement('img');logo.src='https://cdn.simpleicons.org/'+p.logo;logo.alt='';logo.loading='lazy';logo.width=27;logo.height=27;logo.referrerPolicy='no-referrer';
+    const fallback=document.createElement('span');fallback.className='bm-provider-monogram';fallback.textContent=p.name.charAt(0);logo.onerror=()=>{logo.style.display='none';fallback.style.display='block';};
+    logoBox.append(logo,fallback);heading.append(logoBox);
     const title=document.createElement('strong');title.textContent=p.name;heading.append(title);item.append(heading);
     const kind=document.createElement('p');kind.textContent=p.kind;item.append(kind);
-    const state=document.createElement('p');state.className='bm-provider-status';state.textContent=p.square?'App handoff · setup required':ready?'Configured · adapter not verified':'Not connected';item.append(state);
-    const button=document.createElement('button');button.type='button';button.className='btn outline';button.dataset.provider=p.id;button.textContent='View setup';button.onclick=()=>selectProvider(p.id);item.append(button);grid.append(item);
+    const status=document.createElement('p');status.className='bm-provider-status';status.textContent=p.square?'App handoff · setup required':configured?'Credential configured · unverified':'Not connected';status.dataset.state=configured&&!p.square?'ready':'waiting';item.append(status);
+    const button=document.createElement('button');button.type='button';button.className='btn outline';button.dataset.provider=p.id;button.setAttribute('aria-controls',setup.id);button.setAttribute('aria-pressed','false');button.textContent='View setup';button.onclick=()=>selectProvider(p.id,true);item.append(button);grid.append(item);
    }
-   panel.append(grid,setup);append(panel);selectProvider('resend');
-   append(table('Recent webhook activity',d.logs||[],[['Provider','provider'],['Action','action'],['Result','status'],['Code','code'],['When',r=>date(r.created_at)]]));
-   if(context.has('integrations.manage'))append(form('Advanced gateway settings',name,[F('provider','Provider','text',['resend','twilio','stripe','calendar','accounting']),F('label','Label'),bool('enabled','Enable signed gateway intake'),F('environment','Environment','text',['sandbox','live'])],v=>({action:'save',...v}),'integrations.manage'));
-   notice('Gateway configuration is not a native provider connection. No automatic sending, charging or Square NFC payment is enabled. Never paste API keys into the Label field.');
+   panel.append(grid,setup);append(panel);selectProvider('square');
+   const logRows=d.logs||[];
+   if(logRows.length)append(table('Recent webhook activity',logRows,[['Provider','provider'],['Action','action'],['Result','status'],['Code','code'],['When',r=>date(r.created_at)]]));
+   else{const log=card('Recent webhook activity');const empty=document.createElement('div');empty.className='bm-empty-state';empty.innerHTML='<div><strong>No webhook events recorded</strong>Verified gateway events will appear here. No native provider service is active by default.</div>';log.append(empty);append(log);}
+   if(context.has('integrations.manage')){
+    const advanced=document.createElement('details');advanced.className='bm-card bm-card--quiet';
+    advanced.innerHTML='<summary style="cursor:pointer;font-weight:750;font-size:.98rem">Advanced gateway settings</summary><p class="bm-note">These controls configure FxMyRide signed gateway intake only; they do not connect native provider APIs or process real payments. Never enter API keys into the Label field.</p>';
+    advanced.append(form('Gateway configuration',name,[F('provider','Provider','text',['resend','twilio','stripe','calendar','accounting']),F('label','Internal label'),bool('enabled','Enable signed FxMyRide gateway intake'),F('environment','Environment','text',['sandbox','live'])],v=>({action:'save',...v}),'integrations.manage',null,{submitLabel:'Save gateway settings'}));append(advanced);
+   }
    return;
   }
   if(name==='analytics'){
    append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');return;
   }
   if(name==='system-health'){
-   notice('Database: '+(d.database.ok?'Healthy':'Needs attention')+'. '+d.release_status);append(table('Recent errors',d.errors_last_24h,[['Code','code'],['Count','count'],['Latest',r=>date(r.latest_at)]]));return;
+   const hero=document.createElement('section');hero.className='bm-feature-hero';hero.innerHTML='<p class="bm-feature-eyebrow">Operations</p><h2>System health</h2><p>Diagnostics for the environment you are currently using. A healthy development database does not prove the live website has passed production checks.</p>';append(hero);
+   const stats=document.createElement('div');stats.className='bm-stat-grid';
+   const errorCount=(d.errors_last_24h||[]).reduce((n,r)=>n+Number(r.count||0),0);
+   const items=[
+    ['Database',d.database?.ok?'Healthy':'Needs attention',d.database?.ok?'Current environment responded successfully.':'Review server logs and database connection.',d.database?.ok?'good':'warn'],
+    ['Recent errors',String(errorCount),'Recorded in the past 24 hours.',errorCount?'warn':'good'],
+    ['Release verification','Not verified',d.release_status||'Production acceptance is still required.','neutral']
+   ];
+   for(const [label,value,detail,state] of items){const el=document.createElement('div');el.className='bm-stat';el.innerHTML='<small>'+E(label)+'</small><strong class="bm-status bm-status--'+E(state)+'">'+E(value)+'</strong><span>'+E(detail)+'</span>';stats.append(el);}append(stats);
+   if((d.errors_last_24h||[]).length)append(table('Recent errors',d.errors_last_24h,[['Code','code'],['Count','count'],['Latest',r=>date(r.latest_at)]]));
+   else{const panel=card('Recent errors');const empty=document.createElement('div');empty.className='bm-empty-state';empty.innerHTML='<div><strong>No recorded errors in the last 24 hours</strong>This only reflects the current diagnostic log, not a complete production audit.</div>';panel.append(empty);append(panel);}
+   return;
   }
   if(name==='staff-availability'){
    append(table('Availability',d.availability,[['Staff','name'],['Type','kind'],['From',r=>date(r.start_at)],['To',r=>date(r.end_at)]]),form('Add availability',name,[F('user_id','Staff member','text',options(d.staff)),F('kind','Type','text',['available','unavailable']),F('start_at','From','datetime-local'),F('end_at','To','datetime-local'),F('notes','Notes')],v=>({action:'save',...v}),'dispatch.manage'));return;
