@@ -78,43 +78,138 @@
   };
   [query,state].forEach(x=>x.addEventListener('input',draw));draw();addTop(host,board);
  }
+ let eventMemory={eventId:'',tab:'overview'};
  function events(d,{host,has}){
-  const board=section('Service day overview','Select a building to see its resident requests. Scheduling or changing status uses the existing authorized forms.');
+  const board=section('Service day overview','Choose a service day, then open the page you need. Each page shows only its own tools.');
+  board.classList.add('bm-x-event-workspace');
   const picker=b('select');picker.setAttribute('aria-label','Select a service day');
-  for(const e of d.events||[]){const op=b('option','',e.name+' · '+(e.serviceDate||'Date not set'));op.value=e.id;picker.append(op);}
-  const tabs=b('div','bm-x-event-tabs');
-  for(const [label,target,permission] of [['Overview',null,null],['Resident Requests','Update a resident request','events.manage'],['Schedule','Schedule accepted resident','bookings.manage'],['Staff & Inventory','Assign staff to event','events.assign'],['Settings','Add a service day','events.manage']]){
-   if(permission&&!has(permission))continue;
-   const tab=button(label,()=>{
-    tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===tab)));
-    if(target)openPanel(host,target,panel=>{
-     const campaign=panel.querySelector('select[name="campaign_id"]');
-     if(campaign&&[...campaign.options].some(o=>o.value===picker.value))campaign.value=picker.value;
-    });
-    else board.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
-   },'bm-x-event-tab');
-   tab.setAttribute('aria-pressed',String(!target));tabs.append(tab);
+  const events=d.events||[];
+  for(const e of events){const op=b('option','',e.name+' · '+(e.serviceDate||'Date not set'));op.value=e.id;picker.append(op);}
+  if(events.some(e=>e.id===eventMemory.eventId))picker.value=eventMemory.eventId;
+  else if(events.length)eventMemory.eventId=picker.value;
+  const definitions=[
+   ['overview','Overview',true],
+   ['requests','Resident Requests',true],
+   ['schedule','Schedule',has('bookings.manage')],
+   ['staff','Staff & Inventory',has('events.assign')||has('inventory.view')||has('inventory.manage')],
+   ['settings','Settings',has('events.manage')]
+  ].filter(x=>x[2]);
+  const tabs=b('div','bm-x-event-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Service day pages');
+  const panes=b('div','bm-x-event-pages');const views={};const controls={};
+  for(const [id,label] of definitions){
+   const pane=b('section','bm-x-event-pane');pane.id='bm-event-page-'+id;pane.hidden=true;
+   pane.setAttribute('role','tabpanel');pane.setAttribute('tabindex','-1');
+   pane.setAttribute('aria-labelledby','bm-event-tab-'+id);views[id]=pane;
+   const tab=button(label,()=>switchView(id,true),'bm-x-event-tab');
+   tab.id='bm-event-tab-'+id;tab.setAttribute('role','tab');
+   tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-selected','false');
+   tab.setAttribute('tabindex','-1');
+   tab.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();const buttons=[...tabs.querySelectorAll('[role="tab"]')];
+    const n=buttons.indexOf(tab),next=e.key==='Home'?0:e.key==='End'?buttons.length-1:
+     (n+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+    buttons[next].focus();buttons[next].click();
+   });
+   tabs.append(tab);controls[id]=tab;panes.append(pane);
   }
-  const stats=b('div','bm-x-kpis'),requests=b('div','bm-x-event-requests');
-  const draw=()=>{
-   const ev=(d.events||[]).find(e=>e.id===picker.value),matches=(d.registrations||[]).filter(r=>r.campaign_id===picker.value||r.event_id===picker.value||r.slug===ev?.slug);
-   stats.replaceChildren();
-   if(!ev){requests.replaceChildren(b('p','bm-x-empty','No service days created yet.'));return;}
-   for(const [lab,val] of [['Service date',ev.serviceDate||'Not set'],['Requests',Number(ev.registered??matches.length)],['Waitlisted',Number(ev.waitlisted||0)],['Status',nice(ev.status||'unknown')]]){
-    const card=b('div','bm-x-kpi');card.append(b('small','',lab),b('strong','',String(val)));stats.append(card);
-   }
-   requests.replaceChildren(b('h3','', 'Resident requests'));
-   if(!matches.length)requests.append(b('p','bm-x-empty','No requests linked to this service day.'));
-   for(const r of matches){
-    const row=b('div','bm-x-agenda-row'),info=b('div');
-    info.append(b('strong','',r.name||'Resident'),b('small','',nice(r.status)+' · '+r.selection+(r.unit?' · Unit '+r.unit:'')));
-    row.append(info);if(has('events.manage'))row.append(button('Manage',()=>openPanel(host,'Update a resident request',panel=>{const sel=panel.querySelector('select[name="id"]');if(sel&&[...sel.options].some(x=>x.value===r.id))sel.value=r.id;}),'btn outline'));requests.append(row);
+  const stats=b('div','bm-x-kpis'),overviewRequests=b('div','bm-x-event-requests'),requests=b('div','bm-x-event-requests');
+  views.overview.append(stats,overviewRequests);views.requests.append(requests);
+  const matchFor=(event,registration)=>registration.campaign_id===event?.id||registration.event_id===event?.id||registration.slug===event?.slug;
+  const matches=()=>{const event=events.find(e=>e.id===picker.value);return (d.registrations||[]).filter(r=>matchFor(event,r));};
+  const selectedEvent=()=>events.find(e=>e.id===picker.value);
+  const selectForms=()=>{
+   const first=matches()[0]?.id;
+   for(const pane of Object.values(views)){
+    pane.querySelectorAll('select[name="campaign_id"]').forEach(sel=>{
+     if([...sel.options].some(o=>o.value===picker.value))sel.value=picker.value;
+    });
+    if(first)pane.querySelectorAll('select[name="id"]').forEach(sel=>{
+     if([...sel.options].some(o=>o.value===first))sel.value=first;
+    });
    }
   };
-  picker.onchange=draw;const controls=b('div','bm-x-controls');controls.append(picker);if(has('events.manage'))controls.append(button('Create service day',()=>openPanel(host,'Add a service day'),'btn outline'));
-  board.append(controls,tabs,stats,requests);draw();addTop(host,board);
+  const switchView=(id,scroll=false)=>{
+   if(!views[id])id='overview';
+   eventMemory.tab=id;
+   for(const [key,pane] of Object.entries(views)){
+    const selected=key===id;
+    pane.hidden=!selected;
+    controls[key].setAttribute('aria-selected',String(selected));
+    controls[key].setAttribute('tabindex',selected?'0':'-1');
+    controls[key].classList.toggle('is-active',selected);
+   }
+   selectForms();
+   if(scroll)requestAnimationFrame(()=>{
+    // Scroll a short distance to the selected page, never down through other pages.
+    tabs.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+   });
+  };
+  const makeRequestRow=(r,canManage)=>{
+   const row=b('div','bm-x-agenda-row'),info=b('div');
+   info.append(b('strong','',r.name||'Resident'),b('small','',nice(r.status)+' · '+(r.selection||'Service request')+(r.unit?' · Unit '+r.unit:'')));
+   row.append(info);
+   if(canManage)row.append(button('Manage',()=>{
+    switchView('requests',true);
+    const panel=views.requests.querySelectorAll('.bm-card');
+    const update=[...panel].find(el=>el.querySelector('h2')?.textContent?.includes('Update a resident request'));
+    const sel=update?.querySelector('select[name="id"]');
+    if(sel&&[...sel.options].some(o=>o.value===r.id))sel.value=r.id;
+   },'btn outline'));
+   return row;
+  };
+  const draw=()=>{
+   const event=selectedEvent(),residents=matches();
+   stats.replaceChildren();overviewRequests.replaceChildren();requests.replaceChildren();
+   if(!event){
+    stats.append(b('p','bm-x-empty','No service days created yet.'));
+    requests.append(b('p','bm-x-empty','Create a service day under Settings to get started.'));
+    return;
+   }
+   for(const [label,value] of [['Service date',event.serviceDate||'Not set'],['Requests',Number(event.registered??residents.length)],['Waitlisted',Number(event.waitlisted||0)],['Status',nice(event.status||'unknown')]]){
+    const card=b('div','bm-x-kpi');card.append(b('small','',label),b('strong','',String(value)));stats.append(card);
+   }
+   overviewRequests.append(b('h3','','Recent resident requests'));
+   const preview=residents.slice(0,3);
+   if(!preview.length)overviewRequests.append(b('p','bm-x-empty','No requests yet for this service day.'));
+   for(const r of preview)overviewRequests.append(makeRequestRow(r,false));
+   if(residents.length>3)overviewRequests.append(button('See all '+residents.length+' requests',()=>switchView('requests',true),'btn outline'));
+   requests.append(b('h3','','Residents for '+event.name));
+   if(!residents.length)requests.append(b('p','bm-x-empty','No resident requests linked to this service day.'));
+   for(const r of residents)requests.append(makeRequestRow(r,has('events.manage')));
+   selectForms();
+  };
+  picker.addEventListener('change',()=>{eventMemory.eventId=picker.value;draw();});
+  const top=b('div','bm-x-controls');top.append(picker);
+  if(has('events.manage'))top.append(button('New service day',()=>switchView('settings',true),'btn outline'));
+  board.append(top,tabs,panes);
+  board._fxPages=views;board._fxSwitch=switchView;board._fxRefresh=draw;
+  draw();switchView(views[eventMemory.tab]?eventMemory.tab:'overview');
+  addTop(host,board);
  }
- function staffWeek(d,{host,has}){
+ function finishEvents(host){
+  const board=host.querySelector('.bm-x-event-workspace');if(!board||!board._fxPages)return;
+  const pages=board._fxPages;
+  const panels=[...host.children].filter(x=>x!==board&&x.classList?.contains('bm-card'));
+  const targetFor=card=>{
+   const title=card.querySelector('h2,h3')?.textContent?.toLowerCase().trim()||'';
+   if(['resident requests','update a resident request','create draft work order'].some(x=>title.includes(x))||title.includes('calculate event service estimate'))return 'requests';
+   if(title.includes('schedule accepted resident')||title.includes('recurring event drafts'))return 'schedule';
+   if(['event staff assignments','assign staff','allocated event stock','reserve inventory','record event stock'].some(x=>title.includes(x)))return 'staff';
+   return 'settings';
+  };
+  for(const card of panels){
+   const title=card.querySelector('h2,h3')?.textContent?.toLowerCase().trim()||'';
+   // The selected-building resident inbox above replaces the old unfiltered global table.
+   if(title==='resident requests'){card.remove();continue;}
+   const target=targetFor(card);
+   (pages[target]||pages.overview).append(card);
+  }
+  // Keep any explanatory notes with the Overview instead of leaving panels below every tab.
+  for(const note of [...host.children].filter(x=>x.classList?.contains('bm-notice')))pages.overview.append(note);
+  board._fxSwitch(eventMemory.tab);
+ }
+  function staffWeek(d,{host,has}){
   const board=section('Weekly team calendar','Choose a team member and a week. Tap a day to prepare an availability or time-off entry.');
   const filters=b('div','bm-x-controls'),staff=b('select'),date=b('input');date.type='date';date.value=dateKey(Date.now());
   [['','All technicians'],...(d.staff||[]).map(u=>[u.id,u.name])].forEach(([v,l])=>{const o=b('option','',l);o.value=v;staff.append(o);});
@@ -244,5 +339,5 @@
   }
   board.append(stats,grid);addTop(host,board);
  }
- window.FxBusinessWidgets={editorial,reviewInbox,events,staffWeek,analytics,system,catalogue,staffDirectory,automationCards,analyticsQuery:{value:''}};
+ window.FxBusinessWidgets={editorial,reviewInbox,events,finishEvents,staffWeek,analytics,system,catalogue,staffDirectory,automationCards,analyticsQuery:{value:''}};
 })();
