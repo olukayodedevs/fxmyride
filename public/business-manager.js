@@ -329,7 +329,14 @@
   if(name==='blog-editorial'||name==='media-management'){
    if(name==='media-management'){
     if(!context.has('media.upload')){notice('Media management requires upload permission.');return;}
-    const media=d;window.FxBusinessExperience?.mediaGallery?.(media,{host,api,has:context.has});append(table('Media library',media,[['Filename','filename'],['Alt text','alt'],['Archived',r=>r.archived_at?'Yes':'No'],['Deleted',r=>r.deleted_at?'Yes':'No']]));
+    const media=d;
+    if(window.FxBusinessExperience?.mediaGallery){
+     window.FxBusinessExperience.mediaGallery(media,{host,api,has:context.has});
+     notice('Tap a photo to preview it, change its description, copy its link, see where it is used, archive, restore or remove it if permitted. Upload photos right here or from the Blog editor.');
+     return;
+    }
+    // Keep the existing forms as a fallback only if the visual gallery cannot load.
+    append(table('Media library',media,[['Filename','filename'],['Alt text','alt'],['Archived',r=>r.archived_at?'Yes':'No'],['Deleted',r=>r.deleted_at?'Yes':'No']]));
     const available=options(media.filter(r=>!r.deleted_at),'filename');
     append(form('Edit image description','media-management',[F('id','Image','text',available),F('alt','Accessible image description','textarea')],v=>({action:'update_alt',...v}),'media.upload'));
     append(form('Archive or restore','media-management',[F('id','Image','text',available),F('action','Action','text',['archive','restore'])],v=>v,'media.upload'));
