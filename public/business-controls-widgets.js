@@ -126,7 +126,7 @@
   };
   date.addEventListener('input',draw);staff.addEventListener('change',draw);draw();addTop(host,board);
  }
- function analytics(d,{host,refresh,query}){
+ function analytics(d,{host,refresh,query,api}){
   const board=section('Performance overview','Compare leads, completed work and recorded payments. Financial figures are not net profit.');
   const controls=b('form','bm-x-controls bm-x-range'),from=b('input'),to=b('input');
   from.type=to.type='date';from.value=dateKey(d.period.from);to.value=dateKey(Math.max(d.period.from,d.period.to-86400000));
@@ -152,7 +152,18 @@
    const track=b('div','bm-x-bar-track'),fill=b('span','bm-x-bar-fill');fill.style.width=Math.round(Number(row.count)/max*100)+'%';track.append(fill);
    item.append(track,b('strong','',String(row.count)));chart.append(item);
   }
-  board.append(controls,kpis,chart);addTop(host,board);
+  const comparison=b('p','bm-x-comparison','Comparing with the previous period…');
+  board.append(controls,kpis,chart,comparison);addTop(host,board);
+  if(api&&d.period){
+   const span=d.period.to-d.period.from,previousFrom=Math.max(1,d.period.from-span),previousTo=d.period.from;
+   api('analytics?from='+previousFrom+'&to='+previousTo).then(prior=>{
+    if(!board.isConnected)return;
+    const priorReq=prior.conversion?.requests||0,currentReq=d.conversion?.requests||0;
+    const change=priorReq?Math.round((currentReq-priorReq)/priorReq*100)+'%':priorReq===0?'no prior baseline':'—';
+    const payment=d.finance&&prior.finance?' · Recorded payments '+fmt(d.finance.payments_received_cents)+' vs '+fmt(prior.finance.payments_received_cents):'';
+    comparison.textContent='Previous period comparison · Requests: '+currentReq+' vs '+priorReq+' ('+change+')'+payment+'. Not a net profit calculation.';
+   }).catch(()=>{if(board.isConnected)comparison.textContent='Previous-period comparison unavailable. Current-period figures above are unchanged.';});
+  }
  }
  function system(d,{host}){
   const board=section('Diagnostics summary','Checked '+new Date(d.checked_at||Date.now()).toLocaleString('en-CA')+' · Results apply to this environment only.');
