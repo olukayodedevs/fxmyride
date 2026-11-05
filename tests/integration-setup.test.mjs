@@ -27,7 +27,7 @@ test('integration setup encrypts API credentials, never returns secrets and requ
  const limited={id:'other',active:1,is_owner:0,permissions:'[]'};
  assert.throws(()=>api({action:'secrets',provider:'resend',credential,approval_password:password},limited),{status:403});
  assert.throws(()=>api({action:'secrets',provider:'resend',credential,approval_password:'wrong password'}),{status:403});
- assert.throws(()=>api({action:'secrets',provider:'resend',credential,approval_password:password},{...undefined},{integrationEncryptionKey:''}),{status:503});
+ assert.throws(()=>api({action:'secrets',provider:'resend',credential,approval_password:password},undefined,{integrationEncryptionKey:''}),{status:503});
  const saved=api({action:'secrets',provider:'resend',credential,webhook_secret:webhook,approval_password:password,approval_code:''});
  assert.equal(saved.ok,true);
  assert.equal(saved.delivery_enabled,false);
