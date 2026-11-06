@@ -180,3 +180,14 @@ Staff Access and the custom role editor both support multiple role presets combi
 Ownership transfer is a protected two-person process: Owner nominates an active Administrator for 24 hours with password/2FA, recipient accepts with separate password/2FA, after which both accounts sign out and the old Owner becomes an Administrator. Transfers may expire or be cancelled. Requires manual browser and security acceptance before any production deploy.
 
 Notification proposal (NOT enabled): Reuse the existing production-gated Resend email for new callback requests, and separately implement consented admin-only PWA push notifications plus optional SMS. Never silently enable outbound email/SMS; avoid customer details in lock-screen push messages. Recurring technician availability is a separate unresolved follow-up tracked in issue #14.
+
+## Final Issue #16 — consolidated development integration
+
+**Feature-branch implementation; CI and physical device verification still required. No production merge or sends authorized.**
+
+- Permanent weekly technician availability: effective-dated weekday hours in America/Toronto, repeat until changed, DST-safe coverage, one-off exceptions, protection of confirmed future bookings, permission checks and audit.
+- New request/customer notifications: verified-HTTPS installed-web-app push opt-in; stored device subscriptions and VAPID-encrypted generic alerts; optional detailed Resend email and generic Twilio SMS, each separately disabled without flags, credentials and owner authorization. New callback requests, apartment service requests and new CRM customers create deduplicated alert events.
+- Session behaviour: push subscriptions continue working while staff are offline or login cookies expire. Customer details remain behind authentication. Indefinite staff sessions are not required and have not been enabled.
+- Staff invitations: manual copy-link remains default; email delivery explicitly selected and permitted only on production HTTPS with a verified Resend provider and STAFF_INVITE_EMAIL_ENABLED. Delivery result is recorded without logging invitation tokens.
+- Setup instructions: docs/final16-notifications-setup.md. This does not change existing payment integrations or activate outbound delivery.
+- Verification pending: CI, physical iPhone/Android Home Screen push, real provider inbox/SMS tests, recurring availability across time zones and DST, 19 main + 17 Business Controls screens, invoice PDF filename and protected workflows. Keep umbrella issue #16 open until those are accepted.

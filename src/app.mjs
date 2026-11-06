@@ -5,6 +5,7 @@ import {getInvoiceDocument,getCreditNoteDocument} from './financial-documents.mj
 import {startBackupScheduler} from './data-protection.mjs';
 import {acceptStaffInvitation,canAccessWorkOrder} from './governance.mjs';
 import {registerEventRequest,syncApartmentEventOperations} from './commercial-events.mjs';
+import {recordAdminNotification} from './admin-notifications.mjs';
 import {submitVerifiedReview,resolveBlogRedirect,recordArticleView} from './growth.mjs';
 import {verifyIntegrationWebhook} from './automation-platform.mjs';
 import {apartmentPage,eventFor,eventOpen,validateApartmentRequest} from './apartment-events.mjs';
@@ -31,7 +32,7 @@ const mutation=['POST','PATCH','DELETE','PUT'].includes(req.method);if(mutation&
 if(route==='/health'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{ok:true});}
 if(route==='/api/vehicle-catalog'&&req.method==='GET'){try{return send(res,200,await vehicleCatalog(url.searchParams));}catch(e){return send(res,e.status||503,{error:e.status?e.message:'Vehicle suggestions are temporarily unavailable. You can enter your vehicle manually.'});}}
 
-const assets={'/admin-batch3.js':['admin-batch3.js','application/javascript'],'/admin-batch3.css':['admin-batch3.css','text/css'],'/admin-batch2.js':['admin-batch2.js','application/javascript'],'/admin-batch2.css':['admin-batch2.css','text/css'],'/admin-batch1.js':['admin-batch1.js','application/javascript'],'/fx-global-search.css':['fx-global-search.css','text/css'],'/business-controls-ux.css':['business-controls-ux.css','text/css'],'/admin-command.css':['admin-command.css','text/css'],'/business-manager.js':['business-manager.js','application/javascript'],'/business-manager.css':['business-manager.css','text/css'],'/business-controls-experience.js':['business-controls-experience.js','application/javascript'],'/business-controls-experience.css':['business-controls-experience.css','text/css'],'/business-controls-widgets.js':['business-controls-widgets.js','application/javascript'],'/account-actions.js':['account-actions.js','application/javascript'],'/apartment-event.css':['apartment-event.css','text/css'],'/apartment-event.js':['apartment-event.js','application/javascript'],'/premium.css':['premium.css','text/css'],'/operations.css':['operations.css','text/css'],'/invoice.css':['invoice.css','text/css'],'/style.css':['style.css','text/css'],'/vehicle-picker.js':['vehicle-picker.js','application/javascript'],'/vehicle-search.js':['vehicle-search.js','application/javascript'],'/vehicle-search.css':['vehicle-search.css','text/css'],'/site.js':['site.js','application/javascript'],'/admin.js':['admin.js','application/javascript'],'/favicon.svg':['favicon.svg','image/svg+xml'],'/logo-black.svg':['logo-black.svg','image/svg+xml'],'/logo-black-caption.svg':['logo-black-caption.svg','image/svg+xml'],'/logo-white.svg':['logo-white.svg','image/svg+xml'],'/logo-white-caption.svg':['logo-white-caption.svg','image/svg+xml']};if(assets[route]&&req.method==='GET'){const [f,t]=assets[route];return send(res,200,readFileSync(new URL('../public/'+f,import.meta.url)),t,{'Cache-Control':route==='/admin.js'?'no-store, max-age=0':'public, max-age=300'});}
+const assets={'/admin-notifications.js':['admin-notifications.js','application/javascript'],'/admin-sw.js':['admin-sw.js','application/javascript'],'/admin.webmanifest':['admin.webmanifest','application/manifest+json'],'/admin-batch3.js':['admin-batch3.js','application/javascript'],'/admin-batch3.css':['admin-batch3.css','text/css'],'/admin-batch2.js':['admin-batch2.js','application/javascript'],'/admin-batch2.css':['admin-batch2.css','text/css'],'/admin-batch1.js':['admin-batch1.js','application/javascript'],'/fx-global-search.css':['fx-global-search.css','text/css'],'/business-controls-ux.css':['business-controls-ux.css','text/css'],'/admin-command.css':['admin-command.css','text/css'],'/business-manager.js':['business-manager.js','application/javascript'],'/business-manager.css':['business-manager.css','text/css'],'/business-controls-experience.js':['business-controls-experience.js','application/javascript'],'/business-controls-experience.css':['business-controls-experience.css','text/css'],'/business-controls-widgets.js':['business-controls-widgets.js','application/javascript'],'/account-actions.js':['account-actions.js','application/javascript'],'/apartment-event.css':['apartment-event.css','text/css'],'/apartment-event.js':['apartment-event.js','application/javascript'],'/premium.css':['premium.css','text/css'],'/operations.css':['operations.css','text/css'],'/invoice.css':['invoice.css','text/css'],'/style.css':['style.css','text/css'],'/vehicle-picker.js':['vehicle-picker.js','application/javascript'],'/vehicle-search.js':['vehicle-search.js','application/javascript'],'/vehicle-search.css':['vehicle-search.css','text/css'],'/site.js':['site.js','application/javascript'],'/admin.js':['admin.js','application/javascript'],'/favicon.svg':['favicon.svg','image/svg+xml'],'/logo-black.svg':['logo-black.svg','image/svg+xml'],'/logo-black-caption.svg':['logo-black-caption.svg','image/svg+xml'],'/logo-white.svg':['logo-white.svg','image/svg+xml'],'/logo-white-caption.svg':['logo-white-caption.svg','image/svg+xml']};if(assets[route]&&req.method==='GET'){const [f,t]=assets[route];return send(res,200,readFileSync(new URL('../public/'+f,import.meta.url)),t,{'Cache-Control':route==='/admin.js'?'no-store, max-age=0':'public, max-age=300'});}
 if(/^\/uploads\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(route)&&req.method==='GET'){const f=path.join(config.dataDir,route.slice(1));if(existsSync(f))return send(res,200,readFileSync(f),route.endsWith('.jpg')?'image/jpeg':'image/'+route.split('.').pop(),{'Cache-Control':'public, max-age=31536000, immutable'});return send(res,404,'Not found','text/plain');}
 if(req.method==='GET'&&/^\/(review|staff-invitation)\/[a-f0-9]{64}$/.test(route))return send(res,200,actionPage(route.startsWith('/review/')?'review':'invitation'),'text/html',{'Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow'});
 if(route==='/robots.txt'&&req.method==='GET')return send(res,200,`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${config.url}/sitemap.xml\n`,'text/plain');
@@ -63,7 +64,10 @@ if(existing&&existing.status!=='incomplete')return send(res,200,{ok:true,referen
 const notification=externalActions&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM?'pending':'not_configured';
 if(existing){db.prepare("UPDATE leads SET name=?,phone=?,email=?,service=?,city=?,status='new',details=?,notification=? WHERE id=?").run(d.name,d.phone,d.email,d.service,d.city,JSON.stringify({...d.details,...(d.email?{email:d.email}:{})}),notification,d.id);}
 else db.prepare('INSERT INTO leads(id,name,phone,email,service,city,created_at,notification,details) VALUES(?,?,?,?,?,?,?,?,?)').run(d.id,d.name,d.phone,d.email,d.service,d.city,Date.now(),notification,JSON.stringify({...d.details,...(d.email?{email:d.email}:{})}));
-metric('callback_requests');void notify(d);return send(res,201,{ok:true,reference:d.id});
+metric('callback_requests');
+if(!(externalActions&&process.env.EMAIL_ALERTS_ENABLED==='true'&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.NOTIFICATION_EMAIL))void notify(d);
+void recordAdminNotification(db,config,{kind:'request',...d,details:JSON.stringify(d.details||{})}).catch(()=>{});
+return send(res,201,{ok:true,reference:d.id});
 }
 if(route==='/api/apartment-requests'&&req.method==='POST'){
  if(!rateLimit(db,'apartment:'+digest(ip),6,3600))return send(res,429,{error:'Too many requests. Please contact us if you need assistance.'});
@@ -83,7 +87,9 @@ if(route==='/api/apartment-requests'&&req.method==='POST'){
  registration=registerEventRequest(db,event,d,{leadId:d.id});db.exec('RELEASE resident_request');
  }catch(error){db.exec('ROLLBACK TO resident_request; RELEASE resident_request');throw error;}
 
- metric('apartment_requests');void notify({id:d.id,name:d.name,phone:d.phone,email:d.email,service:'Tire service day — '+event.name,city:event.name,details});
+ metric('apartment_requests');
+if(!(externalActions&&process.env.EMAIL_ALERTS_ENABLED==='true'&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.NOTIFICATION_EMAIL))void notify({id:d.id,name:d.name,phone:d.phone,email:d.email,service:'Tire service day — '+event.name,city:event.name,details});
+void recordAdminNotification(db,config,{kind:'request',id:d.id,name:d.name,phone:d.phone,email:d.email,service:'Tire service day — '+event.name,city:event.name,details:JSON.stringify(details)}).catch(()=>{});
  return send(res,201,{ok:true,reference:d.id,registration_id:registration.id,status:registration.status,appointment_confirmed:false});
 }
 if(route==='/api/event'&&req.method==='POST'){if(!rateLimit(db,'event:'+digest(ip),20,3600))return send(res,429,{error:'Rate limit.'});const d=await readJson(req);if(d.event==='phone_click')metric('phone_clicks');return send(res,200,{ok:true});}
@@ -134,7 +140,35 @@ if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  const document=getInvoiceDocument(db,id,{userId:user.id,download});
  return send(res,200,document.pdf,'application/pdf',{'Content-Disposition':(download?'attachment':'inline')+'; filename="'+document.filename+'"'});
 }
-if(route.startsWith('/api/admin/')){if(!user)return send(res,401,{error:'Please sign in again.'});const name=route.slice(11);const methods={...platformMethods,'message-templates':['GET','POST'],operations:['GET','POST'],finance:['GET','POST'],crm:['GET','POST'],me:['GET'],leads:['GET','POST','PATCH'],metrics:['GET'],bookings:['GET','POST','PATCH'],posts:['GET','POST','PATCH'],revisions:['GET'],media:['GET','POST'],reviews:['GET','POST','PATCH'],settings:['GET','PATCH'],'business-preferences':['GET','POST'],'apartment-events':['GET','PATCH'],services:['GET','PATCH'],users:['GET','POST','PATCH'],account:['POST'],audit:['GET'],export:['GET']};if(!methods[name]?.includes(req.method))return send(res,405,{error:'Method not allowed.'});const d=mutation?await readJson(req,name==='media'?4300000:100000):{};const result=await adminAPI(db,user,name,req.method,d,url.searchParams,config);if(name==='export'&&url.searchParams.get('type')==='csv'){const cols=['id','name','phone','email','service','city','status','notes','details','follow_up_at','created_at'];const cell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';return send(res,200,[cols.join(','),...(result.leads||[]).map(r=>cols.map(c=>cell(r[c])).join(','))].join('\r\n'),'text/csv',{'Content-Disposition':'attachment; filename="fxmyride-leads.csv"'});}return send(res,200,result,'application/json',name==='export'?{'Content-Disposition':'attachment; filename="fxmyride-export.json"'}:{});}
+if(route.startsWith('/api/admin/')){if(!user)return send(res,401,{error:'Please sign in again.'});const name=route.slice(11);const methods={...platformMethods,'message-templates':['GET','POST'],operations:['GET','POST'],finance:['GET','POST'],crm:['GET','POST'],me:['GET'],leads:['GET','POST','PATCH'],metrics:['GET'],bookings:['GET','POST','PATCH'],posts:['GET','POST','PATCH'],revisions:['GET'],media:['GET','POST'],reviews:['GET','POST','PATCH'],settings:['GET','PATCH'],'business-preferences':['GET','POST'],'apartment-events':['GET','PATCH'],services:['GET','PATCH'],users:['GET','POST','PATCH'],account:['POST'],audit:['GET'],export:['GET']};if(!methods[name]?.includes(req.method))return send(res,405,{error:'Method not allowed.'});const d=mutation?await readJson(req,name==='media'?4300000:100000):{};const result=await adminAPI(db,user,name,req.method,d,url.searchParams,config);
+if(name==='staff-invitations'&&result?.ok&&d.action==='create'&&d.delivery_mode==='email'){
+ const secureOrigin=(()=>{try{return new URL(config.url).protocol==='https:';}catch{return false;}})();
+ const deliverable=externalActions&&secureOrigin&&process.env.STAFF_INVITE_EMAIL_ENABLED==='true'&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM;
+ if(!deliverable)result.delivery='not_configured';
+ else{
+  const recipient=db.prepare('SELECT email,expires_at FROM staff_invitations WHERE id=?').get(result.id);
+  if(!recipient?.email)result.delivery='failed';
+  else{
+   try{
+    const link=new URL('/staff-invitation/'+result.token,config.url).href;
+    const response=await fetch('https://api.resend.com/emails',{
+     method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'fxmyride-staff-invite-'+result.id},
+     body:JSON.stringify({from:process.env.EMAIL_FROM,to:[recipient.email],subject:'FxMyRide staff invitation',
+      text:'You have been invited to FxMyRide. Use this private one-time HTTPS invitation link before '+new Date(recipient.expires_at).toISOString()+':\n'+link+'\nDo not share it.'}),
+     signal:AbortSignal.timeout(8000)
+    });
+    result.delivery=response.ok?'sent':'failed';
+   }catch{result.delivery='failed';}
+  }
+ }
+ db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,'staff.invitation.email.'+result.delivery,result.id,Date.now());
+}
+if(name==='crm'&&result?.ok&&((d.action==='customer'&&!d.id)||(d.action==='create_customer_from_request'&&!result.existing))){
+ const id=result.customer_id||result.id;
+ const customer=db.prepare('SELECT id,name,phone,email,city,notes FROM customers WHERE id=?').get(id);
+ if(customer)void recordAdminNotification(db,config,{kind:'customer',...customer,service:'New customer profile',details:customer.notes}).catch(()=>{});
+}
+if(name==='export'&&url.searchParams.get('type')==='csv'){const cols=['id','name','phone','email','service','city','status','notes','details','follow_up_at','created_at'];const cell=x=>'"'+String(x??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';return send(res,200,[cols.join(','),...(result.leads||[]).map(r=>cols.map(c=>cell(r[c])).join(','))].join('\r\n'),'text/csv',{'Content-Disposition':'attachment; filename="fxmyride-leads.csv"'});}return send(res,200,result,'application/json',name==='export'?{'Content-Disposition':'attachment; filename="fxmyride-export.json"'}:{});}
 if(route.startsWith('/admin/preview/')&&req.method==='GET'){const p=db.prepare('SELECT * FROM posts WHERE id=?').get(route.slice(15));if(!user||!p||!(can(user,'posts.editAll')||can(user,'posts.publish')||(p.author_id===user.id&&(can(user,'posts.editOwn')||can(user,'posts.create')))))return send(res,403,'Not authorised','text/plain');return send(res,200,articlePage(p,settings(db),true),'text/html',{'X-Robots-Tag':'noindex, nofollow'});}
 if(route==='/admin'&&req.method==='GET')return send(res,200,user?adminPage(settings(db)):loginPage('',settings(db)),'text/html',{'X-Robots-Tag':'noindex, nofollow'});
 if(req.method==='GET'&&route==='/collegeview-commons'&&eventFor(db,'cvc'))return send(res,302,'','text/plain',{'Location':'/cvc','Cache-Control':'no-store'});

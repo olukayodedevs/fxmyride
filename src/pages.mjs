@@ -110,12 +110,13 @@ function shell(
   <meta property="og:url" content="${esc(config.url+path)}">
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
+  ${admin?'<link rel="manifest" href="/admin.webmanifest"><meta name="theme-color" content="#b72532"><meta name="apple-mobile-web-app-capable" content="yes">':''}
   <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
-  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-batch1-complete"><link rel="stylesheet" href="/admin-batch2.css?v=20261106-batch2"><link rel="stylesheet" href="/admin-batch3.css?v=20261106-batch3-collapse">':''}
+  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-batch1-complete"><link rel="stylesheet" href="/admin-batch2.css?v=20261106-batch2"><link rel="stylesheet" href="/admin-batch3.css?v=20261106-batch3-collapse"><link rel="stylesheet" href="/admin-notifications.css?v=20261106-final16">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
-  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-batch3-roles" defer></script><script src="/business-controls-experience.js?v=20261106-batch3" defer></script><script src="/business-controls-widgets.js?v=20261106-batch2" defer></script><script src="/admin.js?v=20261106-batch3-roles" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch2.js?v=20261106-batch2" defer></script><script src="/admin-batch3.js?v=20261106-batch3" defer></script>':''}
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-final16" defer></script><script src="/business-controls-experience.js?v=20261106-batch3" defer></script><script src="/business-controls-widgets.js?v=20261106-batch2" defer></script><script src="/admin.js?v=20261106-batch3-roles" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch2.js?v=20261106-batch2" defer></script><script src="/admin-batch3.js?v=20261106-batch3" defer></script><script src="/admin-notifications.js?v=20261106-final16" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>

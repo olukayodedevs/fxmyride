@@ -16,9 +16,42 @@ export function migrateWorkspaceOperations(db){
   notes TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,CHECK(end_at>start_at)
  );
  CREATE INDEX IF NOT EXISTS idx_availability_staff ON staff_availability(user_id,start_at,end_at);
+ CREATE TABLE IF NOT EXISTS staff_weekly_availability(
+  id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),
+  weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6),
+  start_minute INTEGER NOT NULL CHECK(start_minute BETWEEN 0 AND 1439),
+  end_minute INTEGER NOT NULL CHECK(end_minute BETWEEN 1 AND 1440),
+  start_date TEXT NOT NULL,end_date TEXT,notes TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,CHECK(start_minute<end_minute)
+ );
+ CREATE INDEX IF NOT EXISTS idx_staff_weekly ON staff_weekly_availability(user_id,weekday,start_date,end_date);
  INSERT OR IGNORE INTO migrations(name) VALUES('workspace-operations-v1');`);
 }
 
+// Always interpret repeating hours in the service area's timezone, not the device timezone.
+// Iterating actual UTC minutes also handles missing and repeated local clock hours at DST changes.
+export const staffAvailabilityTimeZone='America/Toronto';
+const weeklyFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:staffAvailabilityTimeZone,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const weekdayNumbers={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+const minuteValue=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value)?Number(value.slice(0,2))*60+Number(value.slice(3)):NaN;
+const validLocalDate=value=>typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;
+const localMinute=t=>{
+ const parts=Object.fromEntries(weeklyFormatter.formatToParts(t).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+ return {weekday:weekdayNumbers[parts.weekday],day:parts.year+'-'+parts.month+'-'+parts.day,minute:Number(parts.hour)*60+Number(parts.minute)};
+};
+export function hasCoverage(db,userId,start,end){
+ const weekly=db.prepare('SELECT weekday,start_minute,end_minute,start_date,end_date FROM staff_weekly_availability WHERE user_id=?').all(userId);
+ const exceptions=db.prepare("SELECT start_at,end_at FROM staff_availability WHERE user_id=? AND kind='available'").all(userId);
+ if(!weekly.length&&!exceptions.length)return true;
+ const covers=t=>{
+  if(exceptions.some(x=>x.start_at<=t&&x.end_at>t))return true;
+  const loc=localMinute(t);
+  return weekly.some(r=>r.weekday===loc.weekday&&r.start_date<=loc.day&&(!r.end_date||loc.day<=r.end_date)&&r.start_minute<=loc.minute&&loc.minute<r.end_minute);
+ };
+ if(!covers(start)||!covers(end-1))return false;
+ for(let t=Math.ceil(start/60000)*60000;t<end;t+=60000)if(!covers(t))return false;
+ return true;
+}
 export function assertScheduleAllowed(db,{workOrderId='',bookingId='',start,end,staffIds}={}){
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||end-start>86400000)fail('Enter valid appointment times (maximum 24 hours).');
  const pref=parsed(db,'scheduling');
@@ -35,8 +68,7 @@ export function assertScheduleAllowed(db,{workOrderId='',bookingId='',start,end,
  for(const id of staff){
   if(!db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(id))fail('Choose an active technician.');
   if(db.prepare("SELECT id FROM staff_availability WHERE user_id=? AND kind='unavailable' AND start_at<? AND end_at>?").get(id,end+buffer,start-buffer))fail('A technician is unavailable during this appointment.',409);
-  const configured=db.prepare("SELECT id FROM staff_availability WHERE user_id=? AND kind='available' LIMIT 1").get(id);
-  if(configured&&!db.prepare("SELECT id FROM staff_availability WHERE user_id=? AND kind='available' AND start_at<=? AND end_at>=?").get(id,start,end))fail('The appointment is outside a technician’s recorded availability.',409);
+  if(!hasCoverage(db,id,start,end))fail('Appointment is outside the technician’s effective recurring or one-off availability.',409);
  }
  return {buffer_minutes:minutes};
 }
@@ -77,9 +109,49 @@ export function handleWorkspaceOperationsAPI({db,user,route,method,data={},query
   fail('Unknown checklist action.');
  }
  requirePermission(user,'dispatch.view');
- if(method==='GET')return {availability:db.prepare('SELECT a.*,u.name FROM staff_availability a JOIN users u ON u.id=a.user_id ORDER BY start_at DESC LIMIT 2000').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
+ if(method==='GET')return {
+  availability:db.prepare('SELECT a.*,u.name FROM staff_availability a JOIN users u ON u.id=a.user_id ORDER BY start_at DESC LIMIT 2000').all(),
+  weekly:db.prepare('SELECT w.*,u.name FROM staff_weekly_availability w JOIN users u ON u.id=w.user_id ORDER BY u.name,w.weekday,w.start_minute LIMIT 2000').all(),
+  timezone:staffAvailabilityTimeZone,
+  staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()
+ };
  if(method!=='POST')fail('Method not allowed.',405);
  requirePermission(user,'dispatch.manage');
+ if(data.action==='save_weekly'){
+  const day=Number(data.weekday),from=minuteValue(data.start_time),until=minuteValue(data.end_time);
+  const startDate=data.start_date||'1970-01-01',endDate=data.end_date||null,notes=String(data.notes||'').trim(),id=randomUUID();
+  if(!Number.isInteger(day)||day<0||day>6||!Number.isInteger(from)||!Number.isInteger(until)||until<=from||!validLocalDate(startDate)||(endDate&&(!validLocalDate(endDate)||endDate<startDate))||notes.length>500)
+   fail('Choose a weekday, valid start and end times, and an effective date. Split overnight shifts into two days.');
+  if(!db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(String(data.user_id||'')))fail('Choose active staff.');
+  const existing=db.prepare('SELECT * FROM staff_weekly_availability WHERE user_id=? AND weekday=?').all(data.user_id,day);
+  if(existing.some(x=>from<x.end_minute&&until>x.start_minute&&(!x.end_date||x.end_date>=startDate)&&(!endDate||endDate>=x.start_date)))
+   fail('The technician has overlapping recurring hours on this weekday.',409);
+  db.exec('SAVEPOINT weekly_add');
+  try{
+   db.prepare('INSERT INTO staff_weekly_availability(id,user_id,weekday,start_minute,end_minute,start_date,end_date,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(id,data.user_id,day,from,until,startDate,endDate,notes,Date.now());
+   const future=db.prepare("SELECT b.start_at,b.end_at FROM job_assignments a JOIN work_orders w ON w.id=a.work_order_id JOIN bookings b ON b.id=w.booking_id WHERE a.user_id=? AND b.status='confirmed' AND b.start_at>=?").all(data.user_id,Date.now());
+   for(const booking of future)if(!hasCoverage(db,data.user_id,booking.start_at,booking.end_at))
+    fail('Reschedule confirmed future appointments before restricting recurring hours.',409);
+   db.exec('RELEASE weekly_add');
+  }catch(error){db.exec('ROLLBACK TO weekly_add; RELEASE weekly_add');throw error;}
+  audit('availability.weekly_saved',id);return {ok:true,id};
+ }
+ if(data.action==='end_weekly'){
+  const rule=db.prepare('SELECT * FROM staff_weekly_availability WHERE id=?').get(String(data.id||''));
+  if(!rule)fail('Recurring hours rule not found.',404);
+  const until=String(data.end_date||'');
+  if(!validLocalDate(until)||until<rule.start_date||(rule.end_date&&until>rule.end_date))fail('Use an end date within the rule’s effective dates.');
+  const future=db.prepare("SELECT b.start_at,b.end_at FROM job_assignments a JOIN work_orders w ON w.id=a.work_order_id JOIN bookings b ON b.id=w.booking_id WHERE a.user_id=? AND b.status='confirmed' AND b.start_at>=?").all(rule.user_id,Date.now());
+  db.exec('SAVEPOINT weekly_end');
+  try{
+   db.prepare('UPDATE staff_weekly_availability SET end_date=? WHERE id=?').run(until,rule.id);
+   for(const booking of future)if(!hasCoverage(db,rule.user_id,booking.start_at,booking.end_at))
+    fail('Reschedule the technician’s confirmed future appointments before ending these hours.',409);
+   db.exec('RELEASE weekly_end');
+  }catch(error){db.exec('ROLLBACK TO weekly_end; RELEASE weekly_end');throw error;}
+  audit('availability.weekly_ended',rule.id);return {ok:true};
+ }
  if(data.action==='remove'){
   const row=db.prepare('SELECT id FROM staff_availability WHERE id=?').get(String(data.id||''));
   if(!row)fail('Availability entry not found.',404);

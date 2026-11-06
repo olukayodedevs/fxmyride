@@ -233,7 +233,7 @@
   const path=result.path||('/staff-invitation/'+result.token),linkUrl=new URL(path,location.origin);
   const link=document.createElement('a');link.href=path;link.textContent='Open one-time link';link.target='_blank';link.rel='noopener noreferrer';
   const copy=document.createElement('button');copy.type='button';copy.className='btn outline';copy.textContent='Copy invitation / review link';
-  const notice=document.createElement('p');notice.className='bm-inline-note';notice.textContent='Link created, but no email or SMS was sent. This one-time link is private: share only with the intended recipient.';
+  const notice=document.createElement('p');notice.className='bm-inline-note';notice.textContent=result.delivery==='sent'?'Invitation email accepted by the configured provider. This private link is also available to copy.':result.delivery==='failed'||result.delivery==='not_configured'?'Invitation link created, but email delivery was not confirmed. No message was sent; copy and share this private link manually.':'Link created, but no email or SMS was sent. This one-time link is private: share only with the intended recipient.';
   if(/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(linkUrl.hostname))
    notice.textContent+=' This link uses a local network address and will not be accessible to people outside that network.';
   copy.onclick=async()=>{
@@ -514,7 +514,7 @@
   }
   if(name==='staff'){
    const invites=await api('staff-invitations'),sessions=await api('sessions');try{const staffList=await api('users');window.FxBusinessWidgets?.staffDirectory?.(staffList,{host});}catch{notice('The staff directory could not be loaded. Roles and invitations remain available below.');}append(roleEditor(d.roles,d.permissions));append(table('Role templates',d.roles,[['Role','name'],['Permissions',r=>r.permissions.length],['Built in',r=>r.builtin?'Yes':'No']]),table('Invitations',invites,[['Name','name'],['Username','username'],['State','status'],['Expires',r=>date(r.expires_at)]]));
-   append(form('Create an unsent invitation','staff-invitations',[F('name','Staff name'),F('username','Username'),F('email','Email','email'),F('role_id','Role','text',options(d.roles.filter(r=>r.assignable))),...approvals()],v=>({action:'create',...v}),'users.manage',outputLink),form('Revoke a pending invitation','staff-invitations',[F('id','Invitation','text',options(invites.filter(r=>r.status==='pending')))],v=>({action:'revoke',...v}),'users.manage'),table('Your sessions',sessions,[['Session','id'],['Created',r=>date(r.created_at)],['Expires',r=>date(r.expires_at)]]),form('Revoke one of your sessions','sessions',[F('id','Session','text',sessions.map(r=>[r.id,date(r.created_at)]))],v=>({action:'revoke',...v}),null));return;
+   append(form('Create an unsent invitation','staff-invitations',[F('name','Staff name'),F('username','Username'),F('email','Email','email'),F('delivery_mode','Delivery','text',[['manual','Create link only (no email sent)'],['email','Send email if provider is verified']]),F('role_id','Role','text',options(d.roles.filter(r=>r.assignable))),...approvals()],v=>({action:'create',...v}),'users.manage',outputLink),form('Revoke a pending invitation','staff-invitations',[F('id','Invitation','text',options(invites.filter(r=>r.status==='pending')))],v=>({action:'revoke',...v}),'users.manage'),table('Your sessions',sessions,[['Session','id'],['Created',r=>date(r.created_at)],['Expires',r=>date(r.expires_at)]]),form('Revoke one of your sessions','sessions',[F('id','Session','text',sessions.map(r=>[r.id,date(r.created_at)]))],v=>({action:'revoke',...v}),null));return;
   }
   if(name==='blog-editorial'||name==='media-management'){
    if(name==='media-management'){
@@ -673,7 +673,35 @@
   }
   if(name==='staff-availability'){
    window.FxBusinessWidgets?.staffWeek?.(d,{host,has:context.has});
-   append(table('Availability',d.availability,[['Staff','name'],['Type','kind'],['From',r=>date(r.start_at)],['To',r=>date(r.end_at)]]),form('Add availability',name,[F('user_id','Staff member','text',options(d.staff)),F('kind','Type','text',['available','unavailable']),F('start_at','From','datetime-local'),F('end_at','To','datetime-local'),F('notes','Notes')],v=>({action:'save',...v}),'dispatch.manage'));return;
+   const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+   notice('Recurring hours use '+(d.timezone||'America/Toronto')+'. Set one or more days per technician. Leave End date blank for Until changed. Sick days and vacations override recurring hours; existing confirmed jobs are protected.');
+   append(table('Repeating weekly schedule',d.weekly||[],[
+    ['Technician','name'],['Day',r=>weekdays[r.weekday]],
+    ['Hours',r=>[r.start_minute,r.end_minute].map(n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')).join(' – ')],
+    ['Starts','start_date'],['Ends',r=>r.end_date||'Until changed']
+   ]));
+   append(form('Set repeating weekly hours',name,[
+    F('user_id','Technician','text',options(d.staff)),
+    F('weekday','Weekday','text',weekdays.map((v,i)=>[i,v])),
+    F('start_time','Start time','time',null,'09:00'),
+    F('end_time','End time','time',null,'17:00'),
+    F('start_date','Effective from','date',null,new Date().toISOString().slice(0,10)),
+    F('end_date','End date (optional — until changed)','date'),
+    F('notes','Notes')
+   ],v=>({action:'save_weekly',...v}),'dispatch.manage',null,{submitLabel:'Save repeating hours'}));
+   if((d.weekly||[]).some(row=>!row.end_date)){
+    const active=(d.weekly||[]).filter(row=>!row.end_date).map(row=>[row.id,row.name+' · '+weekdays[row.weekday]+' '+String(Math.floor(row.start_minute/60)).padStart(2,'0')+':'+String(row.start_minute%60).padStart(2,'0')]);
+    append(form('End repeating hours',name,[
+     F('id','Weekly schedule','text',active),
+     F('end_date','Last effective day','date',null,new Date().toISOString().slice(0,10))
+    ],v=>({action:'end_weekly',...v}),'dispatch.manage'));
+   }
+   append(table('One-off hours and time off',d.availability,[['Technician','name'],['Type','kind'],['From',r=>date(r.start_at)],['To',r=>date(r.end_at)]]));
+   append(form('Add a vacation, absence or one-off shift',name,[
+    F('user_id','Technician','text',options(d.staff)),F('kind','Type','text',[['unavailable','Vacation / away'],['available','Extra available shift']]),
+    F('start_at','From','datetime-local'),F('end_at','To','datetime-local'),F('notes','Notes')
+   ],v=>({action:'save',...v}),'dispatch.manage'));
+   return;
   }
  }
  async function open(ctx){if(!document.querySelector('#bm-ux-styles')){const css=document.createElement('link');css.id='bm-ux-styles';css.rel='stylesheet';css.href='/business-controls-ux.css?v=20261105';document.head.append(css);}context=ctx;const host=document.querySelector('#admin-panel');const allowed=modules.filter(([key,,p])=>ctx.has(p)||(key==='catalogue'&&ctx.has('services.edit'))||(key==='blog-editorial'&&['posts.editOwn','posts.editAll','posts.publish'].some(ctx.has))||(key==='review-requests'&&['reviews.manage','reviews.respond'].some(ctx.has)));const operationTools=new Set(['event-operations','job-checklists','staff-availability','documents','catalogue','review-requests','analytics']);const groupFor=key=>operationTools.has(key)?'operations':'management';const ordered=allowed.slice().sort((a,b)=>toolOrder.indexOf(a[0])-toolOrder.indexOf(b[0]));host.innerHTML='<div class="bm-workspace"><div class="bm-finder" role="search"><label for="bm-search"><strong>Find a business tool</strong></label><input id="bm-search" type="search" autocomplete="off" placeholder="Search settings, reviews, images, invoices…" aria-controls="bm-results" aria-describedby="bm-search-help"><p id="bm-search-help" class="bm-note">Search tools and actions. Only features you can access are shown.</p><div id="bm-results" role="status" aria-live="polite"></div></div><div class="bm-nav-bar"><strong>Choose your workspace</strong><span>Daily work or business setup</span></div><div class="bm-category-switch" role="group" aria-label="Switch between Operations and Management"><button type="button" data-bm-category="operations" aria-controls="bm-tool-nav" aria-pressed="false">'+icon('wrench')+'<span>Operations</span><small>Run the business</small></button><button type="button" data-bm-category="management" aria-controls="bm-tool-nav" aria-pressed="false">'+icon('settings')+'<span>Management</span><small>Manage the business</small></button></div><nav class="bm-navigation" id="bm-tool-nav" aria-label="Tools in selected workspace">'+ordered.map(([key,label])=>'<button type="button" class="bm-tool-row" data-bm-section="'+key+'" data-bm-group="'+groupFor(key)+'"><span class="bm-tool-icon">'+icon(toolMeta[key]?.[1])+'</span><span class="bm-tool-name">'+E(toolMeta[key]?.[0]||label)+'</span><svg class="bm-tool-chevron" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>').join('')+'</nav><div id="bm-content"></div></div>';

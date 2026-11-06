@@ -1,0 +1,20 @@
+/* FxMyRide owner/staff notification settings. Small-screen accessible, opt-in only. */
+.admin-app .fx-final-notifications{max-width:850px;margin:18px 0;border:1px solid #dae3ed;background:#fff;border-radius:14px;padding:18px}
+.admin-app .fx-final-notifications h3{margin:0 0 9px;font-size:1.08rem;color:#1e2d40}
+.admin-app .fx-final-notifications .fx-notify-help{margin:0 0 14px;font-size:.84rem;color:#4c5f72;line-height:1.58}
+.admin-app .fx-notify-channels{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.admin-app .fx-notify-channels span{display:inline-block;background:#f4f6fa;border:1px solid #dde5ee;padding:8px 10px;border-radius:8px;font-size:.76rem;color:#44576b;font-weight:720}
+.admin-app .fx-notify-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.admin-app .fx-notify-actions .btn{min-height:44px}
+.admin-app .fx-notify-status{color:#3a596f;font-size:.81rem;line-height:1.6;margin:10px 0}
+.admin-app .fx-notify-history{margin:18px 0 0;border-top:1px solid #e3e9f0;padding-top:14px}
+.admin-app .fx-notify-history h4{font-size:.91rem;margin:0 0 10px}
+.admin-app .fx-notify-history ul{padding:0;margin:0;list-style:none;display:grid;gap:8px}
+.admin-app .fx-notify-history li{border:1px solid #e7ebf2;border-radius:9px;padding:10px;font-size:.79rem;color:#536377;line-height:1.5;overflow-wrap:anywhere}
+.admin-app .fx-notify-actions button:focus-visible{outline:3px solid #b72532;outline-offset:3px}
+@media(max-width:440px){
+ .admin-app .fx-final-notifications{padding:14px}
+ .admin-app .fx-notify-actions{display:grid;grid-template-columns:1fr}
+ .admin-app .fx-notify-actions .btn{width:100%}
+ .admin-app .fx-notify-channels span{width:100%;box-sizing:border-box}
+}

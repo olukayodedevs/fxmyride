@@ -6,18 +6,19 @@ import {migrateGrowth,handleGrowthAPI} from './growth.mjs';
 import {migrateAutomationPlatform,handleAutomationPlatformAPI} from './automation-platform.mjs';
 import {migrateWorkspaceOperations,handleWorkspaceOperationsAPI} from './workspace-operations.mjs';
 import {can} from './permissions.mjs';
+import {migrateAdminNotifications,handleAdminNotificationsAPI} from './admin-notifications.mjs';
 
-export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','ownership-transfer','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability'].map(route=>[route,['GET','POST']]));
+export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','ownership-transfer','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability','admin-notifications'].map(route=>[route,['GET','POST']]));
 Object.assign(platformMethods,{'service-history':['GET'],analytics:['GET'],'system-health':['GET']});
 export function migratePlatform(db){
  db.exec('SAVEPOINT platform_migration');
  try{
-  for(const migrate of [migrateGovernance,migrateCommercialEvents,migrateFinancialDocuments,migrateDataProtection,migrateGrowth,migrateAutomationPlatform,migrateWorkspaceOperations])migrate(db);
+  for(const migrate of [migrateGovernance,migrateCommercialEvents,migrateFinancialDocuments,migrateDataProtection,migrateGrowth,migrateAutomationPlatform,migrateWorkspaceOperations,migrateAdminNotifications])migrate(db);
   db.exec('RELEASE platform_migration');
  }catch(error){db.exec('ROLLBACK TO platform_migration; RELEASE platform_migration');throw error;}
 }
 export function platformAPI(context){
- for(const handle of [handleGovernanceAPI,handleFinancialDocumentsAPI,handleDataProtectionAPI,handleCommercialEventsAPI,handleGrowthAPI,handleAutomationPlatformAPI,handleWorkspaceOperationsAPI]){
+ for(const handle of [handleGovernanceAPI,handleFinancialDocumentsAPI,handleDataProtectionAPI,handleCommercialEventsAPI,handleGrowthAPI,handleAutomationPlatformAPI,handleWorkspaceOperationsAPI,handleAdminNotificationsAPI]){
   const result=handle(context);if(result!==undefined)return result;
  }
 }
