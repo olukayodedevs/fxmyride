@@ -229,7 +229,36 @@
     try{
      const result=await api('job-checklists?work_order_id='+encodeURIComponent(id));
      const add=form('Add checklist task','job-checklists',[F('label','Task name'),bool('required','Required before job completion',true)],v=>({action:'add',work_order_id:id,...v}),'leads.edit',async(_r,status)=>{const latest=await api('job-checklists?work_order_id='+encodeURIComponent(id));redraw(latest.items);status.textContent='Task added successfully.';},{submitLabel:'Add task',cancel:false});
-     host.replaceChildren(current,add);
+     // Common service templates are optional additions to the existing, server-authoritative checklist.
+     // Never overwrite current tasks or bypass required-task completion rules.
+     const picker=document.createElement('section');picker.className='panel bm-card bm-checklist-templates';
+     picker.innerHTML='<h2>Add standard service tasks</h2><p>Choose a checklist for this job. Existing tasks are kept; duplicates are skipped. Check each task as work is completed.</p>';
+     const templates=[
+      ['Oil change',['Confirm vehicle and oil specification','Inspect for leaks before service','Replace oil and filter','Verify oil level and leaks','Reset service reminder if applicable']],
+      ['Tire service',['Confirm wheel/tire size and service scope','Inspect tires and wheels','Check torque specifications','Complete installation or balancing','Final tire pressure and torque check']],
+      ['Battery service',['Identify vehicle and battery specification','Inspect terminals and charging system','Complete battery service','Confirm secure connections','Verify vehicle starts and charging']]
+     ];
+     if(context.has('leads.edit'))for(const [name,tasks] of templates){
+      const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Add '+name+' tasks';
+      button.onclick=async()=>{
+       const existing=(await api('job-checklists?work_order_id='+encodeURIComponent(id))).items||[];
+       const labels=new Set(existing.map(t=>String(t.label||'').trim().toLowerCase()));
+       const additions=tasks.filter(label=>!labels.has(label.toLowerCase()));
+       if(!additions.length){context.msg('All tasks from this template are already on the checklist.');return;}
+       if(!confirm('Add '+additions.length+' '+name+' tasks to this job? This does not mark them complete.'))return;
+       button.disabled=true;let completed=0,error=null;
+       for(const label of additions){
+        try{await api('job-checklists',{action:'add',work_order_id:id,label,required:true});completed++;}
+        catch(e){error=e;break;}
+       }
+       try{const latest=await api('job-checklists?work_order_id='+encodeURIComponent(id));redraw(latest.items||[]);}
+       catch(e){error=error||e;}
+       button.disabled=false;
+       context.msg(error?'Added '+completed+' task(s), but stopped: '+error.message:'Added '+completed+' required task(s). Complete them when the work is done.');
+      };
+      picker.append(button);
+     }
+     host.replaceChildren(picker,current,add);
      redraw(result.items);
      addSectionHeader(host,'job-checklists');
      window.FxBusinessExperience?.enhance?.('job-checklists',host);
@@ -438,7 +467,33 @@
   }
   if(name==='analytics'){
    window.FxBusinessWidgets?.analytics?.(d,{host,api,query:window.FxBusinessWidgets.analyticsQuery,refresh:()=>show('analytics',{force:true,scroll:false})});
-   append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');return;
+   append(table('Job completion',d.jobs,[['Status','status'],['Jobs','count']]),table('Technician workload',d.technician_workload,[['Technician','name'],['Assigned jobs','assigned_jobs'],['Scheduled minutes','scheduled_minutes']]),table('Communications',d.communications,[['Channel','channel'],['Status','status'],['Count','count']]));if(d.finance)append(table('Finance',Object.entries(d.finance).filter(([,v])=>typeof v==='number').map(([key,value])=>({key:pretty(key),value:money(value)})),[['Measure','key'],['Amount','value']]));append(table('Lead conversion',[{requests:d.conversion?.requests||0,converted:d.conversion?.converted_requests||0,rate:((d.conversion?.rate||0)*100).toFixed(1)+'%'}],[['Requests','requests'],['Converted','converted'],['Conversion rate','rate']]),table('Automation outcomes',d.automations||[],[['Status','status'],['Runs','count']]),table('Integration outcomes',d.integrations||[],[['Provider','provider'],['Status','status'],['Count','count']]),table('Inventory snapshot',[{low:d.inventory?.low_stock||0,used:d.inventory?.usage_units||0}],[['Low-stock items','low'],['Units used','used']]));if(d.finance)notice('Financial totals are period-based accounting measures, not net profit.');notice('Reporting period: '+date(d.period.from)+' to '+date(d.period.to)+'.');
+   // One report group at a time: top period/summary widgets remain visible.
+   const groups=[
+    ['jobs','Jobs',['Job completion','Technician workload']],
+    ['customers','Customers',['Lead conversion']],
+    ['finance','Finance',['Finance']],
+    ['messages','Communication',['Communications','Automation outcomes','Integration outcomes']],
+    ['inventory','Inventory',['Inventory snapshot']]
+   ];
+   const cards=[...host.querySelectorAll(':scope > .bm-card')];
+   const available=groups.map(([id,label,names])=>({id,label,cards:cards.filter(card=>names.some(name=>card.querySelector('h2')?.textContent?.trim()===name))})).filter(group=>group.cards.length);
+   if(available.length>1){
+    const tabs=document.createElement('nav');tabs.className='bm-analytics-tabs';tabs.setAttribute('aria-label','Detailed analytics');
+    const show=id=>{
+     for(const group of available)for(const card of group.cards)card.hidden=group.id!==id;
+     for(const button of tabs.querySelectorAll('button')){
+      const selected=button.dataset.analyticsTab===id;
+      button.setAttribute('aria-pressed',String(selected));button.classList.toggle('is-active',selected);
+     }
+    };
+    for(const group of available){
+     const button=document.createElement('button');button.type='button';button.className='btn outline';button.dataset.analyticsTab=group.id;button.textContent=group.label;
+     button.onclick=()=>show(group.id);tabs.append(button);
+    }
+    cards[0]?.before(tabs);show(available[0].id);
+   }
+   return;
   }
   if(name==='system-health'){
    window.FxBusinessWidgets?.system?.(d,{host});

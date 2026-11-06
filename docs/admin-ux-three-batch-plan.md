@@ -1,7 +1,7 @@
 # FxMyRide admin UX redesign — three controlled batches
 
 **Branch:** `feature/phase4-9-platform-completion` (existing development branch only)
-**Status:** Batch 1 in progress. Batches 2 and 3 not started. No production merge, deployment, business-data update, external send or payment.
+**Status:** Batch 1 daily-work code integrated on the development branch, awaiting browser acceptance. Batches 2 and 3 have not started. No production merge, deployment, business-data update, external send or payment.
 **Scope:** Every top-level admin navigation item (19/19) plus every Business Controls tool (17/17). The existing capabilities, permissions, records, service-day requests, financial evidence, and user workflows must be preserved.
 
 ## Design acceptance standards (apply to all three batches)
@@ -52,9 +52,12 @@
 - Existing apartment event field values are captured before adding/removing a service day; added blank dates instead of fixed sample dates; removal confirmation and save validation added.
 - Desktop calendar events and mobile agenda items now open edit forms directly, with focus and touch styling.
 - Large table explorer no longer stacks on top of specialized pages; small tables remain simple.
-- Regression tests added for these changes; cache-version references updated. UI/browser regression and complete Batch 1 review still required.
+- Daily-work enhancement module provides focused request details, job/dispatch previews, customer quick actions, inventory inspection, and a three-stage no-send message composer.
+- The job calendar now supports Month, Week, Day and Agenda views, date-aware navigation, editable event actions and a permission-aware request picker.
+- Business Controls has non-destructive service checklist templates, targeted resident-request actions, daylight-saving-safe weekly availability and grouped detailed analytics.
+- Regression tests, asset routes and cache-version references are updated. Manual browser testing, permissions validation, accessibility review and final Batch 1 acceptance remain required.
 
-**Batch 1 gate:** Node 24 syntax + full tests + development browser walkthrough for all 13 owned screens; fix errors before calling the batch complete. No production release.
+**Batch 1 gate:** Node 24 syntax + full tests + development browser walkthrough for all 13 owned screens; fix errors before calling the batch accepted. The source integration is not evidence that every UI interaction has been manually verified. No production release.
 
 ## Batch 2 — Website, content and simplified navigation
 
@@ -123,7 +126,7 @@
 
 ## Status register
 
-- **Batch 1:** partial code checkpoint published on the development branch; awaiting all-workflows implementation and CI/browser acceptance.
+- **Batch 1:** 13 daily-work screens have targeted source-level UX improvements integrated together; automated checks and manual browser/role acceptance still determine whether the batch is approved.
 - **Batch 2:** not implemented.
 - **Batch 3:** not implemented.
 - **Production:** untouched.

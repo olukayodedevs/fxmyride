@@ -233,3 +233,72 @@
 .admin-unsaved-actions .btn{min-height:44px}
 @media(max-width:480px){.admin-unsaved-dialog{padding:20px}.admin-unsaved-actions{display:grid;grid-template-columns:1fr}.admin-unsaved-actions .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.admin-app button.calendar-event,.admin-app button.calendar-agenda-item{transition:none}}
+
+
+/* Batch 1 completion: daily-work interface. Preserve the existing admin design and server actions. */
+.fx-batch1-dialog{box-sizing:border-box;width:min(620px,calc(100vw - 24px));max-width:620px;max-height:min(90dvh,900px);overflow:auto;border:1px solid #d9e0e8;border-radius:18px;padding:0;background:#fff;color:#1c2736;box-shadow:0 28px 80px #10182766}
+.fx-batch1-dialog::backdrop{background:rgba(12,18,28,.68)}
+.fx-batch1-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:21px 24px;border-bottom:1px solid #e0e6ed}
+.fx-batch1-dialog-head h2{margin:0;font-size:1.2rem;color:#202934}
+.fx-batch1-dialog-head .btn{flex:0 0 auto}
+.fx-batch1-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 19px;margin:0;padding:24px}
+.fx-batch1-fact{min-width:0}
+.fx-batch1-fact dt{font-size:.73rem;color:#657386;font-weight:750;margin-bottom:4px}
+.fx-batch1-fact dd{margin:0;font-size:.94rem;line-height:1.5;color:#1c2736;overflow-wrap:anywhere}
+.fx-batch1-actions{border-top:1px solid #e0e6ed;padding:18px 24px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.fx-batch1-actions:empty{display:none}
+.fx-batch1-dialog button:focus-visible{outline:3px solid #b72532;outline-offset:3px}
+.admin-app #edit.is-detail-drawer{position:fixed;inset:0;z-index:100;display:flex;justify-content:flex-end;align-items:stretch;background:rgba(12,19,30,.70);padding:0;overflow:visible;scroll-margin:0}
+.admin-app #edit.is-detail-drawer .lead-detail-card{box-sizing:border-box;width:min(790px,100vw);max-width:none;max-height:100dvh;min-height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:17px 0 0 17px;box-shadow:-18px 0 70px #0002;margin:0;padding:clamp(17px,3vw,34px)}
+.admin-app #edit.is-detail-drawer .lead-detail-header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #e1e7ee;padding:12px 0;margin:-12px 0 18px}
+.admin-app #edit.is-detail-drawer .lead-close{min-height:44px}
+.admin-app .fx-inventory-detail{display:inline-flex;margin-top:8px;font-size:.77rem;padding:6px 10px;min-height:34px}
+.admin-app .fx-customer-shortcuts{display:flex;flex:1 1 100%;flex-wrap:wrap;gap:7px;margin-top:10px}
+.admin-app .fx-customer-shortcuts .btn{font-size:.8rem;min-height:40px;padding:8px 12px}
+.admin-app .fx-compose-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px;border-bottom:1px solid #e3e8ee;padding-bottom:12px}
+.admin-app .fx-compose-step-tab{border:1px solid #dbe2ea;border-radius:10px;background:#fff;color:#5b697d;min-height:42px;padding:9px 11px;font-size:.8rem;font-weight:750;cursor:pointer}
+.admin-app .fx-compose-step-tab[aria-current=step]{background:#b72532;color:#fff;border-color:#b72532}
+.admin-app .fx-compose-step-tab:disabled:not([aria-current=step]){opacity:.52;cursor:not-allowed}
+.admin-app .fx-compose-step{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-app .fx-compose-step[hidden]{display:none!important}
+.admin-app .fx-compose-step h4{grid-column:1/-1;margin:0 0 4px;font-size:1rem}
+.admin-app .fx-compose-step label{min-width:0}
+.admin-app .fx-compose-step label:has(textarea),.admin-app .fx-compose-step #ops-invoice-preview,.admin-app .fx-compose-step .ops-row-actions,.admin-app .fx-compose-step .ops-wide,.admin-app .fx-compose-preview{grid-column:1/-1}
+.admin-app .fx-compose-preview{display:grid;gap:8px;background:#f7f8fa;border:1px solid #e2e6eb;padding:17px;border-radius:12px;overflow-wrap:anywhere}
+.admin-app .fx-compose-preview p{margin:0}
+.admin-app .fx-compose-preview small{color:#69768a}
+.admin-app .fx-compose-message{white-space:pre-wrap;max-height:240px;overflow:auto}
+.admin-app .fx-compose-navigation{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin:15px 0}
+.admin-app .fx-compose-navigation [hidden]{display:none}
+.admin-app .fx-compose-error{color:#aa222e;font-weight:700}
+.admin-app .calendar-view-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}
+.admin-app .calendar-view-controls label{display:grid;gap:5px;font-weight:700;font-size:.79rem;min-width:140px}
+.admin-app .calendar-view-controls select,.admin-app .calendar-view-controls input{font:inherit;min-height:42px;padding:8px 10px;border:1px solid #ced6df;border-radius:9px;background:#fff;color:#243245}
+.admin-app .calendar-view-controls label[hidden]{display:none}
+.admin-app .ops-metrics-more{border:1px solid #e0e5eb;border-radius:12px;padding:12px;background:#fff}
+.admin-app .ops-metrics-more summary{cursor:pointer;font-size:.85rem;font-weight:750;color:#2c3c51;padding:5px}
+.admin-app .ops-metrics-more .ops-grid{margin-top:14px}
+.admin-app .ops-quick-links{display:flex;flex-wrap:wrap;gap:9px}
+.admin-app .ops-quick-links .ops-btn{min-height:42px}
+.bm-checklist-templates{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.bm-checklist-templates h2,.bm-checklist-templates p{width:100%;margin-bottom:0}
+.bm-checklist-templates .btn{min-height:42px}
+.bm-analytics-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
+.bm-analytics-tabs button[aria-pressed=true]{background:#b72532;color:#fff;border-color:#b72532}
+.bm-x-request-actions{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 0}
+.bm-x-request-actions button{font-size:.8rem;min-height:40px}
+@media(max-width:700px){
+ .fx-batch1-facts{grid-template-columns:1fr;gap:13px;padding:20px}
+ .fx-batch1-dialog-head,.fx-batch1-actions{padding:16px 20px}
+ .fx-batch1-actions{display:grid;grid-template-columns:1fr}
+ .fx-batch1-actions .btn{width:100%;min-height:44px}
+ .admin-app #edit.is-detail-drawer .lead-detail-card{width:100vw;border-radius:0;padding:18px}
+ .admin-app .fx-compose-step{grid-template-columns:1fr}
+ .admin-app .fx-compose-step label{grid-column:1/-1}
+ .admin-app .fx-compose-steps{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ .admin-app .fx-compose-step-tab{flex:0 0 auto}
+ .admin-app .calendar-view-controls label{flex:1 1 135px}
+}
+@media(prefers-reduced-motion:reduce){
+ .fx-batch1-dialog *,.admin-app #edit.is-detail-drawer *{transition:none!important;scroll-behavior:auto!important}
+}

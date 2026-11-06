@@ -113,9 +113,9 @@ function shell(
   <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
-  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-admin-ux1">':''}
+  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-batch1-complete">':''}
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
-  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261105-event-pages" defer></script><script src="/business-controls-experience.js?v=20261105-event-pages" defer></script><script src="/business-controls-widgets.js?v=20261105-event-pages" defer></script><script src="/admin.js?v=20261106-admin-ux1" defer></script>':''}
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261105-icon-list"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-batch1-complete" defer></script><script src="/business-controls-experience.js?v=20261105-event-pages" defer></script><script src="/business-controls-widgets.js?v=20261106-batch1-complete" defer></script><script src="/admin.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>

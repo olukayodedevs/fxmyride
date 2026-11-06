@@ -160,13 +160,23 @@
    const row=b('div','bm-x-agenda-row'),info=b('div');
    info.append(b('strong','',r.name||'Resident'),b('small','',nice(r.status)+' · '+(r.selection||'Service request')+(r.unit?' · Unit '+r.unit:'')));
    row.append(info);
-   if(canManage)row.append(button('Manage',()=>{
-    switchView('requests',true);
-    const panel=views.requests.querySelectorAll('.bm-card');
-    const update=[...panel].find(el=>el.querySelector('h2')?.textContent?.includes('Update a resident request'));
-    const sel=update?.querySelector('select[name="id"]');
+   const focusAction=(page,caption)=>{
+    switchView(page,true);
+    const panel=[...(views[page]?.querySelectorAll('.bm-card')||[])]
+      .find(el=>el.querySelector('h2')?.textContent?.includes(caption));
+    const sel=panel?.querySelector('select[name="id"]');
     if(sel&&[...sel.options].some(o=>o.value===r.id))sel.value=r.id;
-   },'btn outline'));
+    panel?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+    panel?.querySelector('select,button')?.focus({preventScroll:true});
+   };
+   if(canManage){
+    const actions=b('div','bm-x-request-actions');
+    actions.append(button('Review',()=>focusAction('requests','Update a resident request'),'btn outline'));
+    if(has('events.convert'))actions.append(button('Prepare job',()=>focusAction('requests','Create draft work order'),'btn outline'));
+    if(has('bookings.manage')&&['accepted','checked_in'].includes(r.status))
+     actions.append(button('Schedule',()=>focusAction('schedule','Schedule accepted resident'),'btn outline'));
+    row.append(actions);
+   }
    return row;
   };
   const draw=()=>{
@@ -251,7 +261,7 @@
    const start=new Date(chosen);start.setDate(chosen.getDate()-chosen.getDay());
    for(let i=0;i<7;i++){
     const current=new Date(start);current.setDate(start.getDate()+i);
-    const from=new Date(current.getFullYear(),current.getMonth(),current.getDate()).getTime(),to=from+86400000;
+    const from=new Date(current.getFullYear(),current.getMonth(),current.getDate()).getTime(),to=new Date(current.getFullYear(),current.getMonth(),current.getDate()+1).getTime();
     const entries=(d.availability||[]).filter(a=>(!staff.value||a.user_id===staff.value)&&Number(a.start_at)<to&&Number(a.end_at)>from);
     const day=b('div','bm-x-week-day');day.append(b('strong','',days[i]+' '+current.getDate()));
     if(entries.length)for(const a of entries){const row=b('small',a.kind==='unavailable'?'bm-x-unavailable':'bm-x-available',nice(a.kind));day.append(row);}else day.append(b('small','','No entries'));

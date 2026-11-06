@@ -52,7 +52,7 @@ test('all primary business widgets are populated from server records without sim
  assert.match(widgets,/Draft automation overview/);
  assert.match(widgets,/Messages sent',0/);
  assert.match(widgets,/Reviewed|Review inbox/);
- assert.match(page,/business-controls-widgets\.js\?v=20261105-event-pages/);
+ assert.match(page,/business-controls-widgets\.js\?v=20261106-batch1-complete/);
 });
 
 
@@ -85,7 +85,7 @@ test('Blog and Media Library share one real thumbnail gallery with upload and in
  assert.match(css,/\.bm-media-dialog \.bm-gallery-grid/);
  assert.match(css,/\.blog-photo-panel/);
  assert.match(page,/business-controls-experience\.css\?v=20261105-event-pages/);
- assert.match(page,/admin\.js\?v=20261106-admin-ux1/);
+ assert.match(page,/admin\.js\?v=20261106-batch1-complete/);
 });
 test('gallery controls are permission-aware and images cannot be inserted from arbitrary paths',()=>{
  assert.match(experience,/if\(has\?\.\('media\.upload'\)\)title\.append\(uploadButton\)/);
