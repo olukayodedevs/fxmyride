@@ -16,17 +16,17 @@ test('apartment event defaults and resident page do not use generic booking',()=
  assert.match(html,/No payment required/);
  assert.doesNotMatch(html,/id="lead-form"|mobile-bottom-nav|Request your callback/);
 });
-test('resident requests require consent but allow optional vehicle details',()=>{
+test('resident requests need no checkbox and allow optional vehicle details',()=>{
  const valid=validateApartmentRequest(payload);
  assert.equal(valid.slug,'collegeview-commons');
  assert.equal(valid.unit,'405');
  const withoutVehicle=validateApartmentRequest({...payload,year:'',make:'',model:''});
  assert.deepEqual({year:withoutVehicle.year,make:withoutVehicle.make,model:withoutVehicle.model},{year:'',make:'',model:''});
- assert.throws(()=>validateApartmentRequest({...payload,consent:false}));
+ assert.equal(validateApartmentRequest({...payload,consent:false}).name,payload.name);
  assert.throws(()=>validateApartmentRequest({...payload,year:'invalid'}));
  assert.throws(()=>validateApartmentRequest({...payload,selection:'invalid'}));
 });
-test('Collegeview unit number is optional, but contact and consent remain required',()=>{
+test('Collegeview unit number is optional, but contact remains required',()=>{
  const minimal=validateApartmentRequest({...payload,unit:'',email:'',year:'',make:'',model:''});
  assert.equal(minimal.unit,'');
  const html=apartmentPage(eventFor(db,'cvc'),true);
@@ -34,7 +34,7 @@ test('Collegeview unit number is optional, but contact and consent remain requir
  assert.doesNotMatch(html,/<input name="unit" maxlength="40" autocomplete="off" required>/);
  assert.throws(()=>validateApartmentRequest({...payload,unit:'',slug:'another-apartment'}),/unit/i);
  assert.throws(()=>validateApartmentRequest({...payload,unit:'',phone:''}));
- assert.throws(()=>validateApartmentRequest({...payload,unit:'',consent:false}));
+ assert.equal(validateApartmentRequest({...payload,unit:'',consent:false}).unit,'');
 });
 test('Collegeview short URL resolves while stored campaign slug remains unchanged',()=>{
  const viaShort=eventFor(db,'cvc'),viaLegacy=eventFor(db,'collegeview-commons');
