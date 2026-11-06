@@ -18,6 +18,75 @@
   const value=await resp.json();if(!resp.ok)throw Object.assign(Error(value.error||'Notification request failed.'),{status:resp.status});
   return value;
  }
+ // The in-dashboard bell works on local HTTP as well as production HTTPS.
+ // Only native iPhone system push requires an installed HTTPS web app.
+ function installNotificationBell(){
+  const actions=document.querySelector('.admin-topbar-actions');
+  if(!actions||document.querySelector('#fx-notification-bell'))return;
+  const shell=el('div','fx-notification-shell');shell.id='fx-notification-bell';
+  const toggle=el('button','fx-notification-toggle');toggle.type='button';
+  toggle.setAttribute('aria-label','Business notifications');toggle.setAttribute('aria-expanded','false');
+  toggle.setAttribute('aria-controls','fx-notification-menu');
+  toggle.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>';
+  const count=el('span','fx-notification-count');count.hidden=true;toggle.append(count);
+  const menu=el('section','fx-notification-menu');menu.id='fx-notification-menu';menu.hidden=true;
+  menu.setAttribute('aria-label','Recent business notifications');
+  shell.append(toggle,menu);
+  actions.insertBefore(shell,actions.firstChild);
+  let busy=false,opened=false,latest=null;
+  const close=()=>{opened=false;menu.hidden=true;toggle.setAttribute('aria-expanded','false');};
+  const formatTime=value=>{try{return new Date(value).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'});}catch{return '';}};
+  const urlFor=item=>{
+   const id=String(item.record_id||'');
+   if(!/^[a-f0-9-]{36}$/i.test(id))return '/admin';
+   return item.kind==='request'?'/admin?lead='+encodeURIComponent(id):item.kind==='customer'?'/admin?customer='+encodeURIComponent(id):'/admin';
+  };
+  function paint(data){
+   latest=data;
+   const unread=Number(data.unread_count||0);count.hidden=unread===0;count.textContent=unread>99?'99+':String(unread);
+   toggle.setAttribute('aria-label','Business notifications'+(unread?' ('+unread+' unread)':''));
+   if(!opened)return;
+   menu.replaceChildren();
+   const head=el('div','fx-notification-head');
+   head.append(el('strong','','Notifications'));
+   const markAll=el('button','fx-notification-mark','Mark all read');markAll.type='button';markAll.disabled=unread===0;
+   markAll.onclick=async()=>{markAll.disabled=true;try{await api({action:'mark_all_read'});await refresh();}catch(error){const p=el('p','fx-notification-error',error.message);menu.prepend(p);markAll.disabled=false;}};
+   head.append(markAll);menu.append(head);
+   const inbox=Array.isArray(data.inbox)?data.inbox:[];
+   if(!inbox.length)menu.append(el('p','fx-notification-empty','No business notifications yet.'));
+   else {
+    const list=el('ul','fx-notification-list');
+    for(const item of inbox){
+     const li=el('li',item.read_at?'':'fx-notification-unread');
+     const a=el('a','fx-notification-link');a.href=urlFor(item);
+     a.append(el('span','fx-notification-title',item.kind==='customer'?'New customer profile':'New quote / service request'));
+     a.append(el('time','fx-notification-date',formatTime(item.created_at)));
+     a.onclick=async event=>{
+      event.preventDefault();
+      try{await api({action:'mark_read',id:item.id});}catch{}
+      window.location.assign(a.href);
+     };
+     li.append(a);list.append(li);
+    }
+    menu.append(list);
+   }
+   const footer=el('a','fx-notification-footer','View service requests');footer.href='/admin?notifications=leads';menu.append(footer);
+  }
+  async function refresh(){
+   if(busy)return;
+   busy=true;
+   try{paint(await api());}catch(error){
+    if(opened){menu.replaceChildren(el('p','fx-notification-error',error.message||'Unable to load notifications.'));}
+   }finally{busy=false;}
+  }
+  toggle.onclick=()=>{opened=!opened;toggle.setAttribute('aria-expanded',String(opened));menu.hidden=!opened;if(opened){paint(latest||{inbox:[],unread_count:0});void refresh();}};
+  document.addEventListener('click',event=>{if(opened&&!shell.contains(event.target))close();});
+  document.addEventListener('keydown',event=>{if(opened&&event.key==='Escape'){close();toggle.focus();}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh();},45000);
+  window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+ }
+ installNotificationBell();
  let mounted=null,loading=false;
  async function draw(){
   if(tab()!=='account')return;
