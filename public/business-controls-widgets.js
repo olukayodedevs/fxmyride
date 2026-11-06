@@ -46,7 +46,13 @@
    for(const p of filtered.sort((a,b)=>(b.publish_at||b.updated_at)-(a.publish_at||a.updated_at))){
     const row=b('div','bm-x-agenda-row');const info=b('div');
     info.append(b('strong','',p.title),b('small','',dt(p.publish_at||p.updated_at)+' · '+nice(state(p))));
-    const link=b('a','btn outline','Preview');link.href='/admin/preview/'+encodeURIComponent(p.id);link.target='_blank';link.rel='noopener noreferrer';row.append(info,link);agenda.append(row);
+    const link=b('a','btn outline','Preview');link.href='/admin/preview/'+encodeURIComponent(p.id);link.target='_blank';link.rel='noopener noreferrer';row.append(info,link);
+    const adminBlog=document.querySelector('[data-tab="posts"]');
+    if(adminBlog){
+     const edit=button('Edit article',()=>{window.fx2EditBlogId=p.id;adminBlog.click();},'btn outline');
+     row.append(edit);
+    }
+    agenda.append(row);
    }
   };
   [month,status,search].forEach(x=>x.addEventListener('input',draw));draw();addTop(host,board);

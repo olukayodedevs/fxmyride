@@ -1,7 +1,7 @@
 # FxMyRide admin UX redesign — three controlled batches
 
 **Branch:** `feature/phase4-9-platform-completion` (existing development branch only)
-**Status:** Batch 1 daily-work code integrated on the development branch, awaiting browser acceptance. Batches 2 and 3 have not started. No production merge, deployment, business-data update, external send or payment.
+**Status:** Batch 1 daily-work code integrated, awaiting browser acceptance. Batch 2 content/website code integrated as one reviewable change, awaiting CI and authenticated browser acceptance. Batch 3 not started. No production merge, deployment, business-data update, external send or payment.
 **Scope:** Every top-level admin navigation item (19/19) plus every Business Controls tool (17/17). The existing capabilities, permissions, records, service-day requests, financial evidence, and user workflows must be preserved.
 
 ## Design acceptance standards (apply to all three batches)
@@ -84,6 +84,23 @@
 | Media Library | Preserve visual thumbnail gallery, upload, search, alt, usage, archive/restore and protected delete; add focused image inspector, clearer progress and linked usage records. | Images cannot be deleted while referenced; Blog integration and valid file types work. |
 | Editorial Calendar | Actionable article cards, workflow filters and revision/autosave compare/recover into draft. | Never overwrite a published article automatically. |
 
+### Batch 2 source integration (QA not yet accepted)
+- **Main Business Controls:** Context breadcrumb and convenient return to tool finder without hiding any of the 17 permission-gated tools.
+- **Blog:** Grouped writing/media/SEO tabs, explicit publish confirmation, saved-article preview and existing autosave/revision logic preserved; editorial recovery opens only as a separate draft without replacing the original.
+- **Reviews:** Filters for All, Published, Not published and Samples; direct path to the separate verified review inbox and requests. Manual reviews remain clearly distinguished from verified moderation.
+- **Services & prices:** Website package cards and SEO service cards open one editor at a time; public price change confirmation; full settings payload preserved on PATCH; direct path to internal effective-dated catalogue.
+- **Settings:** Contact/hours, brand, homepage and CTA groups with individual scoped saves that read latest settings first, plus a preview that does not publish. Existing 'Save all website settings' remains.
+- **Apartment events:** Selectable service-day cards, existing per-field draft capture and single Save-all action preserved; link to event operations for residents and staffing.
+- **Internal catalogue:** One service card list, edit-existing-service form and human-readable price-history names, explicit public package publishing unchanged.
+- **Verified reviews:** One visual inbox with existing moderation and response forms preserved; duplicate mobile metadata table hidden when the inbox loads.
+- **Settings Centre:** Per-group tabs retain independent validation, recommended default preview and individual save logic.
+- **Media Library:** Responsive thumbnail inspector, dedicated image reference list and existing protected archival/deletion safeguards.
+- **Editorial Calendar:** Direct Edit article option, recovery preview plus Load into a new unpublished draft action; revisions of published articles remain untouched.
+- **Mobile record tables:** Both labels and actual values visible in narrow Business Controls layouts, with a single honest empty state and no invented data.
+- **Security:** No changes to server authorization, invitation delivery, financial records or outbound sending. Owner screenshot findings tracked in GitHub issue #14, including outstanding recurring availability, staff presets, invitation UX, export affordances and PDF search names.
+
+**Verification still required:** CI, real iOS Safari screenshots, 320px–1440px desktop/mobile, empty/populated datasets, staff roles, invalid/unsaved forms, publishing, media replacement by safe reupload, URL and price warnings, and read-only access. Batch 2 is not approved until these checks are complete.
+
 **Batch 2 gate:** Browser acceptance in content-rich and empty libraries, image upload/references and writer/publisher roles; no main merge.
 
 ## Batch 3 — Administration, security, financial operations and final polish
@@ -127,6 +144,6 @@
 ## Status register
 
 - **Batch 1:** 13 daily-work screens have targeted source-level UX improvements integrated together; automated checks and manual browser/role acceptance still determine whether the batch is approved.
-- **Batch 2:** not implemented.
+- **Batch 2:** source changes integrated in one batch commit; CI and browser/role QA required before acceptance.
 - **Batch 3:** not implemented.
 - **Production:** untouched.

@@ -85,7 +85,7 @@
   search.type='search';search.placeholder='Search images by filename or description';search.setAttribute('aria-label','Search library');
   const select=el('select');select.setAttribute('aria-label','Filter media');[['all','All images'],['active','Active'],['used','Used'],['unused','Unused'],['archived','Archived']].forEach(([value,label])=>{const option=el('option','',label);option.value=value;select.append(option);});
   controls.append(search,select);
-  const count=el('p','bm-gallery-count'),grid=el('div','bm-gallery-grid'),detail=el('div','bm-gallery-detail');detail.setAttribute('aria-live','polite');
+  const count=el('p','bm-gallery-count'),grid=el('div','bm-gallery-grid'),detail=el('div','bm-gallery-detail');detail.setAttribute('aria-live','polite');detail.setAttribute('aria-label','Selected image details');
   const feedback=el('p','bm-gallery-feedback');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
   const redraw=()=>{
    const filtered=media.filter(m=>!m.deleted_at&&(filter==='all'||(filter==='active'&&!m.archived_at)||(filter==='used'&&m.reference_count>0)||(filter==='unused'&&!m.reference_count)||(filter==='archived'&&m.archived_at))&&[m.filename,m.alt].join(' ').toLowerCase().includes(q));
@@ -127,7 +127,20 @@
     try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(link);else{const input=el('input');input.value=link;document.body.append(input);input.select();if(!document.execCommand('copy'))throw Error('Copy manually');input.remove();}showMessage(feedback,'Image link copied.');}catch{showMessage(feedback,'Copy this image link: '+link);}
    },'btn outline');if(isUploadPath(m.path))acts.append(copy);
    if(has?.('media.upload'))acts.append(button('Where is it used?',async()=>{
-    try{const result=await api('media-management',{action:'references',id:m.id});const refs=result.references||[];showMessage(feedback,refs.length?'Used in '+refs.length+' place(s): '+refs.map(r=>r.kind).join(', '):'No references found. This image appears unused.');}catch(e){showMessage(feedback,e.message,true);}
+    try{
+     const result=await api('media-management',{action:'references',id:m.id}),refs=result.references||[];
+     detail.querySelector('.bm-gallery-reference-list')?.remove();
+     const list=el('section','bm-gallery-reference-list');list.append(el('h4','','Image references'));
+     if(!refs.length)list.append(el('p','','No references found. This image appears unused.'));
+     else{
+      list.append(el('p','',refs.length+' reference(s) currently protect this image from permanent removal.'));
+      const ul=el('ul');
+      for(const ref of refs){const item=el('li');item.append(el('strong','',String(ref.kind||'Content')),document.createTextNode(' · '+String(ref.id||'Linked record')));ul.append(item);}
+      list.append(ul);
+     }
+     detail.append(list);
+     showMessage(feedback,refs.length?'References loaded in the image details panel.':'No references found for this image.');
+    }catch(e){showMessage(feedback,e.message,true);}
    },'btn outline'));
    if(has?.('media.upload'))acts.append(button(m.archived_at?'Restore image':'Archive image',()=>handle({action:m.archived_at?'restore':'archive',id:m.id},()=>{m.archived_at=m.archived_at?null:Date.now();},m.archived_at?null:'Archive this image? Referenced pages may still need it.'),'btn outline'));
    if(has?.('media.delete')&&m.archived_at)acts.append(button('Remove archived image',()=>handle({action:'delete',id:m.id,confirm:true},()=>{m.deleted_at=Date.now();selected=null;},'Remove this archived image? This action is only permitted when no content or recovery versions reference it.'),'btn bm-gallery-danger'));
@@ -151,7 +164,7 @@
    }catch(error){showMessage(uploadFeedback,error.message||'Image upload failed.',true);}
    finally{submit.disabled=false;}
   });
-  section.append(title,uploader,controls,count,detail,grid,feedback);if(!has?.('media.upload'))uploader.hidden=true;
+  const workspace=el('div','bm-gallery-workspace');workspace.append(grid,detail);section.append(title,uploader,controls,count,workspace,feedback);if(!has?.('media.upload'))uploader.hidden=true;
   host.prepend(section);redraw();renderDetails();return section;
  }
  async function openMediaLibrary({api,has,onInsert,onCover}={}){

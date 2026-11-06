@@ -10,9 +10,9 @@ test('Batch 1 front-end scripts parse and the application serves them',()=>{
  for(const script of [admin,addon,manager,widgets])assert.doesNotThrow(()=>new Function(script));
  assert.match(app,/\/admin-batch1\.js/);
  assert.match(page,/admin-batch1\.js\?v=20261106-batch1-complete/);
- assert.match(page,/admin\.js\?v=20261106-batch1-complete/);
- assert.match(page,/business-manager\.js\?v=20261106-batch1-complete/);
- assert.match(page,/business-controls-widgets\.js\?v=20261106-batch1-complete/);
+ assert.match(page,/admin\.js\?v=20261106-batch2/);
+ assert.match(page,/business-manager\.js\?v=20261106-batch2/);
+ assert.match(page,/business-controls-widgets\.js\?v=20261106-batch2/);
 });
 
 test('all nine daily-operation pages have their required UI paths',()=>{

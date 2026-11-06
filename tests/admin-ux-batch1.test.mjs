@@ -53,6 +53,6 @@ test('apartment edits survive add and removal before saving',()=>{
 test('redundant table explorer controls do not overwhelm existing workflows',()=>{
  assert.match(admin,/Dedicated screens already provide filters/);
  assert.match(admin,/table\.tBodies\[0\]\.rows\.length<12/);
- assert.match(page,/\/admin\.js\?v=20261106-batch1-complete/);
+ assert.match(page,/\/admin\.js\?v=20261106-batch2/);
  assert.match(page,/\/operations\.css\?v=20261106-batch1-complete/);
 });
