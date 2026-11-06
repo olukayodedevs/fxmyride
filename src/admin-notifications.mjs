@@ -6,7 +6,9 @@ const decode=(value,size)=>{if(typeof value!=='string'||!/^[A-Za-z0-9_-]+={0,2}$
 const authorized=c=>c?.production===true&&process.env.EXTERNAL_ACTIONS_AUTHORIZED==='true';
 const keys=()=>{const pub=decode(process.env.WEB_PUSH_VAPID_PUBLIC_KEY,65),priv=decode(process.env.WEB_PUSH_VAPID_PRIVATE_KEY,32);
  if(!pub||!priv||pub[0]!==4)return null;try{const e=createECDH('prime256v1');e.setPrivateKey(priv);return e.getPublicKey().equals(pub)?{pub,priv}:null;}catch{return null;}};
-const pushReady=c=>authorized(c)&&process.env.PUSH_ALERTS_ENABLED==='true'&&!!process.env.WEB_PUSH_VAPID_SUBJECT&&!!keys();
+// Push is independently authorized. Enabling owner iPhone alerts must not enable email, SMS, payments or other integrations.
+const validSubject=s=>/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(String(s||''));
+const pushReady=c=>c?.production===true&&process.env.PUSH_ALERTS_ENABLED==='true'&&validSubject(process.env.WEB_PUSH_VAPID_SUBJECT)&&!!keys();
 const emailReady=c=>authorized(c)&&process.env.EMAIL_ALERTS_ENABLED==='true'&&!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.NOTIFICATION_EMAIL);
 const smsReady=c=>authorized(c)&&process.env.SMS_ALERTS_ENABLED==='true'&&!!(process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM&&process.env.ALERT_SMS_TO);
 const validEndpoint=value=>{try{
@@ -43,6 +45,18 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
   db.prepare('DELETE FROM admin_push_subscriptions WHERE endpoint=? AND user_id=?').run(data.endpoint,user.id);
   audit?.('notifications.device_unsubscribed',user.id);return {ok:true};
  }
+ if(data.action==='test'){
+  if(!user.is_owner)fail('Only the owner can test push notifications.',403);
+  if(!pushReady(config))fail('Configure and enable phone push on the server first.',409);
+  const row=db.prepare('SELECT * FROM admin_push_subscriptions WHERE endpoint=? AND user_id=?').get(data.endpoint,user.id);
+  if(!row)fail('Enable notifications on this iPhone before sending a test.',404);
+  // A test push uses no customer data, creates no lead, and never sends email/SMS.
+  return sendPush(db,row,{kind:'test',id:randomUUID()},keys()).then(accepted=>{
+   if(!accepted)fail('The push service did not accept this test. Try enrolling this device again.',502);
+   audit?.('notifications.test_push_accepted',user.id);
+   return {ok:true,accepted:true,notice:'Push service accepted the test. Check your iPhone for actual delivery.'};
+  });
+ }
  fail('Unknown notification action.');
 }
 const authorization=(endpoint,vapid)=>{
@@ -75,7 +89,8 @@ export function encryptPush(subscription,text){
 async function sendPush(db,row,event,vapid){
  try{
   if(!validEndpoint(row.endpoint))return false;
-  const body=encryptPush(row,JSON.stringify({kind:event.kind,reference:event.id,url:'/admin'}));
+  const destination=event.kind==='request'?'/admin?lead='+encodeURIComponent(event.id):'/admin';
+  const body=encryptPush(row,JSON.stringify({kind:event.kind,reference:event.id,url:destination}));
   const result=await fetch(row.endpoint,{method:'POST',headers:{Authorization:authorization(row.endpoint,vapid),'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:'3600'},body,signal:AbortSignal.timeout(6500)});
   if(result.ok){db.prepare('UPDATE admin_push_subscriptions SET last_success_at=?,last_error_at=NULL WHERE id=?').run(Date.now(),row.id);return true;}
   if([404,410].includes(result.status)){db.prepare('DELETE FROM admin_push_subscriptions WHERE id=?').run(row.id);return false;}
@@ -100,19 +115,20 @@ export async function recordAdminNotification(db,config,event){
  if(!event?.id||!['customer','request'].includes(event.kind))return;
  const key=event.kind+':'+event.id;
  const inserted=db.prepare('INSERT OR IGNORE INTO admin_notification_events(id,event_key,kind,record_id,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),key,event.kind,event.id,Date.now());
- if(!inserted.changes||!authorized(config))return;
+ if(!inserted.changes)return;
  const update=(column,value)=>db.prepare('UPDATE admin_notification_events SET '+column+'=? WHERE event_key=?').run(value,key);
- if(emailReady(config)){
-  const accepted=await sendEmail(event,config);
-  update('email_status',accepted?'accepted':'failed');
-  if(event.kind==='request')db.prepare('UPDATE leads SET notification=? WHERE id=?').run(accepted?'sent':'failed',event.id);
- }
- if(smsReady(config))update('sms_status',(await sendSms(event))?'accepted':'failed');
+ // Push first so slower optional email/SMS providers do not delay the iPhone alert.
  if(pushReady(config)){
   const subs=db.prepare('SELECT s.*,u.active,u.permissions,u.is_owner,u.record_scope FROM admin_push_subscriptions s JOIN users u ON u.id=s.user_id WHERE u.active=1').all()
    .filter(u=>can(u,'leads.view')&&u.record_scope!=='assigned');
   const vapid=keys(),responses=await Promise.allSettled(subs.map(row=>sendPush(db,row,event,vapid)));
   update('push_status',subs.length===0?'no_devices':responses.some(r=>r.status==='fulfilled'&&r.value)?'accepted':'failed');
  }
+ if(emailReady(config)){
+  const accepted=await sendEmail(event,config);
+  update('email_status',accepted?'accepted':'failed');
+  if(event.kind==='request')db.prepare('UPDATE leads SET notification=? WHERE id=?').run(accepted?'sent':'failed',event.id);
+ }
+ if(smsReady(config))update('sms_status',(await sendSms(event))?'accepted':'failed');
  // Only delivery status and record ID are stored. No customer phone, name, or push URL in alert history.
 }
