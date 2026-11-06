@@ -114,6 +114,7 @@ function shell(
   <meta property="og:url" content="${esc(config.url+path)}">
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
+  ${admin?'<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FxMyRide Admin"><meta name="theme-color" content="#111111"><link rel="manifest" href="/admin.webmanifest">':''}
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/premium.css">
   <script src="/site.js" defer></script>
