@@ -145,6 +145,46 @@
   };
   return el;
  }
+ function weeklyScheduleEditor(data,weekdays){
+ if(!context.has('dispatch.manage'))return document.createElement('div');
+ const section=card('Set repeating weekly hours','Select multiple days and specify start/end times separately for each.');
+ const f=document.createElement('form');f.className='bm-form bm-weekly-editor';
+ f.innerHTML='<label class="bm-field">Technician<select name="user_id" required>'+options(data.staff).map(([id,name])=>'<option value="'+E(id)+'">'+E(name)+'</option>').join('')+'</select></label>'+
+  '<fieldset class="bm-weekdays"><legend>Workdays & hours</legend>'+
+  weekdays.map((day,i)=>'<div class="bm-weekday-row">'+
+   '<label class="bm-day-check"><input type="checkbox" data-selected="'+i+'"><span>'+E(day)+'</span></label>'+
+   '<label>Start<input type="time" data-start="'+i+'" value="09:00" disabled required></label>'+
+   '<label>End<input type="time" data-end="'+i+'" value="17:00" disabled required></label></div>').join('')+
+  '</fieldset><div class="bm-weekly-dates"><label class="bm-field">Effective from<input type="date" name="start_date" value="'+new Date().toISOString().slice(0,10)+'" required></label>'+
+  '<label class="bm-field">End date (optional)<input type="date" name="end_date"></label></div>'+
+  '<label class="bm-field">Notes<input name="notes" maxlength="500"></label>'+
+  '<div class="bm-actions"><button type="submit" class="btn">Save selected days</button><button type="reset" class="btn outline">Clear selection</button></div>'+
+  '<p role="status" aria-live="polite" class="bm-feedback"></p>';
+ section.append(f);
+ const sync=()=>{for(let i=0;i<7;i++){const enabled=f.querySelector('[data-selected="'+i+'"]').checked;f.querySelector('[data-start="'+i+'"]').disabled=!enabled;f.querySelector('[data-end="'+i+'"]').disabled=!enabled;}};
+ f.querySelectorAll('[data-selected]').forEach(x=>x.addEventListener('change',sync));
+ const snapshot=()=>new URLSearchParams(new FormData(f)).toString();
+ f.dataset.snapshot=snapshot();const dirty=()=>{f.dataset.dirty=String(snapshot()!==f.dataset.snapshot);};
+ f.addEventListener('change',dirty);f.addEventListener('input',dirty);
+ f.addEventListener('reset',()=>{delete f.dataset.dirty;setTimeout(sync,0);});
+ f.onsubmit=async event=>{
+  event.preventDefault();
+  const feedback=f.querySelector('.bm-feedback'),button=f.querySelector('[type=submit]');
+  const days=weekdays.map((_,weekday)=>f.querySelector('[data-selected="'+weekday+'"]').checked?
+   {weekday,start_time:f.querySelector('[data-start="'+weekday+'"]').value,end_time:f.querySelector('[data-end="'+weekday+'"]').value}:null).filter(Boolean);
+  if(!days.length){feedback.setAttribute('role','alert');feedback.textContent='Select at least one day.';return;}
+  if(!f.reportValidity())return;
+  const values=Object.fromEntries(new FormData(f));button.disabled=true;
+  feedback.setAttribute('role','status');feedback.textContent='Saving selected days…';
+  try{
+   const result=await context.api('admin/staff-availability',{action:'save_weekly_batch',user_id:values.user_id,days,start_date:values.start_date,end_date:values.end_date,notes:values.notes},'POST');
+   delete f.dataset.dirty;await show('staff-availability',{force:true,scroll:false});
+   context.msg?.('Saved '+result.count+' repeating weekday'+(result.count===1?'':'s')+'.');
+  }catch(error){feedback.setAttribute('role','alert');feedback.textContent=error.message||'Could not save recurring hours.';}
+  finally{button.disabled=false;}
+ };
+ return section;
+}
  function roleEditor(roles,permissions){if(!context.has('roles.manage'))return document.createElement('div');
   const section=card('Custom role editor','Built-in roles are read-only. Permission changes to existing custom roles revoke affected staff sessions.');
   const f=document.createElement('form');f.className='bm-form';const custom=roles.filter(r=>!r.builtin);
@@ -676,20 +716,12 @@
    window.FxBusinessWidgets?.staffWeek?.(d,{host,has:context.has});
    const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
    notice('Recurring hours use '+(d.timezone||'America/Toronto')+'. Set one or more days per technician. Leave End date blank for Until changed. Sick days and vacations override recurring hours; existing confirmed jobs are protected.');
+   append(weeklyScheduleEditor(d,weekdays));
    append(table('Repeating weekly schedule',d.weekly||[],[
     ['Technician','name'],['Day',r=>weekdays[r.weekday]],
     ['Hours',r=>[r.start_minute,r.end_minute].map(n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')).join(' – ')],
     ['Starts','start_date'],['Ends',r=>r.end_date||'Until changed']
    ]));
-   append(form('Set repeating weekly hours',name,[
-    F('user_id','Technician','text',options(d.staff)),
-    F('weekday','Weekday','text',weekdays.map((v,i)=>[i,v])),
-    F('start_time','Start time','time',null,'09:00'),
-    F('end_time','End time','time',null,'17:00'),
-    F('start_date','Effective from','date',null,new Date().toISOString().slice(0,10)),
-    F('end_date','End date (optional — until changed)','date'),
-    F('notes','Notes')
-   ],v=>({action:'save_weekly',...v}),'dispatch.manage',null,{submitLabel:'Save repeating hours'}));
    if((d.weekly||[]).some(row=>!row.end_date)){
     const active=(d.weekly||[]).filter(row=>!row.end_date).map(row=>[row.id,row.name+' · '+weekdays[row.weekday]+' '+String(Math.floor(row.start_minute/60)).padStart(2,'0')+':'+String(row.start_minute%60).padStart(2,'0')]);
     append(form('End repeating hours',name,[
