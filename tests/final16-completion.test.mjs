@@ -112,3 +112,69 @@ test('Final completion integrates HTTPS web app, owner-controlled channels and i
  assert.equal(manifest.start_url,'/admin');
  assert.equal(manifest.display,'standalone');
 });
+
+test('iPhone push works with its own opt-in without enabling global external integrations',async()=>fixture(async({db,owner,audit})=>{
+ const signing=createECDH('prime256v1');signing.generateKeys();
+ const client=createECDH('prime256v1');client.generateKeys();
+ const keys=['EXTERNAL_ACTIONS_AUTHORIZED','PUSH_ALERTS_ENABLED','WEB_PUSH_VAPID_PUBLIC_KEY','WEB_PUSH_VAPID_PRIVATE_KEY','WEB_PUSH_VAPID_SUBJECT','EMAIL_ALERTS_ENABLED','SMS_ALERTS_ENABLED'];
+ const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+ const originalFetch=globalThis.fetch;
+ Object.assign(process.env,{EXTERNAL_ACTIONS_AUTHORIZED:'false',PUSH_ALERTS_ENABLED:'true',
+  WEB_PUSH_VAPID_PUBLIC_KEY:signing.getPublicKey().toString('base64url'),
+  WEB_PUSH_VAPID_PRIVATE_KEY:signing.getPrivateKey().toString('base64url'),
+  WEB_PUSH_VAPID_SUBJECT:'mailto:info@fxmyride.ca',EMAIL_ALERTS_ENABLED:'false',SMS_ALERTS_ENABLED:'false'});
+ const requests=[];
+ globalThis.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,status:201};};
+ try{
+  const config={production:true,url:'https://fxmyride.ca'};
+  const context={db,user:owner,route:'admin-notifications',method:'POST',config,audit};
+  const settings=handleAdminNotificationsAPI({...context,method:'GET'});
+  assert.equal(settings.push_configured,true);
+  assert.equal(settings.email_configured,false);
+  assert.equal(settings.sms_configured,false);
+  const sub={action:'subscribe',endpoint:'https://web.push.apple.com/example-test-endpoint',
+   p256dh:client.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')};
+  assert.deepEqual(handleAdminNotificationsAPI({...context,data:sub}),{ok:true});
+  assert.equal(handleAdminNotificationsAPI({...context,method:'GET'}).subscribed_devices,1);
+  const sent=await handleAdminNotificationsAPI({...context,data:{action:'test',endpoint:sub.endpoint}});
+  assert.equal(sent.accepted,true);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].url,sub.endpoint);
+  assert.match(requests[0].options.headers.Authorization,/^vapid t=/);
+  assert.equal(requests[0].options.headers['Content-Encoding'],'aes128gcm');
+  await recordAdminNotification(db,config,{kind:'request',id:'test-request-id',name:'Private Person',phone:'5195550100',city:'Kitchener'});
+  await recordAdminNotification(db,config,{kind:'request',id:'test-request-id',name:'Private Person',phone:'5195550100',city:'Kitchener'});
+  assert.equal(requests.length,2,'One new request should trigger exactly one additional push');
+  const event=db.prepare('SELECT * FROM admin_notification_events WHERE record_id=?').get('test-request-id');
+  assert.equal(event.push_status,'accepted');
+  assert.equal(event.email_status,'not_configured');
+  assert.equal(event.sms_status,'not_configured');
+  assert.equal(JSON.stringify(event).includes('Private Person'),false);
+ }finally{
+  globalThis.fetch=originalFetch;
+  for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;
+ }
+}));
+test('Expired Apple subscriptions are removed and a failed test is not reported as delivered',async()=>fixture(async({db,owner,audit})=>{
+ const signing=createECDH('prime256v1');signing.generateKeys();
+ const client=createECDH('prime256v1');client.generateKeys();
+ const names=['EXTERNAL_ACTIONS_AUTHORIZED','PUSH_ALERTS_ENABLED','WEB_PUSH_VAPID_PUBLIC_KEY','WEB_PUSH_VAPID_PRIVATE_KEY','WEB_PUSH_VAPID_SUBJECT'];
+ const prev=Object.fromEntries(names.map(key=>[key,process.env[key]]));
+ const oldFetch=globalThis.fetch;
+ Object.assign(process.env,{EXTERNAL_ACTIONS_AUTHORIZED:'false',PUSH_ALERTS_ENABLED:'true',
+  WEB_PUSH_VAPID_PUBLIC_KEY:signing.getPublicKey().toString('base64url'),
+  WEB_PUSH_VAPID_PRIVATE_KEY:signing.getPrivateKey().toString('base64url'),
+  WEB_PUSH_VAPID_SUBJECT:'mailto:info@fxmyride.ca'});
+ globalThis.fetch=async()=>({ok:false,status:410});
+ try{
+  const ctx={db,user:owner,route:'admin-notifications',method:'POST',config:{production:true},audit};
+  const endpoint='https://web.push.apple.com/expired-test-endpoint';
+  handleAdminNotificationsAPI({...ctx,data:{action:'subscribe',endpoint,
+   p256dh:client.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url')}});
+  await assert.rejects(()=>handleAdminNotificationsAPI({...ctx,data:{action:'test',endpoint}}),{status:502});
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions').get().n,0);
+ }finally{
+  globalThis.fetch=oldFetch;
+  for(const [key,value] of Object.entries(prev))if(value===undefined)delete process.env[key];else process.env[key]=value;
+ }
+}));
