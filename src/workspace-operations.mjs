@@ -117,6 +117,36 @@ export function handleWorkspaceOperationsAPI({db,user,route,method,data={},query
  };
  if(method!=='POST')fail('Method not allowed.',405);
  requirePermission(user,'dispatch.manage');
+ if(data.action==='save_weekly_batch'){
+  const userId=String(data.user_id||''),days=data.days,notes=String(data.notes||'').trim();
+  const startDate=data.start_date||'1970-01-01',endDate=data.end_date||null;
+  if(!db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(userId))fail('Choose active staff.');
+  if(!validLocalDate(startDate)||(endDate&&(!validLocalDate(endDate)||endDate<startDate))||notes.length>500)
+   fail('Choose valid effective dates and notes.');
+  if(!Array.isArray(days)||days.length<1||days.length>7)fail('Select at least one weekday, up to seven.');
+  const seen=new Set(),rules=[];
+  for(const entry of days){
+   if(!entry||typeof entry!=='object'||Array.isArray(entry))fail('Choose valid weekday hours.');
+   const day=Number(entry.weekday),from=minuteValue(entry.start_time),until=minuteValue(entry.end_time);
+   if(!Number.isInteger(day)||day<0||day>6||seen.has(day)||!Number.isInteger(from)||!Number.isInteger(until)||until<=from)
+    fail('Each selected day needs unique, valid start and end times. Split overnight shifts into two days.');
+   seen.add(day);
+   const existing=db.prepare('SELECT * FROM staff_weekly_availability WHERE user_id=? AND weekday=?').all(userId,day);
+   if(existing.some(x=>from<x.end_minute&&until>x.start_minute&&(!x.end_date||x.end_date>=startDate)&&(!endDate||endDate>=x.start_date)))
+    fail('The technician already has overlapping recurring hours on '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][day]+'.',409);
+   rules.push({day,from,until,id:randomUUID()});
+  }
+  db.exec('SAVEPOINT weekly_batch');
+  try{
+   const insert=db.prepare('INSERT INTO staff_weekly_availability(id,user_id,weekday,start_minute,end_minute,start_date,end_date,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
+   for(const r of rules)insert.run(r.id,userId,r.day,r.from,r.until,startDate,endDate,notes,Date.now());
+   const future=db.prepare("SELECT b.start_at,b.end_at FROM job_assignments a JOIN work_orders w ON w.id=a.work_order_id JOIN bookings b ON b.id=w.booking_id WHERE a.user_id=? AND b.status='confirmed' AND b.start_at>=?").all(userId,Date.now());
+   for(const booking of future)if(!hasCoverage(db,userId,booking.start_at,booking.end_at))
+    fail('Reschedule confirmed future appointments before restricting recurring hours.',409);
+   db.exec('RELEASE weekly_batch');
+  }catch(error){db.exec('ROLLBACK TO weekly_batch; RELEASE weekly_batch');throw error;}
+  audit('availability.weekly_batch_saved',userId);return {ok:true,count:rules.length,ids:rules.map(r=>r.id)};
+ }
  if(data.action==='save_weekly'){
   const day=Number(data.weekday),from=minuteValue(data.start_time),until=minuteValue(data.end_time);
   const startDate=data.start_date||'1970-01-01',endDate=data.end_date||null,notes=String(data.notes||'').trim(),id=randomUUID();
