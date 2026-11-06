@@ -11,9 +11,9 @@ test('Batch 2 assets are connected and scripts parse',()=>{
  for(const src of [main,addon,manager,gallery])assert.doesNotThrow(()=>new Function(src));
  assert.match(pages,/\/admin-batch2\.css\?v=20261106-batch2/);
  assert.match(pages,/\/admin-batch2\.js\?v=20261106-batch2/);
- assert.match(pages,/\/admin\.js\?v=20261106-batch2/);
- assert.match(pages,/\/business-manager\.js\?v=20261106-batch2/);
- assert.match(pages,/\/business-controls-experience\.js\?v=20261106-batch2/);
+ assert.match(pages,/\/admin\.js\?v=20261106-batch3/);
+ assert.match(pages,/\/business-manager\.js\?v=20261106-batch3/);
+ assert.match(pages,/\/business-controls-experience\.js\?v=20261106-batch3/);
  assert.match(app,/['"]\/admin-batch2\.js['"]:\['admin-batch2\.js','application\/javascript'\]/);
  assert.match(app,/['"]\/admin-batch2\.css['"]:\['admin-batch2\.css','text\/css'\]/);
 });

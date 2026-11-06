@@ -1,7 +1,7 @@
 # FxMyRide admin UX redesign — three controlled batches
 
 **Branch:** `feature/phase4-9-platform-completion` (existing development branch only)
-**Status:** Batch 1 daily-work code integrated, awaiting browser acceptance. Batch 2 content/website code integrated as one reviewable change, awaiting CI and authenticated browser acceptance. Batch 3 not started. No production merge, deployment, business-data update, external send or payment.
+**Status:** Batch 1 source integrated and CI green (recurring availability follow-up remains). Batch 2 source integrated and CI green; owner accepted the Batch 2 screens. Batch 3 source integrated as a single development-branch change, pending CI and authenticated screen QA. No main merge, deployment, customer data change, live send, or payment.
 **Scope:** Every top-level admin navigation item (19/19) plus every Business Controls tool (17/17). The existing capabilities, permissions, records, service-day requests, financial evidence, and user workflows must be preserved.
 
 ## Design acceptance standards (apply to all three batches)
@@ -129,6 +129,29 @@
 | Privacy Requests | Customer → impact preview → record request → approval → apply; guarded irreversible actions. | Legal holds, financial preservation, audit and permissions intact. |
 | System Health | Clear status by current environment, latest errors and troubleshooting; no production-ready claim without checks. | Real diagnostics only; no fake green statuses. |
 
+### Batch 3 source integration (QA still required)
+
+- **Staff access:** Grouped permission matrix (select/clear per category); 15 example role presets for website, operations, customer service, review moderation and finance; counts and before-save review. Clear username validation. Role presets populate checkbox permissions, not an owner-grant mechanism. Server enforces permission ownership, record scope, and sensitive-action approval for elevated grants or staff reactivation/password resets; technician assigned-record restrictions are persisted.
+- **Activity:** Lightweight chronological latest-500 timeline with expandable technical details, secondary filters and consistent empty state. This is not an unlimited audit archive.
+- **Exports & backups:** Authorized entry points for portable JSON/CSV, time-limited secure exports and encrypted backup workflows. Portable exports are not restore-ready archives; offsite storage not presumed.
+- **My account:** Separate profile, password, authenticator setup/disable and session management. Fresh authenticator secrets and recovery codes displayed only in direct user flow; session invalidation and reauthentication remain enforced.
+- **Invoices & documents:** Customer name alongside invoice number for authorized lists and PDF actions, existing immutable snapshots and protected invoice corrections, credit notes, accounting locks and legal holds retained.
+- **Staff roles & invitations:** Built-in role templates remain uneditable, custom roles gain grouped permission checkboxes and a before-save confirmation. Manual one-time invitation link has a copy button, no-send warning and local-network reachability warning.
+- **Automation Centre:** Guided draft automation builder, explicit message-not-sent status, existing consent and retry controls retained. External delivery still disabled.
+- **Integration Centre:** Provider configuration/verification navigation; unverified credentials are not described as connected.
+- **Backups & Recovery:** Last verified archive summary and explicit restore-verification and offsite distinctions. Encrypted backup and legal hold safeguards retained.
+- **Secure Exports:** Clear Download export and optional Copy secure link with expiry, without logging/exporting tokens.
+- **Privacy Requests:** Guided preview/request/apply navigation and mandatory acknowledgement on irreversible anonymization, while server permissions, legal holds and financial evidence safeguards remain authoritative.
+- **System Health:** Current-environment-only status labels, diagnostics and accurate error log visibility.
+- **Design:** Consolidated red/charcoal tokens, responsive controls, readable phone cards, keyboard/focus styling and reduced-motion.
+
+### Outstanding tracked items (GitHub issue #14)
+- **Recurring technician weekly availability** remains a Batch 1 follow-up, not implemented by the Batch 3 security/content changes. It requires server-side conflict checking, timezone/DST rules and migration tests. One-off dated availability remains active; never claim recurring enforcement exists before server implementation and acceptance.
+- **Automatic invitation email sending** remains disabled. A verified mail adapter and public HTTPS origin must be separately configured, approved, tested and enabled before implementing any live external email.
+- **Invoice PDF filename:** existing backend already constructs customer + invoice number. Verify the real downloaded filename in browser before changing an immutable financial document flow.
+
+**Batch 3 acceptance is pending:** full test suite, security and Docker checks, staff privilege and scope matrix, mobile iPhone/Safari screens, fresh/expired invitation links, MFA enrollment/recovery/session revocation, blocked privacy actions, backup verification, failed external integration status and rollback review. Do not merge or deploy until accepted.
+
 **Batch 3 gate:** End-to-end regression across all 19 main pages plus 17 Business Controls, role matrix, responsive and keyboard acceptance, real CI green, deployment/rollback review. Owner approval required for any main merge or production rollout.
 
 ## Release discipline and checklists
@@ -145,5 +168,5 @@
 
 - **Batch 1:** 13 daily-work screens have targeted source-level UX improvements integrated together; automated checks and manual browser/role acceptance still determine whether the batch is approved.
 - **Batch 2:** source changes integrated in one batch commit; CI and browser/role QA required before acceptance.
-- **Batch 3:** not implemented.
+- **Batch 3:** all planned source-level administration and Business Controls improvements integrated as one development commit; CI and complete browser/role acceptance remain required.
 - **Production:** untouched.

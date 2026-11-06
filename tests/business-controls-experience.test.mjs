@@ -26,7 +26,7 @@ test('media library has secure real upload, gallery, usage, archive and protecte
  assert.match(growth,/reference_count:countRefs\.get\(item\.path\)/);
  assert.match(growth,/if \(data\.action === 'delete'\)/);
  assert.match(app,/business-controls-experience\.js/);
- assert.match(page,/business-controls-experience\.js\?v=20261106-batch2/);
+ assert.match(page,/business-controls-experience\.js\?v=20261106-batch3/);
 });
 test('manager keeps existing safeguards and adds guided previews without direct provider delivery',()=>{
  assert.match(manager,/lineItemEditor\(f\)/);
@@ -85,7 +85,7 @@ test('Blog and Media Library share one real thumbnail gallery with upload and in
  assert.match(css,/\.bm-media-dialog \.bm-gallery-grid/);
  assert.match(css,/\.blog-photo-panel/);
  assert.match(page,/business-controls-experience\.css\?v=20261105-event-pages/);
- assert.match(page,/admin\.js\?v=20261106-batch2/);
+ assert.match(page,/admin\.js\?v=20261106-batch3/);
 });
 test('gallery controls are permission-aware and images cannot be inserted from arbitrary paths',()=>{
  assert.match(experience,/if\(has\?\.\('media\.upload'\)\)title\.append\(uploadButton\)/);

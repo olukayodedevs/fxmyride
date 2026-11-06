@@ -297,9 +297,10 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
     return {retention, invoice: {...invoice, ...invoiceBalance(db, invoice)}, snapshot: db.prepare('SELECT invoice_number,snapshot_sha256,issued_at,issued_by,origin FROM financial_invoice_snapshots WHERE invoice_id=?').get(id) || null, holds: db.prepare('SELECT * FROM financial_legal_holds WHERE invoice_id=? ORDER BY created_at DESC').all(id), events: db.prepare('SELECT * FROM financial_document_events WHERE invoice_id=? ORDER BY created_at DESC LIMIT 500').all(id), credit_notes: db.prepare('SELECT * FROM financial_credit_notes WHERE invoice_id=? ORDER BY created_at DESC').all(id)};
    }
    return {retention, documents: db.prepare(`SELECT i.id,i.invoice_number,i.status,i.total_cents,i.created_at,i.issued_at,
-     s.snapshot_sha256,s.origin,c.created_at cache_created_at,c.expires_at cache_expires_at,
+     customer.name customer_name,s.snapshot_sha256,s.origin,c.created_at cache_created_at,c.expires_at cache_expires_at,
      (SELECT COUNT(*) FROM financial_legal_holds h WHERE h.invoice_id=i.id AND h.active=1) legal_holds
-     FROM invoices i LEFT JOIN financial_invoice_snapshots s ON s.invoice_id=i.id LEFT JOIN invoice_pdf_cache c ON c.invoice_id=i.id
+     FROM invoices i LEFT JOIN customers customer ON customer.id=i.customer_id
+     LEFT JOIN financial_invoice_snapshots s ON s.invoice_id=i.id LEFT JOIN invoice_pdf_cache c ON c.invoice_id=i.id
      ORDER BY i.created_at DESC LIMIT 2000`).all(), holds: db.prepare('SELECT * FROM financial_legal_holds ORDER BY created_at DESC LIMIT 500').all(), events: db.prepare('SELECT * FROM financial_document_events ORDER BY created_at DESC LIMIT 500').all()};
   }
   if (method !== 'POST') fail('Method not allowed.', 405);

@@ -150,9 +150,83 @@
   f.innerHTML='<label class="bm-field">Role to edit<select name="id"><option value="">Create a new role</option>'+custom.map(r=>'<option value="'+E(r.id)+'">'+E(r.name)+'</option>').join('')+'</select></label><label class="bm-field">Role name<input name="name" maxlength="100" required></label><fieldset><legend>Allowed permissions</legend>'+Object.keys(permissions).map(p=>'<label class="bm-check"><input type="checkbox" name="permission" value="'+E(p)+'"> '+E(pretty(p))+'</label>').join('')+'</fieldset>'+approvals().map(field).join('')+'<div class="bm-actions"><button class="btn" type="submit">Save role</button><button class="btn outline" type="reset">Cancel changes</button></div><p role="status" aria-live="polite"></p>';
   const select=f.elements.id;select.onchange=()=>{const role=custom.find(r=>r.id===select.value);f.elements.name.value=role?.name||'';f.querySelectorAll('[name=permission]').forEach(c=>c.checked=!!role?.permissions.includes(c.value));};
   f.onsubmit=async e=>{e.preventDefault();const status=f.querySelector('[role=status]'),button=f.querySelector('[type=submit]'),role=custom.find(r=>r.id===select.value);button.disabled=true;try{await context.api('admin/roles',{id:role?.id,name:f.elements.name.value,permissions:[...f.querySelectorAll('[name=permission]:checked')].map(c=>c.value),...(role?{version:role.version}:{}),approval_password:f.elements.approval_password.value,approval_code:f.elements.approval_code.value},'POST');status.textContent='Role saved. Reloading…';await show('staff',{force:true,scroll:false});}catch(error){status.textContent=error.message;status.setAttribute('role','alert');}finally{button.disabled=false;}};
+  // Build permission groups without changing the authoritatively saved permission list.
+  const fieldset=f.querySelector('fieldset');
+  const labels=[...fieldset.querySelectorAll(':scope > label.bm-check')];
+  const groups=[
+   ['Customer & scheduling',['leads.','bookings.']],
+   ['Jobs, finance & inventory',['dispatch.','finance.','inventory.','reports.']],
+   ['Communications',['communications.']],
+   ['Website & reviews',['posts.','media.','reviews.','services.','settings.']],
+   ['Events & growth',['events.','growth.']],
+   ['Administration & security',['users.','roles.','audit.','data.','backups.','documents.','privacy.','integrations.','system.']]
+  ];
+  const wrapper=document.createElement('div');wrapper.className='bm-role-groups';
+  for(const [title,prefixes] of groups){
+   const members=labels.filter(label=>prefixes.some(prefix=>label.querySelector('input')?.value.startsWith(prefix)));
+   if(!members.length)continue;
+   const details=document.createElement('details');details.className='bm-role-group';
+   const summary=document.createElement('summary');summary.textContent=title;details.append(summary);
+   const toolbar=document.createElement('div');toolbar.className='bm-role-select-buttons';
+   const count=document.createElement('span');count.className='bm-role-selected';count.textContent='0 selected';
+   toolbar.append(count);
+   const updateCount=()=>{count.textContent=members.filter(label=>label.querySelector('input')?.checked).length+' of '+members.length+' selected';};
+   for(const [caption,value] of [['Select all',true],['Clear all',false]]){
+    const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent=caption;
+    button.onclick=()=>{members.forEach(label=>{label.querySelector('input').checked=value;});f.dispatchEvent(new Event('input',{bubbles:true}));updateCount();refreshRoleSummary();};
+    toolbar.append(button);
+   }
+   details.append(toolbar,...members);
+   for(const label of members)label.querySelector('input')?.addEventListener('change',()=>{updateCount();refreshRoleSummary();});
+   wrapper.append(details);updateCount();
+  }
+  fieldset.append(wrapper);
+  const preset=document.createElement('label');preset.className='bm-field';preset.textContent='Start from an existing built-in role';
+  const selectPreset=document.createElement('select');selectPreset.innerHTML='<option value="">Custom selection — no preset</option>'+
+   roles.filter(role=>role.builtin&&role.assignable).map(role=>'<option value="'+E(role.id)+'">'+E(role.name)+'</option>').join('');
+  preset.append(selectPreset);
+  const summary=document.createElement('p');summary.className='bm-role-summary';summary.setAttribute('role','status');
+  const refreshRoleSummary=()=>{const chosen=[...f.querySelectorAll('[name=permission]:checked')];summary.textContent=chosen.length+' permissions selected. '+(selectPreset.value?'Preset is a starting point; adjust as needed.':'Review each category before saving.');};
+  selectPreset.onchange=()=>{
+   const role=roles.find(item=>item.id===selectPreset.value);
+   if(!role)return;
+   f.querySelectorAll('[name=permission]').forEach(input=>{input.checked=role.permissions.includes(input.value);});
+   f.dispatchEvent(new Event('input',{bubbles:true}));
+   wrapper.querySelectorAll('.bm-role-group').forEach(group=>{
+    const values=[...group.querySelectorAll('input[type=checkbox]')];group.querySelector('.bm-role-selected').textContent=values.filter(x=>x.checked).length+' of '+values.length+' selected';
+   });
+   refreshRoleSummary();
+  };
+  fieldset.before(preset);fieldset.after(summary);
+  f.elements.id.addEventListener('change',()=>{selectPreset.value='';refreshRoleSummary();});
+  const originalSubmit=f.onsubmit;
+  f.onsubmit=e=>{
+   const count=f.querySelectorAll('[name=permission]:checked').length;
+   if(!window.confirm('Save this custom role with '+count+' permissions? Changes to an existing role can revoke affected staff sessions.')){e.preventDefault();return;}
+   return originalSubmit(e);
+  };
+  refreshRoleSummary();
   section.append(f);return section;
  }
- function outputLink(result,feedback){const path=result.path||('/staff-invitation/'+result.token);const link=document.createElement('a');link.href=path;link.textContent=new URL(path,location.origin).href;feedback.textContent='Link created. No message was sent. Copy it before leaving: ';feedback.append(link);}
+ function outputLink(result,feedback){
+  const path=result.path||('/staff-invitation/'+result.token),linkUrl=new URL(path,location.origin);
+  const link=document.createElement('a');link.href=path;link.textContent='Open one-time link';link.target='_blank';link.rel='noopener noreferrer';
+  const copy=document.createElement('button');copy.type='button';copy.className='btn outline';copy.textContent='Copy invitation / review link';
+  const notice=document.createElement('p');notice.className='bm-inline-note';notice.textContent='Link created, but no email or SMS was sent. This one-time link is private: share only with the intended recipient.';
+  if(/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(linkUrl.hostname))
+   notice.textContent+=' This link uses a local network address and will not be accessible to people outside that network.';
+  copy.onclick=async()=>{
+   try{
+    if(!navigator.clipboard?.writeText)throw Error('Clipboard not available here.');
+    await navigator.clipboard.writeText(linkUrl.href);
+    notice.textContent='Secure link copied. Share only with the intended recipient. No message was sent.';
+   }catch{
+    const field=document.createElement('input');field.readOnly=true;field.value=linkUrl.href;field.setAttribute('aria-label','Copy one-time link manually');
+    feedback.append(field);field.select();notice.textContent='Copy the selected link manually. No message was sent.';
+   }
+  };
+  feedback.replaceChildren(notice,link,copy);
+ }
  async function preferences(host,data,api,has){host.replaceChildren();const note=document.createElement('p');note.textContent=data.notice||'Each setting shows whether it changes operations or is a saved default.';host.append(note);for(const [group,values] of Object.entries(data.preferences)){const defs=data.definitions[group],section=card(pretty(group));const fields=Object.entries(values).map(([name,value])=>{const d=defs[name];return F(name,d.label+(d.enforcement==='enforced'?' · Active rule':' · Saved default'),d.type==='number'?'number':d.type==='boolean'?'boolean':d.pattern==='time'?'time':d.pattern==='email'?'email':'text',d.choices?.map(v=>[v,typeof v==='boolean'?(v?'Yes':'No'):v]),value);});if(group==='security')fields.push(...approvals());const f=document.createElement('form');f.className='bm-form';f.innerHTML=fields.map(field).join('')+(has('settings.edit')?'<div class="bm-actions"><button class="btn">Save '+E(pretty(group))+'</button><button type="reset" class="btn outline">Cancel changes</button></div>':'')+'<p role="status" class="bm-feedback"></p>';section.append(f);
    const operational=Object.entries(defs).filter(([,definition])=>definition.effect);
    if(operational.length){const help=document.createElement('div');help.className='bm-settings-explainer';for(const [key,def] of operational){const row=document.createElement('p');row.textContent=def.label+': '+def.effect;help.append(row);}section.insertBefore(help,f);}
@@ -289,8 +363,8 @@
   const dataRoute=name==='staff'?'roles':name==='analytics'?'analytics'+(window.FxBusinessWidgets?.analyticsQuery.value||''):name;const d=await api(dataRoute);
   const append=(...nodes)=>host.append(...nodes);
   if(name==='documents'){
-   notice(d.retention.finalized_policy);append(table('Invoice documents',d.documents,[['Number',r=>r.invoice_number||r.id.slice(0,8)],['State','status'],['Total',r=>money(r.total_cents)],['Issued',r=>date(r.issued_at)],['Legal holds','legal_holds']]));
-   const docs=options(d.documents.map(r=>({...r,name:r.invoice_number||r.id})));
+   notice(d.retention.finalized_policy);append(table('Invoice documents',d.documents,[['Invoice / customer',r=>(r.customer_name?r.customer_name+' · ':'')+(r.invoice_number||r.id.slice(0,8))],['State','status'],['Total',r=>money(r.total_cents)],['Issued',r=>date(r.issued_at)],['Legal holds','legal_holds']]));
+   const docs=options(d.documents.map(r=>({...r,name:(r.customer_name?r.customer_name+' · ':'')+(r.invoice_number||r.id)})));
    append(form('Issue an invoice','finance',[F('id','Invoice','text',docs)],v=>({action:'invoice_issue',...v}),'finance.approve'),form('Credit note — record only','finance',[F('invoice_id','Invoice','text',docs),F('amount_cents','Credit amount (CAD)','money'),F('reason','Reason','textarea')],v=>({action:'credit_note',...v,idempotency_key:browserUUID()}),'finance.approve'),form('Place a legal hold','documents',[F('invoice_id','Invoice','text',docs),F('reason','Reason','textarea')],v=>({action:'legal_hold',...v}),'documents.hold'));
    const finance=context.has('finance.view')?await api('finance'):{credit_notes:[],period_locks:[]};
    if(context.has('finance.view'))append(table('Credit notes',finance.credit_notes,[['Number','number'],['Invoice','invoice_id'],['Amount',r=>money(r.total_cents)],['Created',r=>date(r.created_at)]]));
@@ -300,7 +374,7 @@
     append(form('Unlock an accounting month','finance',[F('period','Accounting month (YYYY-MM)','text',finance.period_locks.map(r=>[r.period,r.period])),F('reason','Reason','textarea'),...approvals()],v=>({action:'period_unlock',...v}),'finance.approve'));
    }
    append(table('Locked accounting months',finance.period_locks,[['Month','period'],['Reason','reason'],['Locked',r=>date(r.locked_at)]]));
-   const links=card('PDF downloads');for(const r of d.documents){const a=document.createElement('a');a.className='btn outline';a.href='/api/admin/invoice-pdf?id='+encodeURIComponent(r.id)+'&download=1';a.textContent='Invoice '+(r.invoice_number||r.id.slice(0,8));links.append(a);}if(context.has('finance.view'))for(const r of finance.credit_notes){const a=document.createElement('a');a.className='btn outline';a.href='/api/admin/credit-note-pdf?id='+encodeURIComponent(r.id)+'&download=1';a.textContent='Credit '+r.number;links.append(a);}append(links,table('Document activity',d.events,[['Action','action'],['Invoice','invoice_id'],['Time',r=>date(r.created_at)]]));return;
+   const links=card('PDF downloads');for(const r of d.documents){const a=document.createElement('a');a.className='btn outline';a.href='/api/admin/invoice-pdf?id='+encodeURIComponent(r.id)+'&download=1';a.textContent='PDF · '+(r.customer_name?r.customer_name+' · ':'')+(r.invoice_number||r.id.slice(0,8));a.setAttribute('download','');links.append(a);}if(context.has('finance.view'))for(const r of finance.credit_notes){const a=document.createElement('a');a.className='btn outline';a.href='/api/admin/credit-note-pdf?id='+encodeURIComponent(r.id)+'&download=1';a.textContent='Credit '+r.number;links.append(a);}if(!d.documents.length)links.append(document.createTextNode('No invoices are available for PDF download.'));append(links,table('Document activity',d.events,[['Action','action'],['Invoice','invoice_id'],['Time',r=>date(r.created_at)]]));return;
   }
   if(name==='catalogue'){
    window.FxBusinessWidgets?.catalogue?.(d,{host,has:context.has});notice(d.public_pricing_mode);if(!window.FxBusinessWidgets?.catalogue)append(table('Services',d.services,[['Name','name'],['Category','category'],['Active',r=>r.active?'Yes':'No']]));const services=options(d.services);
@@ -357,11 +431,12 @@
    append(form('Update a resident request',name,[F('id','Resident request','text',residents),F('status','Status','text',['accepted','checked_in','completed','no_show','cancelled','waitlisted'])],v=>({action:'registration_status',...v}),'events.manage'),form('Create draft work order',name,[F('id','Resident request','text',residents)],v=>({action:'convert',...v}),'events.convert'),form('Schedule accepted resident',name,[F('id','Resident request','text',residents),F('start_at','Start','datetime-local'),F('end_at','End','datetime-local')],v=>({action:'schedule',...v}),'bookings.manage'));return;
   }
   if(name==='backups'){
-   const configured=!!d.encryption?.configured,verified=(d.history||[]).filter(r=>r.status==='verified'&&!r.deleted_at),held=(d.history||[]).filter(r=>!r.deleted_at);
+   const configured=!!d.encryption?.configured,verified=(d.history||[]).filter(r=>r.status==='verified'&&!r.deleted_at),held=(d.history||[]).filter(r=>!r.deleted_at);const lastVerified=verified.slice().sort((a,b)=>b.created_at-a.created_at)[0];
    const hero=document.createElement('section');hero.className='bm-feature-hero';
    hero.innerHTML='<p class="bm-feature-eyebrow">Data protection</p><h2>Backups & recovery</h2><p>Protect business records with encrypted archives, recovery checks and retention. Backups remain on this server unless separate offsite storage is configured.</p>';append(hero);
    const stats=document.createElement('div');stats.className='bm-stat-grid';
    const items=[
+    ['Last verified archive',lastVerified?date(lastVerified.verified_at||lastVerified.created_at):'None recorded',lastVerified?'Verified archive recorded in this environment. Restore verification is a separate check.':'Create and verify an encrypted backup before relying on a recovery point.',lastVerified?'good':'warn'],
     ['Encryption key',configured?'Ready':'Action required',configured?'AES-256-GCM encryption key is configured.':'Set BACKUP_ENCRYPTION_KEY on the development server first.',configured?'good':'warn'],
     ['Backup scheduler',d.scheduler?.state==='running'?'Running':d.scheduler?.state==='ready'?'Ready':d.scheduler?.state==='blocked_missing_key'?'Blocked · missing key':'Disabled',d.scheduler?.next_due_at&&configured?'Next due '+date(d.scheduler.next_due_at):'Only runs while the app is online.',d.scheduler?.state==='running'?'good':'neutral'],
     ['Offsite protection',d.offsite?.state==='configured'?'Configured':'Not configured',d.offsite?.state==='configured'?'Offsite storage is available.':'No automatic external backup storage is set up.','warn']
@@ -389,8 +464,28 @@
    return;
   }
   if(name==='exports'){
-   append(form('Prepare a private export',name,[F('module','Records','text',d.modules.map(r=>[r.id,pretty(r.id)])),F('ttl_seconds','Download link expires after','number',[[900,'15 minutes'],[1800,'30 minutes'],[3600,'1 hour']],900)],v=>({modules:[v.module],ttl_seconds:v.ttl_seconds}),'data.export',(r,status)=>{const a=document.createElement('a');a.href='/api/admin/exports?action=download&id='+encodeURIComponent(r.id)+'&token='+encodeURIComponent(r.token);a.textContent='Download export';a.download='fxmyride-export.json';status.replaceChildren(a);}),table('Recent exports',d.history,[['Created',r=>date(r.created_at)],['Expires',r=>date(r.expires_at)],['Downloaded',r=>date(r.downloaded_at)]]));return;
+   notice('Select the data, set an expiry, then prepare a secure download. An export is not an encrypted restore-ready backup.');
+   append(form('Prepare a private export',name,[
+    F('module','Records to export','text',d.modules.map(r=>[r.id,pretty(r.id)])),
+    F('ttl_seconds','Download link expires after','number',[[900,'15 minutes'],[1800,'30 minutes'],[3600,'1 hour']],900)
+   ],v=>({modules:[v.module],ttl_seconds:v.ttl_seconds}),'data.export',(r,status)=>{
+    const url='/api/admin/exports?action=download&id='+encodeURIComponent(r.id)+'&token='+encodeURIComponent(r.token);
+    const download=document.createElement('a');download.href=url;download.className='btn';download.download='fxmyride-secure-export.json';download.textContent='Download export';
+    const row=document.createElement('div');row.className='bm-secure-export-ready';
+    const heading=document.createElement('strong');heading.textContent='Export ready';
+    const expiry=document.createElement('p');expiry.textContent='Expires '+date(r.expires_at)+'. This one-time access URL is private and is valid only while signed in with the same account.';
+    const copy=document.createElement('button');copy.type='button';copy.className='btn outline';copy.textContent='Copy secure link';
+    const feedback=document.createElement('p');feedback.setAttribute('role','status');
+    copy.onclick=async()=>{
+     const full=new URL(url,location.origin).href;
+     try{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(full);feedback.textContent='Secure link copied. Keep it private.';}
+     catch{const input=document.createElement('input');input.readOnly=true;input.value=full;input.setAttribute('aria-label','Copy secure export link');row.append(input);input.select();feedback.textContent='Select and copy the link manually.';}
+    };
+    row.append(heading,expiry,download,copy,feedback);status.replaceChildren(row);
+   }),table('Recent exports',d.history,[['Created',r=>date(r.created_at)],['Expires',r=>date(r.expires_at)],['Downloaded',r=>r.downloaded_at?date(r.downloaded_at):'Not downloaded']]));
+   return;
   }
+  
   if(name==='privacy'){
    notice(d.scope);let customerList=[];if(context.has('leads.view'))try{const crm=await api('crm');customerList=options((crm.customers||[]).map(c=>({...c,name:c.name+' · '+(c.email||c.phone||'Customer')})));}catch{}
    append(form('Preview privacy impact',name,[F('customer_id','Customer to review','text',customerList.length?customerList:undefined)],v=>({action:'preview',...v}),'privacy.manage',(result,status)=>{const effects=Object.entries(result.affected||{}).map(([k,v])=>pretty(k)+': '+v).join(' · ');status.textContent=(result.blocked?'Blocked by an active job or legal hold. ':'No current blocking records. ')+effects+'. Financial evidence and audit history are retained.';}));append(table('Privacy requests',d.requests,[['Customer','customer_id'],['Kind','kind'],['State','status'],['Created',r=>date(r.created_at)]]));
@@ -542,7 +637,7 @@
   }
   if(name==='system-health'){
    window.FxBusinessWidgets?.system?.(d,{host});
-   const hero=document.createElement('section');hero.className='bm-feature-hero';hero.innerHTML='<p class="bm-feature-eyebrow">Operations</p><h2>System health</h2><p>Diagnostics for the environment you are currently using. A healthy development database does not prove the live website has passed production checks.</p>';append(hero);
+   const hero=document.createElement('section');hero.className='bm-feature-hero';hero.innerHTML='<p class="bm-feature-eyebrow">Current environment only</p><h2>System health</h2><p>These are observations from this particular server and database. A healthy development database does not prove the live website has passed production checks. A green status here does not certify overall availability.</p>';append(hero);
    const stats=document.createElement('div');stats.className='bm-stat-grid';
    const errorCount=(d.errors_last_24h||[]).reduce((n,r)=>n+Number(r.count||0),0);
    const items=[
