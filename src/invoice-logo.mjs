@@ -6,19 +6,20 @@ import {readFileSync} from 'node:fs';
 const svg=readFileSync(new URL('../public/logo-black.svg',import.meta.url),'utf8');
 const attr=(tag,key)=>tag.match(new RegExp('(?:\\s|<)'+key+'="([^"]*)"'))?.[1]||'';
 const rgb=hex=>{const clean=hex.replace('#','');if(!/^[0-9a-f]{6}$/i.test(clean))return null;return [0,2,4].map(n=>(parseInt(clean.slice(n,n+2),16)/255).toFixed(3)).join(' ');};
-const words=d=>String(d||'').match(/[MLCZmlcz]|[-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][-+]?\\d+)?/g)||[];
+const numbers=source=>String(source).match(/[-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][-+]?\\d+)?/g)?.map(Number)||[];
 function pathOps(data){
- const t=words(data),out=[];let i=0,command='';
- const number=()=>{const item=Number(t[i++]);if(!Number.isFinite(item))throw Error('Invalid logo path');return item;};
- while(i<t.length){
-  if(/^[MLCZ]$/i.test(t[i]))command=t[i++].toUpperCase();
-  if(command==='Z'){out.push('h');command='';continue;}
-  if(command==='M'){out.push(number()+' '+number()+' m');command='L';continue;}
-  if(command==='L'){out.push(number()+' '+number()+' l');continue;}
-  if(command==='C'){out.push([number(),number(),number(),number(),number(),number()].join(' ')+' c');continue;}
-  throw Error('Unsupported SVG path command');
+ const segments=String(data||'').match(/[MLCZ][^MLCZ]*/gi)||[],out=[];
+ for(const segment of segments){
+  const op=segment[0].toUpperCase(),values=numbers(segment.slice(1));
+  if(op==='Z'){out.push('h');continue;}
+  const size=op==='C'?6:2;
+  if(values.length%size!==0)throw Error('Invalid brand logo SVG path');
+  for(let j=0;j<values.length;j+=size){
+   const command=op==='M'?(j===0?'m':'l'):op==='L'?'l':'c';
+   out.push(values.slice(j,j+size).join(' ')+' '+command);
+  }
  }
- return out.join('\n');
+ return out.join('\\n');
 }
 function shape(tag){
  if(tag.startsWith('<path'))return pathOps(attr(tag,'d'));
