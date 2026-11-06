@@ -19,12 +19,13 @@ if(city.length>100)throw Error('City or town is too long.');
 const aliases={'Tire services':'Tire','Oil changes':'Oil Change','Battery assistance':'Battery'};
 const service=aliases[d.service]||d.service;
 if(!['Tire','Oil Change','Battery'].includes(service))throw Error('Choose a service.');
-if(d.consent!==true)throw Error('Please agree to the enquiry and callback consent.');
 if(d.website)throw Error('Unable to submit.');
 if(typeof d.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(d.id))throw Error('Refresh the page and try again.');
 return {id:d.id,name,phone,email,service,city};
 }
-export function validatePartialLead(d){return validateContact(d);}
+// Incomplete enquiries may only be saved if a client explicitly opts in.
+// The public two-step form no longer collects or submits abandoned enquiries.
+export function validatePartialLead(d){if(d?.consent!==true)throw Error('Please agree before saving an unfinished enquiry.');return validateContact(d);}
 export const validateDraftLead=validatePartialLead;
 export function validateLead(d){
 const contact=validateContact(d),service=contact.service;
