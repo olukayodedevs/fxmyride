@@ -108,7 +108,7 @@ async function deliver(db, row, data) {
 export async function notifyNewLead(db, lead) {
   const rows = db.prepare("SELECT p.endpoint, p.subscription FROM push_subscriptions p JOIN users u ON p.user_id=u.id WHERE u.is_owner=1 AND u.active=1").all();
   if (!rows.length) return;
-  const data = { title: 'New FxMyRide quote request', body: `${lead.service} request in ${lead.city || 'your service area'}. Tap to view.`, url: '/admin', tag: 'fxmyride-' + lead.id };
+  const data = { title: 'New FxMyRide quote request', body: `${lead.service} request in ${lead.city || 'your service area'}. Tap to view.`, url: '/admin?lead=' + encodeURIComponent(lead.id), tag: 'fxmyride-' + lead.id };
   await Promise.allSettled(rows.map(row => deliver(db, row, data)));
 }
 
