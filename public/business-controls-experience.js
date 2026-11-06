@@ -48,9 +48,9 @@
   // Explanation remains available on demand, but no promotional heading or paragraph
   // appears ahead of the task controls on any Business Controls subpage.
   const introduction=document.createElement('details');introduction.className='bm-experience-intro bm-help-disclosure';
-  const summary=document.createElement('summary');summary.textContent='About this tool';
+  const helpToggle=document.createElement('summary');helpToggle.textContent='About this tool';
   const explanation=document.createElement('p');explanation.textContent=definition[1];
-  introduction.append(summary,explanation);
+  introduction.append(helpToggle,explanation);
   host.append(introduction);
   // Event Operations owns its own five separate pages; never move those forms into one long Advanced section.
   if(name==='event-operations')return;
