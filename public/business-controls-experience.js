@@ -45,10 +45,13 @@
   if(!definition||!host?.isConnected)return;
   host.querySelector('.bm-experience-intro')?.remove();
   const previous=host.querySelector('.bm-advanced-section');if(previous){for(const card of [...previous.querySelector('.bm-advanced-content')?.children||[]])host.append(card);previous.remove();}
-  const heading=host.querySelector(':scope > .bm-selected-heading');
-  const introduction=document.createElement('div');introduction.className='bm-experience-intro';
-  introduction.innerHTML='<strong>'+escape(definition[0])+'</strong><p>'+escape(definition[1])+'</p>';
-  if(heading)heading.after(introduction);else host.prepend(introduction);
+  // Explanation remains available on demand, but no promotional heading or paragraph
+  // appears ahead of the task controls on any Business Controls subpage.
+  const introduction=document.createElement('details');introduction.className='bm-experience-intro bm-help-disclosure';
+  const summary=document.createElement('summary');summary.textContent='About this tool';
+  const explanation=document.createElement('p');explanation.textContent=definition[1];
+  introduction.append(summary,explanation);
+  host.append(introduction);
   // Event Operations owns its own five separate pages; never move those forms into one long Advanced section.
   if(name==='event-operations')return;
   const cards=[...host.children].filter(x=>x.classList?.contains('bm-card')||x.classList?.contains('panel')&&x.querySelector('h2,h3'));
