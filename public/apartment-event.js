@@ -23,7 +23,7 @@
   try{
    if(!id)id=requestId();
    const d=Object.fromEntries(new FormData(form));
-   d.id=id;d.consent=form.elements.namedItem('consent').checked;d.slug=root.dataset.slug;
+   d.id=id;d.slug=root.dataset.slug;
    const response=await fetch('/api/apartment-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
    const result=await response.json();
    if(!response.ok)throw Error(result.error||'Unable to submit your request.');
