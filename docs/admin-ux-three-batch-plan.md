@@ -1,0 +1,128 @@
+# FxMyRide admin UX redesign — three controlled batches
+
+**Branch:** `feature/phase4-9-platform-completion` (existing development branch only)
+**Status:** Batch 1 in progress. Batches 2 and 3 not started. No production merge, deployment, business-data update, external send or payment.
+**Scope:** Every top-level admin navigation item (19/19) plus every Business Controls tool (17/17). The existing capabilities, permissions, records, service-day requests, financial evidence, and user workflows must be preserved.
+
+## Design acceptance standards (apply to all three batches)
+
+1. **One obvious primary action.** List/overview first; editing in a focused drawer, modal, or bounded workspace. Large multi-step forms only for genuinely multi-step or sensitive actions.
+2. **Preserve functionality.** Keep server APIs, role checks, per-record access, version checks, revision history, audit logging, financial safeguards and live-action prohibitions. Do not reclassify an enquiry as a confirmed booking.
+3. **Reduce cognitive load.** Standard pages show a search, status control and one primary CTA; secondary filters live under Filters. Avoid a universal filter strip on top of dedicated filters.
+4. **Unsaved data protection.** Form and rich-text edits warn on leaving, if not saved; Save/Cancel have predictable outcomes. After failures, keep entered values, focus the first error, and report clearly what happened.
+5. **Action integrity.** Archive differs from irreversible delete. Financial, privacy and permission changes show impact/confirmation and require current authorization. Every action reports its real result; draft is not sent; configuration is not connection.
+6. **Visual system.** Charcoal, white and light neutral surfaces; FxMyRide red for the main interactive accent. Semantic success, warning and error colors only for actual statuses. Maintain WCAG-friendly contrast, consistent borders, type scale, spacing, shadows and 44px minimum touch targets.
+7. **Responsive and accessible.** Desktop: sidebar and focused content. Tablet: compact navigation. Mobile: tappable records/agenda rather than compressed data grids. All drawers, dialogs and tabs support keyboard operation, Escape, discernible labels, focus restoration and reduced motion.
+8. **Navigation.** Shared destinations may have contextual shortcuts but only one authoritative editor for each kind of data. Preserve search/filter/scroll state when returning to a list.
+9. **Real data, no decoration.** Avoid fake KPIs, placeholder statuses, invented dates and superficial charts. Use empty states with one next action. Show loading, no-permission and retry states.
+10. **Acceptance per page.** Validate owner and restricted staff, empty and populated data, long names, many rows, invalid forms, network failures, keyboard controls, 360px/390px/768px/1024px/1440px viewports and exact workflow safety.
+
+## Batch 1 — Daily operations, navigation and edit safety
+
+**Goal:** Fast daily use without losing edits. A user can open, find, understand and act on jobs, requests and schedules without wandering between unrelated screens.
+
+### Top-level menu (9/19)
+
+| Page | Changes | Completion checks |
+| --- | --- | --- |
+| Overview | Make Overview the landing page; prioritize action-needed requests, today's jobs, unassigned jobs and outstanding invoices. Keep secondary KPIs below; provide record links. | Accurate KPIs; no fake “live” claims; each primary card navigates correctly. |
+| Service requests | Preserve Active/Archived/Trash, follow-up and bulk safety; use row-open details and one main follow-up action; move Archive/Delete to secondary actions. | Data and entered follow-up survive navigation; protect purge and linked jobs; accessible details. |
+| Jobs | Keep stage/counts and filters; add a job-first detail panel for status, technician, checklist, schedule and billing rather than always redirecting through Customers. | Correct job/customer linkage, no lost edits, no direct-confirmation of enquiries. |
+| Job calendar | Make all desktop events and mobile agenda entries keyboard/tap actionable; provide accessible edit details, job selector, week/day/agenda modes and simple schedule/block flows. | Timezone and overlap prevention intact; event buttons open the selected record; mobile interaction verified. |
+| Customers | Keep full CRM capabilities and the six-part advanced workflow; make basic profile edits and Add vehicle independent actions; preserve request conversion and billing. | No duplicate customer creation; no unsolicited invoicing; history and vehicles remain linked. |
+| Dispatch | Prioritize Unassigned/Assigned/In progress; enable contextual assign/reassign from a job rather than a detached form. | Technician conflict/permissions and assignments preserved, readable mobile queue. |
+| Inventory | Retain stock catalogue and usage audit; use a product drawer for adjustment, usage, reorder and history. | No negative inventory, intact stock allocation, permission-aware actions. |
+| Communications | Separate Compose, Templates, Drafts/history, Settings and automation; a message draft flow is Customer → Message → Review. | Draft saves do not send; consent and invoice linking remain enforced; no duplicate drafts. |
+| Reports | Differentiate from Overview; date-range summaries, trends and focused views without repeated dashboard content. | Filters and KPI periods match, invoices/receipts not misrepresented as profit. |
+
+### Business Controls tools (4/17)
+
+| Tool | Changes | Completion checks |
+| --- | --- | --- |
+| Appointments & Events | Preserve five-tab event workspace; connect selected resident to draft-job and scheduling steps with prefilled context. | Requests are never automatically confirmed; capacity and waitlist intact. |
+| Jobs & Checklists | Keep progress meter and required flags; add selectable reusable checklists for frequent services without replacing mandatory tasks automatically. | Required tasks gate completion according to backend checks. |
+| Technicians & Availability | Calendar/day tap opens prefilled availability editor; group hours, time off and overrides. | Staff/timezone/overlap rules intact. |
+| Business Analytics | Shared reporting period, understandable headline KPIs and optional details instead of raw tables by default. | Financial classifications remain precise; restricted staff only see permitted figures. |
+
+### Shared work delivered so far (still pending acceptance)
+
+- Overview moved to initial navigation position.
+- General admin form/rich-text unsaved-edit warning added to sidebar/search/logout and browser unload; apartment form has an explicit edited-state hook.
+- Existing apartment event field values are captured before adding/removing a service day; added blank dates instead of fixed sample dates; removal confirmation and save validation added.
+- Desktop calendar events and mobile agenda items now open edit forms directly, with focus and touch styling.
+- Large table explorer no longer stacks on top of specialized pages; small tables remain simple.
+- Regression tests added for these changes; cache-version references updated. UI/browser regression and complete Batch 1 review still required.
+
+**Batch 1 gate:** Node 24 syntax + full tests + development browser walkthrough for all 13 owned screens; fix errors before calling the batch complete. No production release.
+
+## Batch 2 — Website, content and simplified navigation
+
+**Goal:** Everyday website editing should feel like an easy publishing and content workspace, not a wall of business configuration forms.
+
+### Top-level menu (6/19)
+
+| Page | Changes | Completion checks |
+| --- | --- | --- |
+| Business controls | Preserve 17 specialist tools and Operations/Management group; simplify navigation, breadcrumbs and search; stop competing editors across sections. | All 17 tools reachable according to permissions; no hidden critical actions. |
+| Blog | Writing-first editor with clear title/body/cover, preview and Save draft; SEO/publish/revisions in secondary panels; confirmation on publish. | Autosave and revisions remain recoverable, media insertion preserves cursor and content, scheduled publishing stays correct. |
+| Reviews | One genuine-feedback inbox with Pending/Published/Requests; inline moderation and public responses with safeguards. | Verified/consent rules enforced; no sample review published as genuine. |
+| Services & prices | Service cards and per-service editor; show draft vs publicly published prices; avoid one long page of package fields. | Effective-date, package mapping, tax and pricing APIs remain correct. |
+| Settings | Group contact, branding, homepage, buttons, service areas; distinct Save for each; preview without accidental publication. | No changes to private .env secrets or server-only settings. |
+| Apartment events | Compact service-day list and details drawer; sections for dates/pricing/capacity/resident page; protect edits and removal. | Existing URLs and resident links preserved; conflicts and deadlines checked. |
+
+### Business Controls tools (5/17)
+
+| Tool | Changes | Completion checks |
+| --- | --- | --- |
+| Services & Pricing | Unified service catalogue and detail editor; clear previous/current/effective pricing and explicit website publish action. | No accidental public price changes. |
+| Reviews & Responses | Shared moderation data and response editor with review kept in view. | Permissions and genuine/consent checks remain server-enforced. |
+| Settings Centre | Clear active rule vs saved default distinction; task-based groups; advanced configuration collapsed. | “Recommended values” is preview-only until saved. |
+| Media Library | Preserve visual thumbnail gallery, upload, search, alt, usage, archive/restore and protected delete; add focused image inspector, clearer progress and linked usage records. | Images cannot be deleted while referenced; Blog integration and valid file types work. |
+| Editorial Calendar | Actionable article cards, workflow filters and revision/autosave compare/recover into draft. | Never overwrite a published article automatically. |
+
+**Batch 2 gate:** Browser acceptance in content-rich and empty libraries, image upload/references and writer/publisher roles; no main merge.
+
+## Batch 3 — Administration, security, financial operations and final polish
+
+**Goal:** Advanced actions stay powerful but clearly separated from day-to-day work; sensitive actions become understandable, deliberate, audited processes.
+
+### Top-level menu (4/19)
+
+| Page | Changes | Completion checks |
+| --- | --- | --- |
+| Staff access | Role presets + permission summary + custom-permission details; sensitive changes reviewed before Save. | Owner access preserved, session revocation and assigned-record restrictions intact. |
+| Activity | Simple chronological feed, optional advanced filters, individual record detail. | No misleading “full audit” claim; latest 500 limitation and permission gate explicit. |
+| Exports & backups | Unify export and protected backup access; distinguish JSON/CSV export from restore-ready encrypted archive. | Keys remain private; offsite and restore claims honest. |
+| My account | Separate Profile, Password, Two-step verification and Sessions; guided authenticator/recovery-code setup. | Existing password, MFA and session security preserved; recovery codes revealed only as intended. |
+
+### Business Controls tools (8/17)
+
+| Tool | Changes | Completion checks |
+| --- | --- | --- |
+| Invoices & Documents | Invoice list + PDF actions; guided correction/credit/period lock with financial review and approval. | Immutable evidence, idempotency, tax totals and holds preserved. |
+| Staff Roles & Invitations | Staff directory and role presets; guided unsent invite, status and revocation; permission comparison. | Invitation links never auto-email, roles scoped correctly. |
+| Automation Centre | Draft-only rule builder: trigger, conditions, template, approval, preview; concise run history and retry states. | Never send live SMS/email or execute payments without separate authorization. |
+| Integration Centre | Provider-by-provider status, requirements and setup instructions; advanced gateway settings tucked away. | Credential presence not mislabeled “connected”; no secrets exposed. |
+| Backups & Recovery | Last verified backup and restore checks; safe Create backup primary action, recovery isolated and clearly labeled. | Encrypted backup verified; offsite status not overstated. |
+| Secure Exports | Choose data → expiry → prepare/download; clear expiration. | Authenticated short-lived tokens, permitted records only. |
+| Privacy Requests | Customer → impact preview → record request → approval → apply; guarded irreversible actions. | Legal holds, financial preservation, audit and permissions intact. |
+| System Health | Clear status by current environment, latest errors and troubleshooting; no production-ready claim without checks. | Real diagnostics only; no fake green statuses. |
+
+**Batch 3 gate:** End-to-end regression across all 19 main pages plus 17 Business Controls, role matrix, responsive and keyboard acceptance, real CI green, deployment/rollback review. Owner approval required for any main merge or production rollout.
+
+## Release discipline and checklists
+
+- Each batch stays on the existing feature branch; keep PR #13 draft until all acceptance conditions pass.
+- Use additive code/UI changes; do not change or migrate production records. Preserve original code history and reversible commits.
+- Keep all external email/SMS, payment and provider actions off unless separately configured, tested and approved.
+- Before each batch is accepted: `npm test`, `node --check public/admin.js`, `node --check public/business-manager.js`, relevant security checks, automated flow tests, and browser manual verification.
+- Browser matrix: 360px, 390px, 768px, 1024px, 1440px; owner + restricted role; no-data, many-data, invalid input, permission denied and network errors.
+- Review actual text labels, font contrast, focus restoration, Escape behavior, loading/saving/empty/error states, dialog scroll and page-position restoration individually.
+- Do not advance to production even if tests pass; QA and owner approval are independent release gates.
+
+## Status register
+
+- **Batch 1:** partial code checkpoint published on the development branch; awaiting all-workflows implementation and CI/browser acceptance.
+- **Batch 2:** not implemented.
+- **Batch 3:** not implemented.
+- **Production:** untouched.
