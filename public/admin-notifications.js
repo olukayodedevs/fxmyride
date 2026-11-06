@@ -29,7 +29,7 @@
    if(tab()!=='account'||!root.querySelector('#fx3-account'))return;
    const section=el('section','panel fx-final-notifications');section.id='fx-final-notifications';
    section.append(el('h3','','Phone, email and SMS alerts'),
-    el('p','fx-notify-help','Get an iPhone alert when a customer completes a quote request. Phone push stays subscribed while the web app is closed or you are signed out; opening private details may require signing in again.'),
+    el('p','fx-notify-help','Get an iPhone alert when a customer completes a quote request. Phone push remains subscribed while the app is closed, offline or signed out; delivery requires connectivity and iOS permission. opening private details may require signing in again.'),
     el('p','fx-notify-help','On iPhone (iOS 16.4+): open your HTTPS FxMyRide admin website in Safari, tap Share → Add to Home Screen, enable Open as Web App if offered, then launch the FxMyRide icon and sign in. Push cannot be enabled in a normal browser tab.'));
    const channel=el('div','fx-notify-channels');
    channel.append(el('span','',settings.push_configured?'Phone push: configured':'Phone push: setup required'),
