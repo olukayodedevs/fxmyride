@@ -328,7 +328,7 @@
  const addSectionHeader=(host,name)=>{
   const meta=toolMeta[name];if(!meta)return;
   const heading=document.createElement('header');heading.className='bm-selected-heading';
-  heading.innerHTML='<span class="bm-selected-icon">'+icon(meta[1])+'</span><span><span class="bm-selected-kicker">Business Controls</span><h2>'+E(meta[0])+'</h2></span>';
+  heading.innerHTML='<span class="bm-selected-icon">'+icon(meta[1])+'</span><h2>'+E(meta[0])+'</h2>';
   host.prepend(heading);
  };
  let navigating=false,pendingTool=null;
