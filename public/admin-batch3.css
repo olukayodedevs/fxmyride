@@ -1,0 +1,177 @@
+/* FxMyRide Batch 3 — accessible administration, permissions and secure workflow affordances. */
+.admin-app{--fx3-red:#b72532;--fx3-ink:#1e2d40;--fx3-muted:#5e6e81;--fx3-line:#dce3eb}
+.admin-app .fx3-main-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 16px}
+.admin-app .fx3-main-head h2,.admin-app .fx3-main-head h3{margin:0 0 8px;color:var(--fx3-ink)}
+.admin-app .fx3-main-head p{margin:0;line-height:1.5;color:var(--fx3-muted);max-width:720px}
+.admin-app .fx3-main-head .btn{min-height:44px}
+.admin-app #staff.editor{max-width:920px!important}
+.admin-app #staff .fx3-field-help{margin:-8px 0 13px;font-size:.82rem;line-height:1.5;color:var(--fx3-muted)}
+.admin-app #staff :is(select,input[type=text],input[type=password]){min-height:44px}
+.admin-app .fx3-permissions{border:1px solid var(--fx3-line);border-radius:13px;padding:13px}
+.admin-app .fx3-permissions>p{font-size:.83rem;color:var(--fx3-muted)}
+.admin-app .fx3-permission-summary{font-size:.83rem;font-weight:780;color:#374c64;margin:12px 0}
+.admin-app .fx3-permission-group{background:#fff!important;border:1px solid var(--fx3-line)!important;border-radius:11px!important;margin:11px 0!important;padding:10px 14px!important}
+.admin-app .fx3-permission-group legend{font-weight:800;padding:0 5px}
+.admin-app .fx3-permission-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.admin-app .fx3-permission-controls span{margin-right:auto;color:var(--fx3-muted);font-size:.77rem;font-weight:750}
+.admin-app .fx3-permission-controls button{font-size:.78rem;min-height:40px;padding:9px 12px}
+.admin-app .fx3-permission-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px}
+.admin-app .fx3-permission-items label{font-size:.84rem;line-height:1.45;overflow-wrap:anywhere}
+.admin-app .fx3-permission-review{border:1px solid #cfdbe8;background:#f5f8fc;border-radius:11px;padding:14px;margin:16px 0}
+.admin-app .fx3-permission-review h4{margin:0 0 7px;font-size:.95rem}
+.admin-app .fx3-permission-review p{font-size:.81rem;color:#43566b;line-height:1.65;margin:0}
+.admin-app .fx3-sensitive{border:1px solid var(--fx3-line);border-radius:11px;padding:14px;margin:15px 0}
+.admin-app .fx3-sensitive summary{cursor:pointer;font-weight:760;color:var(--fx3-ink)}
+.admin-app .fx3-sensitive p{font-size:.81rem;color:var(--fx3-muted)}
+.admin-app .fx3-error,.admin-app .fx3-flow-error{color:#ad2131;font-weight:740;font-size:.85rem;line-height:1.5}
+.admin-app .audit-filter-details{padding:14px 18px;margin:14px 0;border-radius:13px}
+.admin-app .audit-filter-details summary{cursor:pointer;font-size:.88rem;font-weight:800;padding:7px 0}
+.admin-app .audit-filter-details .audit-filters{padding-top:14px}
+.admin-app .fx3-audit-timeline{list-style:none;padding:0;margin:14px 0;display:grid;gap:9px}
+.admin-app .fx3-audit-timeline li{background:#fff;border:1px solid var(--fx3-line);border-left:3px solid #bf3440;border-radius:12px;padding:15px 17px;min-width:0}
+.admin-app .fx3-audit-event{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.admin-app .fx3-audit-event strong{color:var(--fx3-ink);font-size:.91rem}
+.admin-app .fx3-audit-event span{color:var(--fx3-muted);font-size:.75rem}
+.admin-app .fx3-audit-timeline li>p{font-size:.78rem;color:var(--fx3-muted);margin:7px 0}
+.admin-app .fx3-audit-timeline details{margin-top:8px;font-size:.77rem;color:#42556d}
+.admin-app .fx3-audit-timeline summary{cursor:pointer}
+.admin-app .fx3-audit-timeline dl{display:grid;grid-template-columns:minmax(70px,110px) minmax(0,1fr);gap:7px;overflow-wrap:anywhere}
+.admin-app .fx3-audit-timeline dt{font-weight:760}
+.admin-app .fx3-audit-timeline dd{margin:0}
+.admin-app .fx3-action-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.admin-app .fx3-action-cards .panel{min-width:0;margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.admin-app .fx3-action-cards .panel h3{margin:0;color:var(--fx3-ink)}
+.admin-app .fx3-action-cards .panel p{font-size:.83rem;line-height:1.5;color:var(--fx3-muted);margin:0}
+.admin-app .fx3-action-cards a,.admin-app .fx3-action-cards button{min-height:44px;max-width:100%}
+.admin-app .fx3-account-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px;border-bottom:1px solid var(--fx3-line);padding-bottom:10px}
+.admin-app .fx3-account-tab{font:inherit;font-size:.83rem;font-weight:770;border:1px solid var(--fx3-line);background:#fff;color:#3b4c63;min-height:44px;border-radius:9px;padding:10px 14px;cursor:pointer}
+.admin-app .fx3-account-tab[aria-pressed=true]{border-color:var(--fx3-red);background:var(--fx3-red);color:#fff}
+.admin-app .fx3-account-content>.panel,.admin-app .fx3-account-content>.fx3-account-form{max-width:710px}
+.admin-app .fx3-account-content .panel,.admin-app .fx3-account-form{border:1px solid var(--fx3-line);background:#fff;border-radius:14px;padding:18px}
+.admin-app .fx3-account-content .panel h3,.admin-app .fx3-account-form h3{font-size:1.08rem;margin:0 0 10px;color:var(--fx3-ink)}
+.admin-app .fx3-account-form{display:grid;gap:13px}
+.admin-app .fx3-account-form label{display:grid;gap:6px;font-size:.83rem;font-weight:740;color:var(--fx3-ink)}
+.admin-app .fx3-account-form input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #bdc9d6;border-radius:9px;min-height:44px;background:white;color:#1e2d40}
+.admin-app .fx3-account-form button{min-height:44px;justify-self:start}
+.admin-app .fx3-account-status{font-size:.84rem;line-height:1.55;color:#325f50;font-weight:730}
+.admin-app .fx3-account-status[role=alert]{color:#a72433}
+.admin-app .fx3-enroll,.admin-app .fx3-codes{border:1px solid var(--fx3-line);border-radius:12px;padding:15px;margin-top:14px}
+.admin-app :is(.fx3-enroll,.fx3-codes)[hidden]{display:none!important}
+.admin-app :is(.fx3-secret,.fx3-recovery-codes){font-size:.87rem;background:#f1f4f8;color:#1f2f42;padding:14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.admin-app .fx3-session-list{display:grid;gap:8px;margin:15px 0}
+.admin-app .fx3-session-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #e8edf2;padding:11px 0}
+.admin-app .fx3-session-row span{font-size:.82rem;color:#43556c;line-height:1.5}
+.admin-app .fx3-session-row button{min-height:42px;flex:0 0 auto}
+.admin-app .fx3-business-guide{display:flex;gap:9px;flex-wrap:wrap;padding:13px 0 15px;margin-bottom:10px;border-bottom:1px solid var(--fx3-line)}
+.admin-app .fx3-business-guide button{font-size:.79rem;min-height:43px;border-radius:10px}
+.admin-app .fx3-no-send,.admin-app .fx3-warning-text{background:#fff9ed;color:#704e23;border:1px solid #f0ddb8;border-radius:10px;padding:11px 13px;font-size:.83rem;line-height:1.5}
+.admin-app .fx3-no-send{margin:0 0 12px}
+.admin-app .fx3-flow-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.admin-app .fx3-flow-indicator{font-size:.78rem;background:#f3f5f8;border:1px solid #dde4ec;border-radius:8px;padding:10px 12px;color:#52647d}
+.admin-app .fx3-flow-step{display:grid;gap:13px}
+.admin-app .fx3-flow-step[hidden]{display:none!important}
+.admin-app .fx3-flow-step h4{font-size:.98rem;margin:0}
+.admin-app .fx3-flow-actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
+.admin-app .fx3-flow-actions button{min-height:44px}
+.admin-app .fx3-sensitive-confirm{display:flex!important;align-items:flex-start!important;gap:9px!important;padding:11px;border:1px solid #efc67d;background:#fff8e9;border-radius:9px;font-size:.83rem!important;line-height:1.5}
+.admin-app .fx3-sensitive-confirm input{flex:0 0 auto;width:18px;min-height:18px;height:18px;margin:3px 0 0}
+.admin-app .bm-role-groups{display:grid;gap:10px}
+.admin-app .bm-role-group{border:1px solid var(--fx3-line);border-radius:10px;background:#fff;padding:12px}
+.admin-app .bm-role-group summary{font-size:.87rem;font-weight:760;cursor:pointer;padding:3px 0}
+.admin-app .bm-role-select-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:11px 0}
+.admin-app .bm-role-selected{font-size:.77rem;color:var(--fx3-muted);margin-right:auto}
+.admin-app .bm-role-select-buttons button{min-height:39px;font-size:.75rem;padding:7px 10px}
+.admin-app .bm-role-summary{font-size:.82rem;color:#445970;line-height:1.5}
+.admin-app .bm-secure-export-ready{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid #b5d7c6;background:#f5faf7;border-radius:12px;padding:15px;margin-top:12px}
+.admin-app .bm-secure-export-ready strong,.admin-app .bm-secure-export-ready p{width:100%;margin:0}
+.admin-app .bm-secure-export-ready p{font-size:.8rem;line-height:1.5;color:#415e50}
+.admin-app .bm-secure-export-ready a,.admin-app .bm-secure-export-ready button{min-height:44px}
+.admin-app .bm-secure-export-ready input{max-width:100%}
+.admin-app .bm-secure-export-ready p[role=status]{color:#317a55}
+.admin-app :is(.fx3-account-tab,.fx3-business-guide button,.fx3-role-select-buttons button,.fx3-permission-controls button,.fx3-session-row button):focus-visible{outline:3px solid var(--fx3-red);outline-offset:2px}
+@media(max-width:760px){
+ .admin-app .fx3-permission-items{grid-template-columns:1fr}
+ .admin-app .fx3-action-cards{grid-template-columns:1fr}
+ .admin-app .fx3-account-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ .admin-app .fx3-account-tab{flex:0 0 auto;white-space:nowrap}
+ .admin-app .fx3-session-row{align-items:flex-start;flex-direction:column}
+ .admin-app .fx3-business-guide{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ .admin-app .fx3-business-guide button{flex:0 0 auto;white-space:nowrap}
+ .admin-app .fx3-permission-controls span{width:100%}
+}
+@media(max-width:400px){
+ .admin-app .fx3-main-head .btn,.admin-app .fx3-action-cards a,.admin-app .fx3-action-cards button{width:100%}
+ .admin-app .fx3-permission-controls button{flex:1 1 auto}
+ .admin-app .fx3-audit-event{display:grid;gap:4px}
+ .admin-app .bm-secure-export-ready a,.admin-app .bm-secure-export-ready button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .admin-app :is(.fx3-account-tab,.fx3-business-guide button,.fx3-session-row button){transition:none!important;scroll-behavior:auto!important}
+}
+/* Owner/Administrator authority and composable job-role presets. */
+.admin-app .fx3-role-presets,.admin-app .bm-role-presets{border:1px solid #dce3eb;border-radius:12px;padding:15px;margin:14px 0}
+.admin-app .fx3-role-presets legend,.admin-app .bm-role-presets legend{font-size:1rem;font-weight:800;color:#1e2d40;padding:0 5px}
+.admin-app .fx3-presets-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:6px 12px;margin:10px 0}
+.admin-app .fx3-presets-list label,.admin-app .bm-role-presets label{display:flex!important;align-items:flex-start;gap:10px;padding:10px;border-radius:9px;border:1px solid #e2e7ee;background:white;font-size:.83rem;line-height:1.45;min-height:44px;box-sizing:border-box}
+.admin-app .fx3-presets-list label:has(input:checked),.admin-app .bm-role-presets label:has(input:checked){border-color:#b72532;background:#fff7f8}
+.admin-app .fx3-presets-list input,.admin-app .bm-role-presets input{width:20px;height:20px;min-width:20px;flex:0 0 auto;margin:0;accent-color:#b72532}
+.admin-app .fx3-presets-list label:has(input:disabled){color:#758092;background:#f5f6f8}
+.admin-app .fx3-role-presets .fx3-field-help,.admin-app .bm-role-presets p{font-size:.82rem;line-height:1.5;color:#596a80;margin:5px 0 13px}
+.admin-app .fx3-ownership-transfer{margin-top:20px;border:1px solid #debf8c;background:#fffdf8;display:grid;gap:12px;max-width:900px}
+.admin-app .fx3-ownership-transfer h3{margin:0;font-size:1.05rem}
+.admin-app .fx3-ownership-transfer>p{margin:0;color:#5d5260;line-height:1.55;font-size:.84rem}
+.admin-app .fx3-ownership-transfer form{display:grid;gap:12px;max-width:650px;padding:13px 0}
+.admin-app .fx3-ownership-transfer label{display:grid;gap:6px;color:#293849;font-size:.84rem;font-weight:740}
+.admin-app .fx3-ownership-transfer :is(input,select){width:100%;max-width:100%;box-sizing:border-box;min-height:44px;border:1px solid #c9d3de;border-radius:10px;padding:10px 12px;background:white;color:#253247;font:inherit}
+.admin-app .fx3-ownership-transfer button{min-height:44px;justify-self:start}
+.admin-app .fx3-ownership-transfer form+form{border-top:1px solid #e6d7c1;margin-top:9px}
+.admin-app :is(.fx3-ownership-transfer,.fx3-role-presets,.bm-role-presets) :is(button,input,select):focus-visible{outline:3px solid #b72532;outline-offset:2px}
+@media(max-width:570px){
+ .admin-app .fx3-presets-list{grid-template-columns:1fr}
+ .admin-app .fx3-ownership-transfer{padding:14px}
+ .admin-app .fx3-ownership-transfer button{width:100%}
+}
+
+/* Compact, individually collapsible staff permissions for phone and desktop. */
+.admin-app .fx3-picker-intro{margin:14px 0 10px;color:#4a5d74;font-size:.84rem;line-height:1.55}
+.admin-app details.fx3-access-disclosure{
+ display:block;min-width:0;box-sizing:border-box;padding:0;margin:12px 0;
+ background:#fff;border:1px solid #dbe3ec;border-radius:13px;overflow:hidden
+}
+.admin-app details.fx3-access-disclosure>summary{
+ list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+ padding:14px 16px;min-height:54px;box-sizing:border-box;color:#1e2d40;
+ font-size:.95rem;font-weight:790;background:#fafbfd;line-height:1.4
+}
+.admin-app details.fx3-access-disclosure>summary::-webkit-details-marker{display:none}
+.admin-app details.fx3-access-disclosure>summary::after{
+ content:'⌄';font-size:1.5rem;font-weight:500;margin-left:2px;line-height:1;
+ transition:transform .15s ease
+}
+.admin-app details.fx3-access-disclosure[open]>summary::after{transform:rotate(180deg)}
+.admin-app details.fx3-access-disclosure[open]>summary{border-bottom:1px solid #e6eaf0;background:#fff}
+.admin-app .fx3-access-disclosure .fx3-disclosure-count{
+ color:#596a7f;font-size:.72rem;font-weight:700;margin-left:auto;
+ background:#eff3f8;padding:5px 8px;border-radius:7px;white-space:nowrap
+}
+.admin-app .fx3-access-disclosure-body{padding:12px 14px 16px;min-width:0;box-sizing:border-box}
+.admin-app .fx3-access-disclosure-body>.fx3-field-help{margin:0 0 13px}
+.admin-app .fx3-access-disclosure .fx3-presets-list{margin:12px 0}
+.admin-app .fx3-access-disclosure .fx3-permission-group{margin:10px 0!important}
+.admin-app .fx3-access-disclosure .fx3-switch-editor{min-height:44px;margin-top:12px}
+.admin-app .fx3-access-disclosure>summary:focus-visible,.admin-app .fx3-switch-editor:focus-visible{outline:3px solid #b72532;outline-offset:-3px}
+@media(max-width:570px){
+ .admin-app details.fx3-access-disclosure>summary{padding:12px 13px;gap:7px;min-height:52px}
+ .admin-app .fx3-access-disclosure .fx3-disclosure-count{font-size:.7rem}
+ .admin-app .fx3-access-disclosure-body{padding:10px 12px 15px}
+ .admin-app .fx3-access-disclosure .fx3-switch-editor{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .admin-app details.fx3-access-disclosure>summary::after{transition:none}
+}
+
+/* Sensitive account actions are collapsed until deliberately opened. */
+.fx3-security-disclosure{max-width:100%;margin:12px 0;border:1px solid #d8dee7;border-radius:10px;background:#fafbfc}
+.fx3-security-disclosure>summary{cursor:pointer;font-weight:650;font-size:.83rem;color:#475569;padding:12px 15px;min-height:44px;box-sizing:border-box}
+.fx3-security-disclosure>summary:focus-visible{outline:3px solid #b72532;outline-offset:3px}
+.fx3-security-disclosure>.fx3-ownership-transfer{margin:0;border:0;border-top:1px solid #e4e8ee;box-shadow:none}
