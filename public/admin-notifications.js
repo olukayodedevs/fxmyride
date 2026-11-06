@@ -28,7 +28,9 @@
    const settings=await api();
    if(tab()!=='account'||!root.querySelector('#fx3-account'))return;
    const section=el('section','panel fx-final-notifications');section.id='fx-final-notifications';
-   section.append(el('h3','','Phone, email and SMS alerts'),el('p','fx-notify-help','New customer and service-request alerts. Phone push subscriptions stay active while you are offline or signed out; for privacy, opening customer details may require signing in again.'));
+   section.append(el('h3','','Phone, email and SMS alerts'),
+    el('p','fx-notify-help','Get an iPhone alert when a customer completes a quote request. Phone push stays subscribed while the web app is closed or you are signed out; opening private details may require signing in again.'),
+    el('p','fx-notify-help','On iPhone (iOS 16.4+): open your HTTPS FxMyRide admin website in Safari, tap Share → Add to Home Screen, enable Open as Web App if offered, then launch the FxMyRide icon and sign in. Push cannot be enabled in a normal browser tab.'));
    const channel=el('div','fx-notify-channels');
    channel.append(el('span','',settings.push_configured?'Phone push: configured':'Phone push: setup required'),
     el('span','',settings.email_configured?'Detailed email: configured':'Detailed email: setup required'),
@@ -36,8 +38,10 @@
    section.append(channel);
    const status=el('p','fx-notify-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
    const buttons=el('div','fx-notify-actions');
-   const enable=el('button','btn','Enable push on this device'),disable=el('button','btn outline','Disable this device');
-   enable.type=disable.type='button';buttons.append(enable,disable);
+   const enable=el('button','btn','Enable push on this iPhone'),
+         test=el('button','btn outline','Send test notification'),
+         disable=el('button','btn outline','Disable this device');
+   enable.type=test.type=disable.type='button';buttons.append(enable,test,disable);
    section.append(buttons,status);
    const history=el('div','fx-notify-history');
    if(Array.isArray(settings.records)&&settings.records.length){
@@ -49,14 +53,14 @@
     }
     history.append(list);section.append(history);
    }
-   const local=!secure();
+   const local=!secure(),ios=/iPhone|iPad|iPod/.test(navigator.userAgent),notInstalled=ios&&!standalone();
    if(local){
     status.textContent='Phone push requires HTTPS and a supported installed web app. A local address such as 192.168.x.x:3000 cannot register push notifications on an iPhone.';
     enable.disabled=true;
    }else if(!settings.push_configured){
     status.textContent='Push is not yet enabled on this server. The Owner must configure VAPID keys and explicitly enable alerts on the HTTPS website.';
     enable.disabled=true;
-   }else if(!standalone()&&/iPhone|iPad|iPod/.test(navigator.userAgent)){
+   }else if(notInstalled){
     status.textContent='On iPhone, first add the HTTPS website to the Home Screen, then open it from its Home Screen icon to enable notifications.';
    }else status.textContent='Notifications must be explicitly enabled on this device. No customer personal details appear on the lock screen.';
    let current;
@@ -66,7 +70,9 @@
      current=await registration?.pushManager.getSubscription();
     }catch{}
    }
-   enable.disabled=!!current||!settings.push_configured||local;
+   enable.disabled=!settings.push_configured||local||notInstalled;
+   if(current)enable.textContent='Reconnect this iPhone';
+   test.disabled=!current||!settings.push_configured||local||notInstalled;
    disable.disabled=!current;
    enable.onclick=async()=>{
     enable.disabled=true;status.textContent='Requesting device notification permission…';
@@ -79,19 +85,29 @@
      const sub=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64urlToBytes(settings.vapid_public_key)});
      const json=sub.toJSON();
      await api({action:'subscribe',endpoint:sub.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth});
-     current=sub;status.textContent='Push enabled for this device. It will work while the app is closed or you are signed out, unless you disable it or revoke notification permission.';
-     disable.disabled=false;
+     current=sub;status.textContent='Push enabled on this iPhone. Tap Send test notification to verify Apple delivery.';
+     enable.textContent='Reconnect this iPhone';enable.disabled=false;disable.disabled=false;test.disabled=false;
     }catch(error){
      status.textContent=error.message||'Could not enable push on this device.';
      enable.disabled=false;
     }
+   };
+   test.onclick=async()=>{
+    test.disabled=true;status.textContent='Sending a test to Apple Push…';
+    try{
+     const sub=current||await(await navigator.serviceWorker.getRegistration('/admin'))?.pushManager.getSubscription();
+     if(!sub)throw Error('Enable notifications on this iPhone first.');
+     const result=await api({action:'test',endpoint:sub.endpoint});
+     status.textContent=result.notice||'Apple accepted the test. Check your iPhone notifications.';
+    }catch(error){status.textContent=error.message||'Could not send a test notification.';}
+    finally{test.disabled=false;}
    };
    disable.onclick=async()=>{
     disable.disabled=true;
     try{
      const sub=current||await(await navigator.serviceWorker.getRegistration('/admin'))?.pushManager.getSubscription();
      if(sub){await api({action:'unsubscribe',endpoint:sub.endpoint});await sub.unsubscribe();}
-     current=null;status.textContent='Notifications disabled for this device.';enable.disabled=false;
+     current=null;status.textContent='Notifications disabled for this device.';enable.textContent='Enable push on this iPhone';enable.disabled=false;test.disabled=true;
     }catch(error){status.textContent=error.message||'Could not remove device subscription.';disable.disabled=false;}
    };
    anchor.after(section);mounted=section;
