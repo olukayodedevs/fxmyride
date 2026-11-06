@@ -14,14 +14,14 @@ const pages=file('src/pages.mjs'),app=file('src/app.mjs'),backend=file('src/gove
 
 test('Batch 3 scripts parse and new client assets are actually delivered',()=>{
  for(const js of [admin,addon,manager,experience])assert.doesNotThrow(()=>new Function(js));
- for(const name of ['/admin-batch3.js?v=20261106-batch3','/admin-batch3.css?v=20261106-batch3','/admin.js?v=20261106-batch3','/business-manager.js?v=20261106-batch3','/business-controls-experience.js?v=20261106-batch3'])assert.ok(pages.includes(name),name);
+ for(const name of ['/admin-batch3.js?v=20261106-batch3','/admin-batch3.css?v=20261106-batch3-roles','/admin.js?v=20261106-batch3-roles','/business-manager.js?v=20261106-batch3-roles','/business-controls-experience.js?v=20261106-batch3'])assert.ok(pages.includes(name),name);
  assert.ok(app.includes("'/admin-batch3.js':['admin-batch3.js','application/javascript']"));
  assert.ok(app.includes("'/admin-batch3.css':['admin-batch3.css','text/css']"));
 });
 test('Staff roles and main staff access keep every permission visible and controlled',()=>{
  for(const preset of ['Blogger','Blog publisher','Review moderator','Customer support','Technician','Inventory clerk','Event coordinator','Finance viewer','Finance manager','Reports viewer','Operations manager'])assert.ok(admin.includes(preset),preset);
  for(const term of ['Select all','Clear all','Username must be 3–50 lowercase','fx3-staff-review'])assert.ok(admin.includes(term),term);
- for(const term of ['bm-role-groups','Built-in roles are read-only','Start from an existing built-in role'])assert.ok(manager.includes(term),term);
+ for(const term of ['bm-role-groups','Built-in roles are read-only','Combine existing job role presets'])assert.ok(manager.includes(term),term);
  assert.ok(backend.includes("assertSensitiveAction(db,user,data,'staff.privileged_change')"));
  assert.ok(backend.includes('record_scope=excluded.record_scope'));
  assert.ok(backend.includes('if(old)ensureCanManage(user,old)'));

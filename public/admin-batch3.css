@@ -108,3 +108,26 @@
 @media(prefers-reduced-motion:reduce){
  .admin-app :is(.fx3-account-tab,.fx3-business-guide button,.fx3-session-row button){transition:none!important;scroll-behavior:auto!important}
 }
+/* Owner/Administrator authority and composable job-role presets. */
+.admin-app .fx3-role-presets,.admin-app .bm-role-presets{border:1px solid #dce3eb;border-radius:12px;padding:15px;margin:14px 0}
+.admin-app .fx3-role-presets legend,.admin-app .bm-role-presets legend{font-size:1rem;font-weight:800;color:#1e2d40;padding:0 5px}
+.admin-app .fx3-presets-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:6px 12px;margin:10px 0}
+.admin-app .fx3-presets-list label,.admin-app .bm-role-presets label{display:flex!important;align-items:flex-start;gap:10px;padding:10px;border-radius:9px;border:1px solid #e2e7ee;background:white;font-size:.83rem;line-height:1.45;min-height:44px;box-sizing:border-box}
+.admin-app .fx3-presets-list label:has(input:checked),.admin-app .bm-role-presets label:has(input:checked){border-color:#b72532;background:#fff7f8}
+.admin-app .fx3-presets-list input,.admin-app .bm-role-presets input{width:20px;height:20px;min-width:20px;flex:0 0 auto;margin:0;accent-color:#b72532}
+.admin-app .fx3-presets-list label:has(input:disabled){color:#758092;background:#f5f6f8}
+.admin-app .fx3-role-presets .fx3-field-help,.admin-app .bm-role-presets p{font-size:.82rem;line-height:1.5;color:#596a80;margin:5px 0 13px}
+.admin-app .fx3-ownership-transfer{margin-top:20px;border:1px solid #debf8c;background:#fffdf8;display:grid;gap:12px;max-width:900px}
+.admin-app .fx3-ownership-transfer h3{margin:0;font-size:1.05rem}
+.admin-app .fx3-ownership-transfer>p{margin:0;color:#5d5260;line-height:1.55;font-size:.84rem}
+.admin-app .fx3-ownership-transfer form{display:grid;gap:12px;max-width:650px;padding:13px 0}
+.admin-app .fx3-ownership-transfer label{display:grid;gap:6px;color:#293849;font-size:.84rem;font-weight:740}
+.admin-app .fx3-ownership-transfer :is(input,select){width:100%;max-width:100%;box-sizing:border-box;min-height:44px;border:1px solid #c9d3de;border-radius:10px;padding:10px 12px;background:white;color:#253247;font:inherit}
+.admin-app .fx3-ownership-transfer button{min-height:44px;justify-self:start}
+.admin-app .fx3-ownership-transfer form+form{border-top:1px solid #e6d7c1;margin-top:9px}
+.admin-app :is(.fx3-ownership-transfer,.fx3-role-presets,.bm-role-presets) :is(button,input,select):focus-visible{outline:3px solid #b72532;outline-offset:2px}
+@media(max-width:570px){
+ .admin-app .fx3-presets-list{grid-template-columns:1fr}
+ .admin-app .fx3-ownership-transfer{padding:14px}
+ .admin-app .fx3-ownership-transfer button{width:100%}
+}

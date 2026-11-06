@@ -1,5 +1,5 @@
 import {randomBytes,randomUUID} from 'node:crypto';
-import {PERMISSIONS,can,permissionList,publicUser,requirePermission} from './permissions.mjs';
+import {PERMISSIONS,can,permissionList,publicUser,requirePermission,ADMINISTRATOR_PERMISSIONS,NON_DELEGABLE_ADMIN_PERMISSIONS,OWNER_ONLY_PERMISSIONS} from './permissions.mjs';
 import {digest,hashPassword,verifyPassword,verifySecondFactor} from './security.mjs';
 import {settings as publicSettings} from './settings.mjs';
 
@@ -40,6 +40,7 @@ export function settingsCatalogue(db){return {preferences:readBusinessPreference
 
 export const ROLE_TEMPLATES={
  owner:{name:'Owner',assignable:false,permissions:Object.keys(PERMISSIONS)},
+ administrator:{name:'Administrator',permissions:ADMINISTRATOR_PERMISSIONS},
  manager:{name:'Manager',permissions:Object.keys(PERMISSIONS).filter(p=>!['roles.manage','settings.edit','backups.restore','privacy.manage','data.export','finance.approve','documents.hold','integrations.manage'].includes(p))},
  technician:{name:'Technician',record_scope:'assigned',permissions:['leads.view','dispatch.view','inventory.view','events.view','events.checkin']},
  finance:{name:'Finance',permissions:['finance.view','finance.manage','finance.approve','documents.view','documents.manage','reports.view']},
@@ -52,9 +53,10 @@ export function migrateGovernance(db){
  CREATE TABLE IF NOT EXISTS staff_invitations(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,username TEXT NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL DEFAULT '',permissions_json TEXT NOT NULL,role_id TEXT NOT NULL DEFAULT 'custom',invited_by TEXT NOT NULL REFERENCES users(id),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','revoked')),expires_at INTEGER NOT NULL,created_at INTEGER NOT NULL,accepted_at INTEGER);
  CREATE INDEX IF NOT EXISTS idx_staff_invitations_status ON staff_invitations(status,expires_at);
  CREATE TABLE IF NOT EXISTS configuration_history(id TEXT PRIMARY KEY,group_name TEXT NOT NULL,changed_keys TEXT NOT NULL,user_id TEXT NOT NULL,created_at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS ownership_transfers(id TEXT PRIMARY KEY,from_user_id TEXT NOT NULL REFERENCES users(id),to_user_id TEXT NOT NULL REFERENCES users(id),status TEXT NOT NULL CHECK(status IN ('pending','accepted','cancelled')),created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,accepted_at INTEGER);
  `);
  const add=(table,name,definition)=>{if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name===name))db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+definition);};
- add('users','role_id',"TEXT NOT NULL DEFAULT 'custom'");add('users','record_scope',"TEXT NOT NULL DEFAULT 'all'");
+ add('users','role_id',"TEXT NOT NULL DEFAULT 'custom'");add('users','record_scope',"TEXT NOT NULL DEFAULT 'all'");add('users','removed_at','INTEGER NOT NULL DEFAULT 0');
  add('staff_invitations','record_scope',"TEXT NOT NULL DEFAULT 'all'");
  add('sessions','id',"TEXT NOT NULL DEFAULT ''");add('sessions','created_at','INTEGER NOT NULL DEFAULT 0');
  for(const row of db.prepare("SELECT token_hash,expires_at FROM sessions WHERE id='' OR created_at=0").all())db.prepare('UPDATE sessions SET id=?,created_at=? WHERE token_hash=?').run(randomUUID(),Math.max(0,row.expires_at-12*3600000),row.token_hash);
@@ -64,6 +66,7 @@ export function migrateGovernance(db){
  db.prepare('INSERT OR IGNORE INTO migrations(name) VALUES(?)').run('governance-v1');
 }
 
+const protectedAdminGrant=new Set(NON_DELEGABLE_ADMIN_PERMISSIONS);
 const privileged=new Set(['users.manage','roles.manage','settings.edit','data.export','backups.manage','backups.restore','privacy.manage','finance.approve','documents.hold','integrations.manage']);
 export function assertSensitiveAction(db,user,data={},action='sensitive_action'){
  if(!readBusinessPreferences(db).security.require_sensitive_approval)return true;
@@ -72,11 +75,11 @@ export function assertSensitiveAction(db,user,data={},action='sensitive_action')
  if(!verifySecondFactor(db,fresh,data.approval_code??data.current_code))fail('Enter a fresh authenticator or recovery code to approve this action.',403);
  return true;
 }
-function validatePermissions(actor,list){if(!Array.isArray(list)||list.length>Object.keys(PERMISSIONS).length||list.some(p=>typeof p!=='string'||!Object.hasOwn(PERMISSIONS,p)))fail('Choose valid permissions.');const unique=[...new Set(list)];if(unique.some(p=>!can(actor,p)))fail('You may only grant permissions you hold.',403);return unique;}
-function ensureCanManage(actor,target){if(target.is_owner)fail('Owner access cannot be changed here.',403);if(permissionList(target).some(p=>!can(actor,p))||(actor.record_scope==='assigned'&&target.record_scope!=='assigned'))fail('You cannot manage an account with permissions or record scope you do not hold.',403);}
+function validatePermissions(actor,list){if(!Array.isArray(list)||list.length>Object.keys(PERMISSIONS).length||list.some(p=>typeof p!=='string'||!Object.hasOwn(PERMISSIONS,p)))fail('Choose valid permissions.');const unique=[...new Set(list)];if(unique.some(p=>!can(actor,p)))fail('You may only grant permissions you hold.',403);if(unique.some(p=>OWNER_ONLY_PERMISSIONS.includes(p)))fail('Owner-only capabilities cannot be delegated.',403);if(!actor.is_owner&&unique.some(p=>protectedAdminGrant.has(p)))fail('Only the owner can grant administrator-level permissions.',403);return unique;}
+function ensureCanManage(actor,target){if(target.is_owner)fail('Owner access cannot be changed here.',403);if(target.removed_at&&!actor.is_owner)fail('Only the owner can restore a removed staff account.',403);if(!actor.is_owner&&(target.role_id==='administrator'||permissionList(target).some(p=>protectedAdminGrant.has(p))))fail('Only the owner may manage an administrator account.',403);if(permissionList(target).some(p=>!can(actor,p))||(actor.record_scope==='assigned'&&target.record_scope!=='assigned'))fail('You cannot manage an account with permissions or record scope you do not hold.',403);}
 function requestedRole(db,data,actor){
  let roleId=String(data.role_id||'custom'),permissions;
- if(roleId==='owner')fail('Owner access cannot be assigned to staff.',403);
+ if(roleId==='owner')fail('Owner access cannot be assigned to staff.',403);if(roleId==='administrator'&&!actor.is_owner)fail('Only the owner can appoint an administrator.',403);
  if(roleId==='custom')permissions=validatePermissions(actor,data.permissions||[]);
  else {const role=db.prepare('SELECT * FROM staff_roles WHERE id=?').get(roleId);if(!role)fail('Choose an existing role.');permissions=validatePermissions(actor,JSON.parse(role.permissions_json));}
  const recordScope=String(data.record_scope||ROLE_TEMPLATES[roleId]?.record_scope||'all');if(!['all','assigned'].includes(recordScope))fail('Choose a valid record scope.');if(actor.record_scope==='assigned'&&recordScope!=='assigned')fail('You may only grant your assigned-record scope.',403);
@@ -122,7 +125,7 @@ function validateLocations(value){
 }
 
 export function handleGovernanceAPI({db,user,route,method,data={},query=new URLSearchParams(),config={},audit}){
- if(!['business-preferences','governance','roles','users','staff-invitations','sessions'].includes(route))return undefined;
+ if(!['business-preferences','governance','roles','users','staff-invitations','sessions','ownership-transfer'].includes(route))return undefined;
  const log=(action,target='')=>emitAudit(db,user,audit,action,target);
  if(route==='business-preferences'||route==='governance'){
   if(!(can(user,'settings.edit')||(method==='GET'&&can(user,'settings.view'))))requirePermission(user,'settings.edit');
@@ -141,7 +144,7 @@ export function handleGovernanceAPI({db,user,route,method,data={},query=new URLS
  if(route==='roles'){
   if(method==='GET'){requirePermission(user,'users.manage');return {roles:db.prepare('SELECT * FROM staff_roles ORDER BY builtin DESC,name').all().map(r=>({id:r.id,name:r.name,builtin:!!r.builtin,version:r.version,assignable:r.id!=='owner',permissions:JSON.parse(r.permissions_json)})),permissions:PERMISSIONS};}
   requirePermission(user,'roles.manage');if(method!=='POST')fail('Method not allowed.',405);
-  const old=data.id?db.prepare('SELECT * FROM staff_roles WHERE id=?').get(data.id):null;if(old?.builtin)fail('Built-in role templates cannot be changed. Create a custom role.',403);
+  const old=data.id?db.prepare('SELECT * FROM staff_roles WHERE id=?').get(data.id):null;if(old?.builtin)fail('Built-in role templates cannot be changed. Create a custom role.',403);if(!user.is_owner&&old&&JSON.parse(old.permissions_json).some(p=>protectedAdminGrant.has(p)))fail('Only the owner may manage roles granting administrator access.',403);
   const permissions=validatePermissions(user,data.permissions),name=safeName(data.name),id=old?.id||randomUUID();
   if(old&&JSON.parse(old.permissions_json).some(p=>!can(user,p)))fail('You cannot modify a role with permissions you do not hold.',403);
   if(old&&data.version!==old.version)fail('This role changed. Reload before saving.',409);
@@ -152,6 +155,21 @@ export function handleGovernanceAPI({db,user,route,method,data={},query=new URLS
  if(route==='users'){
   requirePermission(user,'users.manage');if(method==='GET')return db.prepare('SELECT * FROM users ORDER BY created_at').all().map(publicUser);
   if(!['POST','PATCH'].includes(method))fail('Method not allowed.',405);
+  if(data.action==='remove'){
+   if(!user.is_owner)fail('Only the owner can remove a staff account.',403);
+   const target=db.prepare('SELECT * FROM users WHERE id=? AND is_owner=0').get(String(data.id||''));
+   if(!target)fail('Staff account not found, or it is the Owner.',404);
+   if(String(data.confirmation||'')!=='REMOVE '+target.username)fail('Type REMOVE followed by the exact username.',400);
+   const fresh=db.prepare('SELECT * FROM users WHERE id=? AND active=1').get(user.id);
+   if(!fresh||!verifyPassword(String(data.approval_password||''),fresh.password_hash)||!verifySecondFactor(db,fresh,data.approval_code))
+    fail('Enter your current password and, if enabled, authenticator code.',403);
+   return tx(db,()=>{
+    db.prepare("UPDATE users SET active=0,removed_at=?,permissions='[]',role_id='custom',record_scope='assigned' WHERE id=? AND is_owner=0").run(Date.now(),target.id);
+    db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
+    db.prepare("UPDATE staff_invitations SET status='revoked' WHERE username=? AND status='pending'").run(target.username);
+    log('staff.access.removed',target.id);return {ok:true,archived:true,notice:'Staff access revoked. The account record is retained for legal and audit history.'};
+   });
+  }
   const old=data.id?db.prepare('SELECT * FROM users WHERE id=?').get(data.id):null;if(data.id&&!old)fail('Staff account not found.',404);if(old)ensureCanManage(user,old);
   const username=safeUsername(data.username),name=safeName(data.name),{roleId,permissions,recordScope}=requestedRole(db,data,user);
   if(typeof data.active!=='boolean'&&![0,1].includes(data.active))fail('Choose whether the staff account is active.');
@@ -159,7 +177,7 @@ export function handleGovernanceAPI({db,user,route,method,data={},query=new URLS
   if(permissions.some(p=>privileged.has(p))||(old&&permissionList(old).some(p=>privileged.has(p))))assertSensitiveAction(db,user,data,'staff.privileged_change');
   const hash=data.password?hashPassword(data.password):old.password_hash,id=old?.id||randomUUID();
   if(db.prepare('SELECT id FROM users WHERE username=? AND id!=?').get(username,id))fail('Username already exists.',409);
-  return tx(db,()=>{db.prepare('INSERT INTO users(id,username,name,password_hash,permissions,active,created_at,role_id,record_scope) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,name=excluded.name,password_hash=excluded.password_hash,permissions=excluded.permissions,active=excluded.active,role_id=excluded.role_id,record_scope=excluded.record_scope').run(id,username,name,hash,JSON.stringify(permissions),data.active?1:0,Date.now(),roleId,recordScope);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);log('staff.saved',id);log('staff.permissions.changed',id);return {ok:true,id};});
+  return tx(db,()=>{db.prepare('INSERT INTO users(id,username,name,password_hash,permissions,active,created_at,role_id,record_scope) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,name=excluded.name,password_hash=excluded.password_hash,permissions=excluded.permissions,active=excluded.active,role_id=excluded.role_id,record_scope=excluded.record_scope,removed_at=0').run(id,username,name,hash,JSON.stringify(permissions),data.active?1:0,Date.now(),roleId,recordScope);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);log('staff.saved',id);log('staff.permissions.changed',id);return {ok:true,id};});
  }
  if(route==='staff-invitations'){
   requirePermission(user,'users.manage');
@@ -173,6 +191,65 @@ export function handleGovernanceAPI({db,user,route,method,data={},query=new URLS
   if(permissions.some(p=>privileged.has(p)))assertSensitiveAction(db,user,data,'staff.invite');
   const id=randomUUID(),token=randomBytes(32).toString('hex'),now=Date.now(),expires=now+readBusinessPreferences(db).security.invitation_hours*3600000;
   return tx(db,()=>{db.prepare("UPDATE staff_invitations SET status='revoked' WHERE username=? AND status='pending'").run(username);db.prepare('INSERT INTO staff_invitations(id,token_hash,username,name,email,permissions_json,role_id,record_scope,invited_by,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,digest(token),username,name,email,JSON.stringify(permissions),roleId,recordScope,user.id,expires,now);log('staff.invitation.created',id);return {ok:true,id,token,expires_at:expires,delivery:'manual_only',notice:'Copy this token now. It is shown once. No invitation message was sent.'};});
+ }
+ if(route==='ownership-transfer'){
+  // Neither administrators nor invited staff can unilaterally grant or claim ownership.
+  // A transfer requires the current owner's approval and the recipient's separate acceptance.
+  const pending=db.prepare("SELECT t.id,t.from_user_id,t.to_user_id,t.expires_at,t.created_at,source.username from_username,target.username to_username FROM ownership_transfers t JOIN users source ON source.id=t.from_user_id JOIN users target ON target.id=t.to_user_id WHERE t.status='pending' AND t.expires_at>? AND (t.from_user_id=? OR t.to_user_id=?) ORDER BY t.created_at DESC LIMIT 1").get(Date.now(),user.id,user.id);
+  if(method==='GET')return {pending:pending||null,owner:!!user.is_owner};
+  if(method!=='POST')fail('Method not allowed.',405);
+  const fresh=db.prepare('SELECT * FROM users WHERE id=? AND active=1').get(user.id);
+  if(!fresh)fail('Account not available.',403);
+  const approve=()=>{
+   if(!verifyPassword(String(data.approval_password||''),fresh.password_hash))fail('Enter your account password to approve ownership changes.',403);
+   if(!verifySecondFactor(db,fresh,data.approval_code))fail('Enter your current authenticator or recovery code.',403);
+  };
+  if(data.action==='prepare'){
+   if(!fresh.is_owner)fail('Only the owner may initiate an ownership transfer.',403);
+   const target=db.prepare('SELECT * FROM users WHERE id=? AND active=1').get(String(data.target_id||''));
+   if(!target||target.is_owner||target.role_id!=='administrator'||target.record_scope!=='all')
+    fail('Select an active Administrator with all-record access.',400);
+   if(String(data.confirmation||'')!=='TRANSFER TO '+target.username)
+    fail('Type TRANSFER TO followed by the Administrator username exactly.',400);
+   approve();
+   return tx(db,()=>{
+    db.prepare("UPDATE ownership_transfers SET status='cancelled' WHERE from_user_id=? AND status='pending'").run(user.id);
+    const id=randomUUID(),now=Date.now();
+    db.prepare("INSERT INTO ownership_transfers(id,from_user_id,to_user_id,status,created_at,expires_at) VALUES(?,?,?,'pending',?,?)").run(id,user.id,target.id,now,now+24*3600000);
+    log('ownership.transfer.prepared',target.id);
+    return {ok:true,pending:true,expires_at:now+24*3600000,recipient:target.username,notice:'The Administrator must sign in and accept within 24 hours. Ownership has not changed.'};
+   });
+  }
+  if(data.action==='cancel'){
+   if(!fresh.is_owner||!pending||pending.from_user_id!==fresh.id)fail('Only the initiating owner may cancel this transfer.',403);
+   approve();
+   return tx(db,()=>{
+    const changed=db.prepare("UPDATE ownership_transfers SET status='cancelled' WHERE id=? AND from_user_id=? AND status='pending'").run(pending.id,user.id).changes;
+    if(!changed)fail('This transfer is no longer pending.',409);
+    log('ownership.transfer.cancelled',pending.to_user_id);
+    return {ok:true};
+   });
+  }
+  if(data.action==='accept'){
+   if(!pending||pending.to_user_id!==fresh.id||fresh.role_id!=='administrator'||fresh.is_owner)
+    fail('Only the designated Administrator may accept the pending transfer.',403);
+   if(String(data.confirmation||'')!=='ACCEPT OWNERSHIP')fail('Type ACCEPT OWNERSHIP to continue.',400);
+   approve();
+   return tx(db,()=>{
+    const current=db.prepare('SELECT * FROM users WHERE id=? AND active=1').get(pending.from_user_id);
+    const recipient=db.prepare('SELECT * FROM users WHERE id=? AND active=1').get(pending.to_user_id);
+    if(!current?.is_owner||!recipient||recipient.role_id!=='administrator'||recipient.record_scope!=='all')
+      fail('The owner or Administrator account has changed. The transfer was not completed.',409);
+    if(!db.prepare("UPDATE ownership_transfers SET status='accepted',accepted_at=? WHERE id=? AND status='pending' AND expires_at>?").run(Date.now(),pending.id,Date.now()).changes)
+      fail('The transfer expired or was already processed.',409);
+    db.prepare("UPDATE users SET is_owner=0,role_id='administrator',record_scope='all',permissions=? WHERE id=?").run(JSON.stringify(ADMINISTRATOR_PERMISSIONS),current.id);
+    db.prepare("UPDATE users SET is_owner=1,role_id='owner',record_scope='all',permissions=? WHERE id=?").run(JSON.stringify(Object.keys(PERMISSIONS)),recipient.id);
+    db.prepare('DELETE FROM sessions WHERE user_id IN (?,?)').run(current.id,recipient.id);
+    log('ownership.transfer.completed',recipient.id);
+    return {ok:true,signIn:true,notice:'Ownership transferred. Both accounts have been signed out.'};
+   });
+  }
+  fail('Unknown ownership transfer action.',400);
  }
  if(route==='sessions'){
   const requested=String(query.get('user_id')||data.user_id||user.id),target=db.prepare('SELECT * FROM users WHERE id=?').get(requested);

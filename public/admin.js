@@ -749,7 +749,7 @@ else if(name==='users'){
  ['finance','Finance manager',['finance.view','finance.manage','finance.approve','documents.view','documents.manage','reports.view'],'all'],
  ['reports','Reports viewer',['reports.view'],'all'],
  ['operations','Operations manager',['leads.view','leads.edit','bookings.manage','dispatch.view','dispatch.manage','inventory.view','inventory.manage','reports.view','events.view','events.manage'],'all'],
- ['admin','Administration (sensitive)',['users.manage','roles.manage','audit.view','settings.view','settings.edit','system.view','integrations.view','backups.view','data.export'],'all']
+ ['admin','Administrator — all everyday duties',Object.keys(permissions).filter(p=>!['media.delete','privacy.manage','documents.hold','integrations.manage','backups.restore'].includes(p)),'all']
  ];
  const groups={
   'Customer requests':['leads.','bookings.'],
@@ -761,10 +761,57 @@ else if(name==='users'){
   'Growth':['growth.']
  };
  panel('<div class="fx3-main-head"><div><h2>Staff access</h2><p>Give each staff member only the access they need. Changes revoke their active sessions. The owner account is protected.</p></div><button id="new" class="btn">Add staff member</button></div>'+list(rows,[['Username','username'],['Name','name'],['Active',r=>r.active?'Yes':'No'],['Two-step sign-in',r=>r.two_factor?'Enabled':'Not enabled']])+'<div id="edit"></div>');
+ // Ownership changes are separately accepted by the appointed Administrator.
+ // They never take effect merely by selecting a role preset.
+ const ownershipContainer=document.createElement('section');
+ ownershipContainer.id='fx3-ownership-transfer';ownershipContainer.className='panel fx3-ownership-transfer';
+ const pending=await api('admin/ownership-transfer').catch(()=>null);
+ if(me.is_owner){
+  const administrators=rows.filter(row=>row.active&&row.role_id==='administrator'&&!row.is_owner&&row.record_scope==='all');
+  ownershipContainer.innerHTML='<h3>Ownership transfer (Owner only)</h3><p>Transfer ownership only to an active Administrator. This is a separate, two-person process: you approve it, then that Administrator signs in and accepts. Both accounts will be signed out. Your account becomes an Administrator afterwards.</p>'+
+   (pending?.pending?.from_user_id===me.id?'<p role="status">Waiting for '+E(pending.pending.to_username)+' to accept before '+E(new Date(pending.pending.expires_at).toLocaleString())+'.</p>':'')+
+   (administrators.length?'<form id="fx3-transfer-prepare"><label>Administrator recipient<select name="target_id" required>'+administrators.map(row=>'<option value="'+E(row.id)+'">'+E(row.name)+' ('+E(row.username)+')</option>').join('')+'</select></label><label>Type TRANSFER TO followed by the exact username<input name="confirmation" autocomplete="off" required></label><label>Your current password<input type="password" name="approval_password" autocomplete="current-password" required></label><label>Current authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label><button class="btn" type="submit">Request ownership transfer</button></form>':'<p>No eligible Administrator yet. Appoint a trusted Administrator first.</p>')+
+   (pending?.pending?.from_user_id===me.id?'<form id="fx3-transfer-cancel"><label>Your current password<input type="password" name="approval_password" required></label><label>Authenticator or recovery code<input name="approval_code"></label><button type="submit" class="btn outline">Cancel pending transfer</button></form>':'')+
+   '<p id="fx3-transfer-status" role="status"></p>';
+  const prepare=ownershipContainer.querySelector('#fx3-transfer-prepare');
+  if(prepare)prepare.onsubmit=run(async event=>{
+   const d=fields(event.target),selected=administrators.find(row=>row.id===d.target_id);
+   if(!selected)return;
+   if(d.confirmation!=='TRANSFER TO '+selected.username)throw Error('Type TRANSFER TO '+selected.username+' exactly.');
+   if(!confirm('Request transfer to '+selected.username+'? They must separately accept. Your account will become Administrator when accepted.'))return;
+   const result=await api('admin/ownership-transfer',{...d,action:'prepare'});
+   event.target.reset();
+   ownershipContainer.querySelector('#fx3-transfer-status').textContent=result.notice||'Transfer request prepared.';
+   await load('users');
+  });
+  const cancel=ownershipContainer.querySelector('#fx3-transfer-cancel');
+  if(cancel)cancel.onsubmit=run(async event=>{
+   if(!confirm('Cancel the pending ownership transfer?'))return;
+   await api('admin/ownership-transfer',{...fields(event.target),action:'cancel'});
+   event.target.reset();await load('users');
+   msg('Ownership transfer cancelled.');
+  });
+ }else if(pending?.pending?.to_user_id===me.id){
+  ownershipContainer.innerHTML='<h3>Ownership transfer awaiting your approval</h3><p>The current Owner has nominated you. Accepting will make you the Owner and their account an Administrator. Both accounts will be signed out. Confirm carefully.</p>'+
+   '<form id="fx3-transfer-accept"><label>Type ACCEPT OWNERSHIP<input name="confirmation" autocomplete="off" required></label><label>Your account password<input type="password" name="approval_password" required autocomplete="current-password"></label><label>Current authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label><button type="submit" class="btn">Accept ownership</button></form><p role="status">This request expires '+E(new Date(pending.pending.expires_at).toLocaleString())+'.</p>';
+  const accept=ownershipContainer.querySelector('form');
+  accept.onsubmit=run(async event=>{
+   const d=fields(event.target);
+   if(d.confirmation!=='ACCEPT OWNERSHIP')throw Error('Type ACCEPT OWNERSHIP exactly.');
+   if(!confirm('Accept ownership of FxMyRide? Both accounts will be signed out immediately.'))return;
+   const result=await api('admin/ownership-transfer',{...d,action:'accept'});
+   event.target.reset();
+   if(result.signIn){adminSkipUnloadWarning=true;location.href='/admin';}
+  });
+ }else ownershipContainer.innerHTML='<h3>Owner-only controls</h3><p>Only the Owner can appoint an Administrator, remove protected records or initiate a transfer of ownership.</p>';
+ $('#edit').after(ownershipContainer);
  const edit=(r={permissions:[],active:true,record_scope:'all'})=>{
   if(r.is_owner){msg('Owner access is protected. Use My account for owner security changes.');return;}
+  if(!me.is_owner&&(r.role_id==='administrator'||r.permissions.some(p=>['users.manage','roles.manage'].includes(p)))){
+   msg('Only the owner may change an administrator account.');return;
+  }
   if(r.id&&r.permissions.some(p=>!has(p))){msg('This staff member has permissions you cannot delegate. Ask the owner to edit this account so no existing permissions are silently lost.');return;}
-  const available=Object.entries(permissions).filter(([key])=>has(key));
+  const available=Object.entries(permissions).filter(([key])=>has(key)&&!['media.delete','privacy.manage','documents.hold','integrations.manage','backups.restore'].includes(key)&&(me.is_owner||!['users.manage','roles.manage'].includes(key)));
   const groupHtml=Object.entries(groups).map(([title,prefixes])=>{
    const filtered=available.filter(([key])=>prefixes.some(prefix=>key.startsWith(prefix)));
    if(!filtered.length)return '';
@@ -777,9 +824,9 @@ else if(name==='users'){
    label('Display name','name',r.name,'text','required minlength="2" maxlength="100"')+
    label(r.id?'New password (leave blank to keep)':'Initial password','password','','password',r.id?'minlength="12" autocomplete="new-password"':'required minlength="12" autocomplete="new-password"')+
    checkbox('Account active','active',r.active)+
-   '<label>Choose a role preset<select id="fx3-staff-preset"><option value="custom">Custom permissions</option>'+presets.filter(p=>p[0]!=='custom').map(p=>'<option value="'+E(p[0])+'">'+E(p[1])+'</option>').join('')+'</select></label>'+
-   '<p id="fx3-preset-help" class="fx3-field-help">Role presets fill the permission checkboxes below. Review each permission before saving. Presets never bypass your own permissions.</p>'+
-   '<label>Records accessible<select name="record_scope"><option value="all"'+((r.record_scope||'all')==='all'?' selected':'')+'>All permitted records</option><option value="assigned"'+(r.record_scope==='assigned'?' selected':'')+'>Assigned records only</option></select></label>'+
+   '<fieldset class="fx3-role-presets"><legend>Combine role presets</legend><p class="fx3-field-help">Choose several job roles—for example Blogger, Dispatcher and Finance. Their permissions are combined, not replaced. Adjust the checkboxes below afterwards. Nothing saves automatically.</p><div class="fx3-presets-list">'+presets.filter(p=>p[0]!=='custom').map(p=>'<label><input type="checkbox" data-staff-preset value="'+E(p[0])+'"'+(r.role_id==='administrator'&&p[0]==='admin'?' checked':'')+(p[0]==='admin'&&!me.is_owner?' disabled':'')+'> '+E(p[1])+(p[0]==='admin'?' · Owner appointment only':'')+'</label>').join('')+'</div></fieldset>'+
+   '<p id="fx3-preset-help" role="status" class="fx3-field-help">Select any combination. Only the owner can appoint another Administrator. Your existing permissions stay unchanged until you choose a preset or adjust a checkbox.</p>'+
+   '<label>Which records can this person access?<select name="record_scope"><option value="all"'+((r.record_scope||'all')==='all'?' selected':'')+'>All records allowed by their permissions</option><option value="assigned"'+(r.record_scope==='assigned'?' selected':'')+'>Only jobs assigned to them</option></select></label><p class="fx3-field-help">All records: they can work with any customers or jobs their permissions allow. Assigned only: they can work only on jobs assigned to them; some broad customer, finance and export tools are unavailable. Usually select All for Administrators, Finance and Dispatchers, and Assigned only for Technicians.</p>'+
    '<fieldset class="fx3-permissions"><legend>Allowed permissions</legend><p>View and edit permissions are separate. Choose a preset or adjust individual permissions below.</p><div class="fx3-permission-summary" role="status" id="fx3-staff-count"></div>'+groupHtml+'</fieldset>'+
    '<details class="fx3-sensitive"><summary>Confirm privileged changes</summary><p>Use your current password and authenticator code when required. These are never included in the review summary.</p>'+
    label('Your current password','approval_password','','password','autocomplete="current-password"')+
@@ -805,17 +852,21 @@ else if(name==='users'){
     group.querySelector(selector).onclick=()=>{groupChecks.forEach(c=>{c.checked=state;});formEl.dataset.dirty='true';refresh();};
    }
   });
-  formEl.querySelector('#fx3-staff-preset').onchange=event=>{
-   const preset=presets.find(item=>item[0]===event.target.value);
-   if(!preset||preset[0]==='custom')return;
-   const chosen=new Set(preset[2]);
-   checks.forEach(c=>{c.checked=chosen.has(c.name);});
-   if(preset[3])formEl.elements.record_scope.value=preset[3];
+  const presetBoxes=[...formEl.querySelectorAll('[data-staff-preset]')];
+  const selectedPresets=()=>presets.filter(item=>presetBoxes.some(box=>box.checked&&box.value===item[0]));
+  const applyPresets=()=>{
+   const selected=selectedPresets(),combined=new Set(selected.flatMap(item=>item[2]));
+   checks.forEach(c=>{c.checked=combined.has(c.name);});
+   if(selected.some(item=>item[3]==='all'))formEl.elements.record_scope.value='all';
+   else if(selected.some(item=>item[3]==='assigned'))formEl.elements.record_scope.value='assigned';
    formEl.dataset.dirty='true';refresh();
-   const missing=preset[2].filter(k=>!has(k));
-   $('#fx3-preset-help').textContent=missing.length?'Only permissions you hold can be selected. Missing: '+missing.map(k=>permissions[k]||k).join(', ')+'. Review before saving.':'Preset applied. Review permissions below; it does not save automatically.';
+   const unavailable=[...combined].filter(p=>!available.some(([key])=>key===p));
+   $('#fx3-preset-help').textContent=selected.length
+    ?selected.length+' preset(s) combined. '+activeChecks().length+' available permission(s) selected.'+(unavailable.length?' Restricted permissions were left unchecked. Ask the owner if needed.':'')+' You can still customize the checkboxes below.'
+    :'No preset selected. Choose any combination or select permissions manually.';
   };
-  checks.forEach(c=>c.addEventListener('change',()=>{formEl.querySelector('#fx3-staff-preset').value='custom';refresh();}));
+  presetBoxes.forEach(box=>box.addEventListener('change',applyPresets));
+  checks.forEach(c=>c.addEventListener('change',()=>{$('#fx3-preset-help').textContent='Custom permissions adjusted. Your selected presets were a starting point; the checked permissions below are what will be saved.';refresh();}));
   formEl.elements.record_scope.addEventListener('change',refresh);
   refresh();
   formEl.onsubmit=run(async e=>{
@@ -825,11 +876,30 @@ else if(name==='users'){
    if(name.length<2||name.length>100){error.textContent='Display name must be 2–100 characters.';e.target.elements.name.focus();return;}
    if((!r.id||d.password)&&String(d.password||'').length<12){error.textContent='Use a password of at least 12 characters.';e.target.elements.password.focus();return;}
    const granted=activeChecks().map(c=>c.name);
+   const adminSet=new Set(presets.find(p=>p[0]==='admin')[2]);
+   const isFullAdmin=me.is_owner&&granted.length===adminSet.size&&granted.every(p=>adminSet.has(p));
+   const assignedRole=isFullAdmin?'administrator':'custom';
    if(!['all','assigned'].includes(d.record_scope)){error.textContent='Choose a valid record scope.';return;}
    if(!confirm('Save staff access for '+username+'? '+granted.length+' permission(s), '+d.record_scope+' records. Any active sessions will be signed out.'))return;
-   await api('admin/users',{id:r.id,username,name,password:d.password,active:!!d.active,approval_password:d.approval_password,approval_code:d.approval_code,record_scope:d.record_scope,permissions:granted});
+   await api('admin/users',{id:r.id,username,name,password:d.password,active:!!d.active,approval_password:d.approval_password,approval_code:d.approval_code,record_scope:d.record_scope,role_id:assignedRole,permissions:granted});
    formEl.dataset.dirty='false';await load('users');msg('Staff account saved and existing sessions revoked.');
   });
+  if(r.id&&!r.is_owner&&me.is_owner&&r.active){
+   const remove=document.createElement('form');remove.id='fx3-remove-staff';remove.className='panel fx3-remove-staff';
+   remove.innerHTML='<h3>Remove staff access (Owner only)</h3><p>This disables the account, revokes every session, and removes permissions. Job history and audit records are retained. This is not permanent erasure.</p>'+
+     '<label>Type REMOVE '+E(r.username)+'<input name="confirmation" required autocomplete="off"></label>'+
+     '<label>Your current password<input name="approval_password" type="password" required autocomplete="current-password"></label>'+
+     '<label>Authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label>'+
+     '<button type="submit" class="btn outline">Remove this staff member’s access</button>';
+   $('#edit').append(remove);
+   remove.onsubmit=run(async event=>{
+    const payload=fields(event.target);
+    if(payload.confirmation!=='REMOVE '+r.username)throw Error('Type REMOVE '+r.username+' exactly.');
+    if(!confirm('Remove access for '+r.username+'? Sessions and permissions will be revoked. This will be recorded in the audit history.'))return;
+    const result=await api('admin/users',{action:'remove',id:r.id,...payload});
+    event.target.reset();await load('users');msg(result.notice||'Staff access removed.');
+   });
+  }
   $('#edit').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  };
  edits(rows,edit);$('#new').onclick=()=>edit();

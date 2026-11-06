@@ -147,7 +147,7 @@
  function roleEditor(roles,permissions){if(!context.has('roles.manage'))return document.createElement('div');
   const section=card('Custom role editor','Built-in roles are read-only. Permission changes to existing custom roles revoke affected staff sessions.');
   const f=document.createElement('form');f.className='bm-form';const custom=roles.filter(r=>!r.builtin);
-  f.innerHTML='<label class="bm-field">Role to edit<select name="id"><option value="">Create a new role</option>'+custom.map(r=>'<option value="'+E(r.id)+'">'+E(r.name)+'</option>').join('')+'</select></label><label class="bm-field">Role name<input name="name" maxlength="100" required></label><fieldset><legend>Allowed permissions</legend>'+Object.keys(permissions).map(p=>'<label class="bm-check"><input type="checkbox" name="permission" value="'+E(p)+'"> '+E(pretty(p))+'</label>').join('')+'</fieldset>'+approvals().map(field).join('')+'<div class="bm-actions"><button class="btn" type="submit">Save role</button><button class="btn outline" type="reset">Cancel changes</button></div><p role="status" aria-live="polite"></p>';
+  f.innerHTML='<label class="bm-field">Role to edit<select name="id"><option value="">Create a new role</option>'+custom.map(r=>'<option value="'+E(r.id)+'">'+E(r.name)+'</option>').join('')+'</select></label><label class="bm-field">Role name<input name="name" maxlength="100" required></label><fieldset><legend>Allowed permissions</legend>'+Object.keys(permissions).filter(p=>!['media.delete','privacy.manage','documents.hold','integrations.manage','backups.restore'].includes(p)).map(p=>'<label class="bm-check"><input type="checkbox" name="permission" value="'+E(p)+'"> '+E(pretty(p))+'</label>').join('')+'</fieldset>'+approvals().map(field).join('')+'<div class="bm-actions"><button class="btn" type="submit">Save role</button><button class="btn outline" type="reset">Cancel changes</button></div><p role="status" aria-live="polite"></p>';
   const select=f.elements.id;select.onchange=()=>{const role=custom.find(r=>r.id===select.value);f.elements.name.value=role?.name||'';f.querySelectorAll('[name=permission]').forEach(c=>c.checked=!!role?.permissions.includes(c.value));};
   f.onsubmit=async e=>{e.preventDefault();const status=f.querySelector('[role=status]'),button=f.querySelector('[type=submit]'),role=custom.find(r=>r.id===select.value);button.disabled=true;try{await context.api('admin/roles',{id:role?.id,name:f.elements.name.value,permissions:[...f.querySelectorAll('[name=permission]:checked')].map(c=>c.value),...(role?{version:role.version}:{}),approval_password:f.elements.approval_password.value,approval_code:f.elements.approval_code.value},'POST');status.textContent='Role saved. Reloading…';await show('staff',{force:true,scroll:false});}catch(error){status.textContent=error.message;status.setAttribute('role','alert');}finally{button.disabled=false;}};
   // Build permission groups without changing the authoritatively saved permission list.
@@ -181,24 +181,45 @@
    wrapper.append(details);updateCount();
   }
   fieldset.append(wrapper);
-  const preset=document.createElement('label');preset.className='bm-field';preset.textContent='Start from an existing built-in role';
-  const selectPreset=document.createElement('select');selectPreset.innerHTML='<option value="">Custom selection — no preset</option>'+
-   roles.filter(role=>role.builtin&&role.assignable).map(role=>'<option value="'+E(role.id)+'">'+E(role.name)+'</option>').join('');
-  preset.append(selectPreset);
+  const preset=document.createElement('fieldset');preset.className='bm-role-presets';
+  const heading=document.createElement('legend');heading.textContent='Combine existing job role presets';
+  const help=document.createElement('p');help.textContent='Select several roles to combine their permissions. The result saves as one custom role; existing built-in roles do not change.';
+  preset.append(heading,help);
+  const selectedRoles=roles.filter(role=>role.builtin&&role.assignable&&(context.has('media.delete')||role.id!=='administrator'));
+  const checkboxes=[];
+  for(const role of selectedRoles){
+   const label=document.createElement('label');label.className='bm-check';
+   const input=document.createElement('input');input.type='checkbox';input.dataset.rolePreset=role.id;
+   label.append(input,document.createTextNode(' '+role.name));
+   preset.append(label);checkboxes.push(input);
+  }
   const summary=document.createElement('p');summary.className='bm-role-summary';summary.setAttribute('role','status');
-  const refreshRoleSummary=()=>{const chosen=[...f.querySelectorAll('[name=permission]:checked')];summary.textContent=chosen.length+' permissions selected. '+(selectPreset.value?'Preset is a starting point; adjust as needed.':'Review each category before saving.');};
-  selectPreset.onchange=()=>{
-   const role=roles.find(item=>item.id===selectPreset.value);
-   if(!role)return;
-   f.querySelectorAll('[name=permission]').forEach(input=>{input.checked=role.permissions.includes(input.value);});
-   f.dispatchEvent(new Event('input',{bubbles:true}));
-   wrapper.querySelectorAll('.bm-role-group').forEach(group=>{
-    const values=[...group.querySelectorAll('input[type=checkbox]')];group.querySelector('.bm-role-selected').textContent=values.filter(x=>x.checked).length+' of '+values.length+' selected';
-   });
-   refreshRoleSummary();
+  const updateGroupCounts=()=>wrapper.querySelectorAll('.bm-role-group').forEach(group=>{
+   const values=[...group.querySelectorAll('input[type=checkbox]')];
+   group.querySelector('.bm-role-selected').textContent=values.filter(x=>x.checked).length+' of '+values.length+' selected';
+  });
+  const refreshRoleSummary=()=>{
+   const chosen=[...f.querySelectorAll('[name=permission]:checked')];
+   summary.textContent=chosen.length+' permissions selected. Review every checked permission before saving.';
   };
+  const combine=()=>{
+   const selected=selectedRoles.filter(role=>checkboxes.some(box=>box.checked&&box.dataset.rolePreset===role.id));
+   const merged=new Set(selected.flatMap(role=>role.permissions));
+   const all=[...f.querySelectorAll('[name=permission]')];
+   all.forEach(input=>{input.checked=merged.has(input.value);});
+   f.dispatchEvent(new Event('input',{bubbles:true}));updateGroupCounts();refreshRoleSummary();
+   help.textContent=selected.length+' role(s) combined. You can fine-tune permissions below. Nothing saves until you choose Save role.';
+  };
+  checkboxes.forEach(box=>box.addEventListener('change',combine));
+  f.querySelectorAll('[name=permission]').forEach(input=>input.addEventListener('change',()=>{
+   help.textContent='Custom changes made after combining presets. The checked permissions below will be saved.';
+   updateGroupCounts();refreshRoleSummary();
+  }));
   fieldset.before(preset);fieldset.after(summary);
-  f.elements.id.addEventListener('change',()=>{selectPreset.value='';refreshRoleSummary();});
+  f.elements.id.addEventListener('change',()=>{
+   checkboxes.forEach(box=>{box.checked=false;});updateGroupCounts();refreshRoleSummary();
+   help.textContent='Select one or more presets to combine, or edit this role’s permissions below.';
+  });
   const originalSubmit=f.onsubmit;
   f.onsubmit=e=>{
    const count=f.querySelectorAll('[name=permission]:checked').length;

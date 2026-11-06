@@ -170,3 +170,13 @@
 - **Batch 2:** source changes integrated in one batch commit; CI and browser/role QA required before acceptance.
 - **Batch 3:** all planned source-level administration and Business Controls improvements integrated as one development commit; CI and complete browser/role acceptance remain required.
 - **Production:** untouched.
+
+## Staff authority refinement — November 2026
+
+Owner may appoint Administrators; Administrator can perform normal blog, dispatcher, finance, booking, inventory, customer service, reporting and staff work. Server blocks an Administrator from granting administrator authority, editing an Administrator account or using owner-reserved destructive/privacy/provider controls. Account access removal by Owner revokes sessions and permissions, retaining records for audit and restoration.
+
+Staff Access and the custom role editor both support multiple role presets combined as a union, with final individual permission edits and review before saving. Record scope labels now explain all permitted versus assigned-only records.
+
+Ownership transfer is a protected two-person process: Owner nominates an active Administrator for 24 hours with password/2FA, recipient accepts with separate password/2FA, after which both accounts sign out and the old Owner becomes an Administrator. Transfers may expire or be cancelled. Requires manual browser and security acceptance before any production deploy.
+
+Notification proposal (NOT enabled): Reuse the existing production-gated Resend email for new callback requests, and separately implement consented admin-only PWA push notifications plus optional SMS. Never silently enable outbound email/SMS; avoid customer details in lock-screen push messages. Recurring technician availability is a separate unresolved follow-up tracked in issue #14.

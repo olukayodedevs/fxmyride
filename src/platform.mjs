@@ -7,7 +7,7 @@ import {migrateAutomationPlatform,handleAutomationPlatformAPI} from './automatio
 import {migrateWorkspaceOperations,handleWorkspaceOperationsAPI} from './workspace-operations.mjs';
 import {can} from './permissions.mjs';
 
-export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability'].map(route=>[route,['GET','POST']]));
+export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','ownership-transfer','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability'].map(route=>[route,['GET','POST']]));
 Object.assign(platformMethods,{'service-history':['GET'],analytics:['GET'],'system-health':['GET']});
 export function migratePlatform(db){
  db.exec('SAVEPOINT platform_migration');

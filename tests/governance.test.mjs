@@ -27,7 +27,7 @@ test('governance migrations are repeatable and retain original customer and perm
  migrateGovernance(db);migrateGovernance(db);
  assert.equal(db.prepare('SELECT name FROM customers').get().name,'Original');
  assert.equal(db.prepare("SELECT permissions FROM users WHERE id='legacy'").get().permissions,'["leads.view"]');
- assert.equal(db.prepare("SELECT COUNT(*) n FROM staff_roles WHERE builtin=1").get().n,6);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM staff_roles WHERE builtin=1").get().n,7);
  assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 }));
 

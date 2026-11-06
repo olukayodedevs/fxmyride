@@ -573,6 +573,19 @@ fail('Endpoint not found.',404);
 }
 
 export function adminAPI(db,user,route,method,data={},query=new URLSearchParams(),config={}){
+ // Only the Owner can remove customer/service information or discard records.
+ // Guard before dispatching to both platform and legacy implementations.
+ if(method!=='GET'&&!user?.is_owner){
+  const destructive=String(data?.action||'');
+  if(['delete','purge','remove','discard_autosave','bulk_trash','bulk_purge',
+       'bulk_delete_customers','bulk_trash_customers','bulk_purge_customers'].includes(destructive))
+   fail('Only the owner can delete or permanently remove records.',403);
+  if(route==='apartment-events'&&method==='PATCH'&&Array.isArray(data?.events)){
+   const saved=new Set(apartmentEvents(db).map(event=>event.slug));
+   if([...saved].some(slug=>!data.events.some(event=>event.slug===slug)))
+    fail('Only the owner can remove apartment event pages. Close a service day instead.',403);
+  }
+ }
  enforceRecordScope(db,user,route,method,data,query);
  const audit=(action,target='')=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
  const handled=platformAPI({db,user,route,method,data,query,config,audit});
