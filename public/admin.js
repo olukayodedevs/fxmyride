@@ -811,7 +811,12 @@ else if(name==='users'){
    if(result.signIn){adminSkipUnloadWarning=true;location.href='/admin';}
   });
  }else ownershipContainer.innerHTML='<h3>Owner-only controls</h3><p>Only the Owner can appoint an Administrator, remove protected records or initiate a transfer of ownership.</p>';
- $('#edit').after(ownershipContainer);
+ const securityDisclosure=document.createElement('details');
+ securityDisclosure.className='fx3-security-disclosure';
+ const securityToggle=document.createElement('summary');
+ securityToggle.textContent='Advanced security · Ownership transfer'+(pending?.pending?' (pending)':'');
+ securityDisclosure.append(securityToggle,ownershipContainer);
+ $('#edit').after(securityDisclosure);
  const edit=(r={permissions:[],active:true,record_scope:'all'})=>{
   if(r.is_owner){msg('Owner access is protected. Use My account for owner security changes.');return;}
   if(!me.is_owner&&(r.role_id==='administrator'||r.permissions.some(p=>['users.manage','roles.manage'].includes(p)))){
