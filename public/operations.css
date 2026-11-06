@@ -217,3 +217,19 @@
  .admin-app #calendar-clear{grid-column:1/-1}
 }
 @media(max-width:360px){.admin-app .calendar-toolbar .btn{font-size:10px}}
+
+
+/* Batch 1: accessible calendar actions and consistent unsaved-edit confirmation. */
+.admin-app button.calendar-event{display:block;width:100%;text-align:left;white-space:normal;font-family:inherit;cursor:pointer;border-top:0;border-right:0;border-bottom:0}
+.admin-app button.calendar-agenda-item{width:100%;font-family:inherit;text-align:left;cursor:pointer}
+.admin-app button.calendar-event:hover,.admin-app button.calendar-agenda-item:hover{filter:brightness(.97)}
+.admin-app button.calendar-event:focus-visible,.admin-app button.calendar-agenda-item:focus-visible{outline:3px solid #b4232b;outline-offset:3px}
+.admin-event-save{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 0 28px}
+.admin-unsaved-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-width:440px;border:1px solid #d9e0e8;border-radius:16px;padding:26px;background:#fff;color:#182336;box-shadow:0 24px 80px #0004}
+.admin-unsaved-dialog::backdrop{background:rgba(10,19,30,.66);backdrop-filter:blur(3px)}
+.admin-unsaved-dialog h2{font-size:1.25rem;line-height:1.3;margin:0 0 10px;color:#1f2937}
+.admin-unsaved-dialog p{color:#475569;line-height:1.55;margin:0 0 22px}
+.admin-unsaved-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.admin-unsaved-actions .btn{min-height:44px}
+@media(max-width:480px){.admin-unsaved-dialog{padding:20px}.admin-unsaved-actions{display:grid;grid-template-columns:1fr}.admin-unsaved-actions .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.admin-app button.calendar-event,.admin-app button.calendar-agenda-item{transition:none}}
