@@ -1,3 +1,8 @@
+import {syncApartmentEventOperations,unallocatedInventoryQuantity} from './commercial-events.mjs';
+import {platformAPI,enforceRecordScope,filterLegacyResult} from './platform.mjs';
+import {assertScheduleAllowed,assertCompletionAllowed} from './workspace-operations.mjs';
+import {readBusinessPreferences} from './governance.mjs';
+import {currentCommunicationConsent,runAutomationEvent,recordSystemError} from './automation-platform.mjs';
 import {apartmentEvents,validateApartmentEvent} from './apartment-events.mjs';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -7,7 +12,7 @@ import {settings,saveSetting,defaultServices} from './settings.mjs';
 import {hashPassword,verifyPassword,newTotpSecret,totp,verifySecondFactor,digest,validatePost} from './security.mjs';
 import {cleanHTML,safeImage} from './content.mjs';
 const fail=(text,status=400)=>{throw Object.assign(Error(text),{status});};
-export function adminAPI(db,u,route,method,d,query,config){
+function legacyAdminAPI(db,u,route,method,d,query,config){
 const check=p=>requirePermission(u,p),audit=(action,target='')=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(u.id,action,target,Date.now());
 const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
 const allowed=p=>!!p&&(can(u,'posts.editAll')||(p.author_id===u.id&&can(u,'posts.editOwn')));
@@ -132,7 +137,7 @@ if(route==='crm'){
   // customers from legacy leads, including profiles the owner permanently deleted.
   // Import from service requests is now an explicit user action in the dashboard.
   const known=db.prepare('SELECT phone,email FROM customers').all();
-  const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
+  const norm=p=>String(p||'').replace(/\D/g,'').slice(-10);
   const phoneMap=new Map(),emailMap=new Map();
   for(const c of known){
    if(norm(c.phone))phoneMap.set(norm(c.phone),true);
@@ -191,7 +196,7 @@ if(route==='crm'){
   if(!lead)fail('Service request not found.',404);
   if(lead.status==='incomplete')fail('Finish the service request before creating a customer.',409);
   let info={};try{info=JSON.parse(lead.details||'{}');}catch{}
-  const norm=p=>String(p||'').replace(/\\D/g,'').slice(-10);
+  const norm=p=>String(p||'').replace(/\D/g,'').slice(-10);
   const phone=norm(lead.phone),email=String(lead.email||'').trim().toLowerCase();
   const customers=db.prepare('SELECT * FROM customers WHERE deleted_at IS NULL').all();
   let customer=customers.find(c=>phone&&norm(c.phone)===phone)||customers.find(c=>email&&String(c.email||'').toLowerCase()===email);
@@ -235,6 +240,8 @@ if(route==='crm'){
  if(action==='assign'){
   const o=db.prepare('SELECT id FROM work_orders WHERE id=?').get(d.id);if(!o)fail('Work order not found.',404);
   const user=db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(d.user_id);if(!user)fail('Choose an active staff member.');
+  const scheduled=db.prepare("SELECT b.* FROM bookings b JOIN work_orders w ON w.booking_id=b.id WHERE w.id=? AND b.status='confirmed'").get(o.id);
+  if(scheduled)assertScheduleAllowed(db,{workOrderId:o.id,bookingId:scheduled.id,start:scheduled.start_at,end:scheduled.end_at,staffIds:[...db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(o.id).map(a=>a.user_id),user.id]});
   db.prepare('INSERT OR IGNORE INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),o.id,user.id,now);
   audit('work_order.assigned',o.id);return {ok:true};
  }
@@ -244,6 +251,7 @@ if(route==='crm'){
   audit('work_order.unassigned',d.id);return {ok:true};
  }
  if(action==='job_progress'){
+  assertCompletionAllowed(db,d);
   const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
   if(!o)fail('Work order not found.',404);
   const status=String(d.status||'');
@@ -274,7 +282,7 @@ if(route==='crm'){
   if(['completed','cancelled'].includes(o.status))fail('Reopen this job before rescheduling.',409);
   const start=Number(d.start_at),end=Number(d.end_at);
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||end-start>86400000)fail('Enter valid appointment times.');
-  if(db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(o.booking_id,end,start))fail('This time overlaps another booking or blocked time.',409);
+  assertScheduleAllowed(db,{workOrderId:o.id,bookingId:o.booking_id,start,end});
   db.exec('BEGIN');try{
    db.prepare("UPDATE bookings SET start_at=?,end_at=?,status='confirmed' WHERE id=?").run(start,end,o.booking_id);
    db.prepare("UPDATE work_orders SET status='scheduled',updated_at=? WHERE id=?").run(now,o.id);
@@ -289,7 +297,7 @@ if(route==='crm'){
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<=0||end<=start||end-start>24*3600000)fail('Enter valid start and end times (maximum 24 hours).');
   if(['cancelled','completed'].includes(o.status))fail('Reopen this job before scheduling.');
   const existing=o.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(o.booking_id):null;
-  if(db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(existing?.id||'',end,start))fail('This time overlaps another booking or blocked time.',409);
+  assertScheduleAllowed(db,{workOrderId:o.id,bookingId:existing?.id||'',start,end});
   const bookingId=existing?.id||randomUUID();
   db.exec('BEGIN');try{
    db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status').run(bookingId,o.title,o.lead_id||'',start,end,'job','confirmed','Work order '+o.id);
@@ -299,6 +307,7 @@ if(route==='crm'){
   return {ok:true,id:o.id,booking_id:bookingId};
  }
  if(action==='customer'){
+  if(readBusinessPreferences(db).customers.require_email&&!String(d.email||'').trim())fail('Enter a customer email address.');
   const name=String(d.name||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim(),notes=String(d.notes||'').trim();
   if(name.length<2||name.length>120||phone.length>40||email.length>180||notes.length>5000)fail('Check customer information.');
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail('Check customer email.');
@@ -375,7 +384,6 @@ if(route==='operations'){
   fail('Unknown operations view.');
  }
  if(method!=='POST')fail('Method not allowed.',405);
- check('leads.edit');
  if(action==='inventory_item'){
   const name=String(d.name||'').trim(),sku=String(d.sku||'').trim(),qty=Number(d.quantity),level=Number(d.reorder_level),cost=Number(d.unit_cost_cents);
   if(!name||name.length>150||!sku||sku.length>80||![qty,level,cost].every(x=>Number.isSafeInteger(x)&&x>=0)||qty>1000000||level>1000000||cost>100000000)fail('Check inventory item details.');
@@ -388,6 +396,7 @@ if(route==='operations'){
   const item=db.prepare('SELECT * FROM inventory_items WHERE id=?').get(d.item_id),job=db.prepare('SELECT id FROM work_orders WHERE id=?').get(d.work_order_id),qty=Number(d.quantity);
   if(!item||!job)fail('Choose a valid item and work order.',404);
   if(!Number.isSafeInteger(qty)||qty<1||qty>100000)fail('Enter a valid quantity.');
+  if(qty>unallocatedInventoryQuantity(db,item.id))fail('This stock is reserved for an apartment event.',409);
   const id=randomUUID();db.exec('BEGIN');try{
    if(!db.prepare('UPDATE inventory_items SET quantity=quantity-?,updated_at=? WHERE id=? AND quantity>=?').run(qty,now,item.id,qty).changes)fail('Not enough inventory in stock.',409);
    db.prepare('INSERT INTO inventory_usage(id,work_order_id,item_id,quantity,unit_cost_cents,created_at) VALUES(?,?,?,?,?,?)').run(id,job.id,item.id,qty,item.unit_cost_cents,now);
@@ -444,7 +453,7 @@ if(route==='operations'){
  if(!customer)fail('Customer not found.',404);
  if(invoiceId&&!db.prepare('SELECT id FROM invoices WHERE id=? AND customer_id=?').get(invoiceId,customer.id))fail('Invoice does not belong to customer.');
  if(next==='ready'&&!(channel==='email'?customer.email:customer.phone))fail('Customer has no destination for this channel.');
- if(next==='ready'&&d.consent_recorded!==true)fail('Confirm consent before marking ready.');
+ if(next==='ready'){check('communications.approve');if(!currentCommunicationConsent(db,customer.id,channel,'transactional'))fail('Record customer consent before marking ready.');}
  db.prepare('UPDATE notification_outbox SET channel=?,payload_json=?,status=?,consent_recorded=?,updated_at=? WHERE id=?').run(channel,JSON.stringify({message,subject,invoice_id:invoiceId}),next,next==='ready'?1:0,Date.now(),record.id);
  audit('communication.updated',record.id);return {ok:true,id:record.id,status:next};
  }
@@ -461,7 +470,7 @@ if(route==='operations'){
  fail('Unknown operations action.');
 }
 if(route==='metrics'){check('leads.view');return db.prepare('SELECT * FROM metrics ORDER BY day DESC LIMIT 180').all();}
-if(route==='bookings'){check('bookings.manage');if(method==='GET')return db.prepare('SELECT * FROM bookings ORDER BY start_at DESC LIMIT 1000').all();if(typeof d.title!=='string'||d.title.length<2||d.title.length>150||!Number.isFinite(d.start_at)||!Number.isFinite(d.end_at)||d.end_at<=d.start_at||!['job','block'].includes(d.kind)||!['confirmed','completed','cancelled'].includes(d.status))fail('Enter a title and valid start/end times.');if(d.status!=='cancelled'&&db.prepare("SELECT id FROM bookings WHERE status!='cancelled' AND id!=? AND start_at<? AND end_at>?").get(d.id||'',d.end_at,d.start_at))fail('This overlaps another booking or blocked time.',409);const id=d.id||randomUUID();db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,lead_id=excluded.lead_id,start_at=excluded.start_at,end_at=excluded.end_at,kind=excluded.kind,status=excluded.status,notes=excluded.notes').run(id,d.title,String(d.lead_id||'').slice(0,100),d.start_at,d.end_at,d.kind,d.status,String(d.notes||'').slice(0,3000));audit('booking.saved',id);return {ok:true,id};}
+if(route==='bookings'){check('bookings.manage');if(method==='GET')return db.prepare('SELECT * FROM bookings ORDER BY start_at DESC LIMIT 1000').all();if(typeof d.title!=='string'||d.title.length<2||d.title.length>150||!Number.isFinite(d.start_at)||!Number.isFinite(d.end_at)||d.end_at<=d.start_at||!['job','block'].includes(d.kind)||!['confirmed','completed','cancelled'].includes(d.status))fail('Enter a title and valid start/end times.');if(d.status!=='cancelled')assertScheduleAllowed(db,{workOrderId:db.prepare('SELECT id FROM work_orders WHERE booking_id=?').get(d.id||'')?.id||'',bookingId:d.id||'',start:d.start_at,end:d.end_at});const id=d.id||randomUUID();db.prepare('INSERT INTO bookings VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,lead_id=excluded.lead_id,start_at=excluded.start_at,end_at=excluded.end_at,kind=excluded.kind,status=excluded.status,notes=excluded.notes').run(id,d.title,String(d.lead_id||'').slice(0,100),d.start_at,d.end_at,d.kind,d.status,String(d.notes||'').slice(0,3000));audit('booking.saved',id);return {ok:true,id};}
 if(route==='posts'){
 if(method==='GET'){if(!['posts.create','posts.editOwn','posts.editAll','posts.publish'].some(p=>can(u,p)))fail('No blog access.',403);return db.prepare('SELECT * FROM posts ORDER BY updated_at DESC').all().filter(p=>can(u,'posts.editAll')||can(u,'posts.publish')||p.author_id===u.id);}
 let old=d.id?get(d.id):null;if(d.id&&!old)fail('Article not found.',404);if(old){if(!allowed(old)&&!can(u,'posts.publish'))fail('You cannot edit this article.',403);if(old.published&&!can(u,'posts.publish'))fail('A publisher must edit or unpublish a live article.',403);if(d.version!==old.version)fail('This article changed since you opened it. Reload before saving.',409);}else check('posts.create');
@@ -476,10 +485,11 @@ if(route==='apartment-events'){
  if(method==='GET')return {events:apartmentEvents(db)};
  if(!Array.isArray(d.events)||d.events.length>30)fail('Check apartment events.');
  const events=d.events.map(validateApartmentEvent);
+ for(const old of apartmentEvents(db)){if(!events.some(e=>e.slug===old.slug)&&db.prepare('SELECT 1 FROM event_registrations r JOIN event_campaigns c ON c.id=r.campaign_id WHERE c.slug=?').get(old.slug))fail('Keep event URLs with resident history. Close the event instead.',409);}
  if(new Set(events.map(e=>e.slug)).size!==events.length)fail('Each apartment URL must be unique.');
  const reserved=new Set(['admin','api','services','booknow','contact','about','privacy','terms','blog','reviews','faq','sitemap','health','accessibility','service-areas']);
  if(events.some(e=>reserved.has(e.slug)))fail('This URL is reserved.');
- saveSetting(db,'apartmentEvents',events);audit('apartment-events.updated');return {ok:true};
+ saveSetting(db,'apartmentEvents',events);syncApartmentEventOperations(db,events);for(const event of events)db.prepare("UPDATE event_campaigns SET status=?,updated_at=? WHERE slug=? AND status NOT IN ('completed','cancelled')").run(event.open?'open':'closed',Date.now(),event.slug);audit('apartment-events.updated');return {ok:true};
 }
 // Central Business Manager preferences: stored independently of public website settings.
 // These are configuration defaults only; operational enforcement is a separate rollout.
@@ -490,9 +500,10 @@ if(route==='business-preferences'){
   jobs:{default_priority:['normal','high','urgent'],require_completion_notes:[false,true],require_completion_checklist:[false,true]},
   customers:{duplicate_phone_warning:[false,true],require_email:[false,true],archive_retention_days:[30,90,180,365]},
   inventory:{default_reorder_level:[1,2,5,10,20],low_stock_alerts:[false,true],stock_adjustment_approval:[false,true]},
-  billing:{currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]}
+  billing:{currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]},
+  documents:{invoice_pdf_cache_days:[1,7,30,90]}
  };
- const defaults={scheduling:{timezone:'America/Toronto',week_start:'monday',booking_buffer_minutes:15,default_job_minutes:60},jobs:{default_priority:'normal',require_completion_notes:false,require_completion_checklist:false},customers:{duplicate_phone_warning:true,require_email:false,archive_retention_days:90},inventory:{default_reorder_level:5,low_stock_alerts:true,stock_adjustment_approval:false},billing:{currency:'CAD',estimate_valid_days:30,payment_terms_days:14,default_labour_rate_cents:10000}};
+ const defaults={scheduling:{timezone:'America/Toronto',week_start:'monday',booking_buffer_minutes:15,default_job_minutes:60},jobs:{default_priority:'normal',require_completion_notes:false,require_completion_checklist:false},customers:{duplicate_phone_warning:true,require_email:false,archive_retention_days:90},inventory:{default_reorder_level:5,low_stock_alerts:true,stock_adjustment_approval:false},billing:{currency:'CAD',estimate_valid_days:30,payment_terms_days:14,default_labour_rate_cents:10000},documents:{invoice_pdf_cache_days:30}};
  const read=()=>Object.fromEntries(Object.keys(definitions).map(group=>{let saved={};try{saved=JSON.parse(db.prepare('SELECT value FROM settings WHERE key=?').get('business_preferences.'+group)?.value||'{}');}catch{}return [group,Object.fromEntries(Object.keys(definitions[group]).map(key=>[key,definitions[group][key].includes(saved[key])?saved[key]:defaults[group][key]]))];}));
  if(method==='GET')return {preferences:read(),operational_enforcement:false};
  if(method!=='POST')fail('Method not allowed.',405);
@@ -559,4 +570,37 @@ if(route==='account'){if(!verifyPassword(d.password,u.password_hash))fail('Your 
 if(route==='audit'){check('audit.view');return db.prepare('SELECT a.*,u.username FROM audit a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 500').all();}
 if(route==='export'){check('data.export');audit('data.exported');return {leads:db.prepare('SELECT * FROM leads').all(),posts:db.prepare('SELECT * FROM posts').all(),reviews:db.prepare('SELECT * FROM reviews WHERE is_demo=0').all(),bookings:db.prepare('SELECT * FROM bookings').all()};}
 fail('Endpoint not found.',404);
+}
+
+export function adminAPI(db,user,route,method,data={},query=new URLSearchParams(),config={}){
+ // Only the Owner can remove customer/service information or discard records.
+ // Guard before dispatching to both platform and legacy implementations.
+ if(method!=='GET'&&!user?.is_owner){
+  const destructive=String(data?.action||'');
+  if(['delete','purge','remove','discard_autosave','bulk_trash','bulk_purge',
+       'bulk_delete_customers','bulk_trash_customers','bulk_purge_customers'].includes(destructive))
+   fail('Only the owner can delete or permanently remove records.',403);
+  if(route==='apartment-events'&&method==='PATCH'&&Array.isArray(data?.events)){
+   const saved=new Set(apartmentEvents(db).map(event=>event.slug));
+   if([...saved].some(slug=>!data.events.some(event=>event.slug===slug)))
+    fail('Only the owner can remove apartment event pages. Close a service day instead.',403);
+  }
+ }
+ enforceRecordScope(db,user,route,method,data,query);
+ const audit=(action,target='')=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
+ const handled=platformAPI({db,user,route,method,data,query,config,audit});
+ if(handled!==undefined){if(!handled?.then)emitPlatformEvent(db,user,route,data,handled);return handled;}
+ if(route==='crm'&&['assign','unassign'].includes(data.action))requirePermission(user,'dispatch.manage');
+ if((route==='crm'&&data.action==='bulk_purge_customers')||(route==='leads'&&data.action==='bulk_purge'))requirePermission(user,'privacy.manage');
+ const result=filterLegacyResult(db,user,route,method,legacyAdminAPI(db,user,route,method,data,query,config));if(method!=='GET')emitPlatformEvent(db,user,route,data,result);return result;
+}
+
+function emitPlatformEvent(db,user,route,data,result){
+ if(!result?.ok)return;let event;
+ if(route==='crm'&&data.action==='job_progress'&&data.status==='completed')event={kind:'job_completed',source_id:data.id};
+ if(route==='crm'&&['schedule','reschedule'].includes(data.action))event={kind:'appointment_scheduled',source_id:result.booking_id};
+ if(route==='finance'&&data.action==='estimate')event={kind:'estimate_created',source_id:result.id};
+ if(route==='finance'&&(data.action==='invoice_issue'||data.action==='invoice_status'&&data.status==='sent'))event={kind:'invoice_issued',source_id:data.id};
+ if(!event||!db.prepare('SELECT 1 FROM platform_automation_rules WHERE trigger_kind=? AND enabled=1').get(event.kind))return;
+ try{runAutomationEvent(db,event,{user});}catch{recordSystemError(db,{code:'automation.event_hook_failed',route});}
 }

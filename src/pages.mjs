@@ -60,10 +60,6 @@ const callButton=(s,label=s.phoneCta)=>canCall(s)
 export function form(service=''){
   const html=formTemplate
     .replace(
-      '<option>Flat tire / tire concern</option>',
-      '<option>Tire mounting</option><option>Wheel balancing</option><option>Mounting and balancing</option><option>Flat tire / tire concern</option>'
-    )
-    .replace(
       `<option value="${service}">${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`,
       `<option value="${service}" selected>${service==='Tire'?'Tire Service':service==='Battery'?'Battery Assistance':service}</option>`
     );
@@ -108,17 +104,19 @@ function shell(
   <title>${esc(title)} | FxMyRide</title>
   <meta name="description" content="${esc(description)}">
   <meta name="robots" content="${admin?'noindex,nofollow':'index,follow'}">
-  <link rel="canonical" href="${esc(config.url+path)}">
+  <link rel="canonical" href="${esc(s.articleCanonical||config.url+path)}">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${esc(config.url+path)}">
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  ${admin?'<link rel="manifest" href="/admin.webmanifest"><meta name="theme-color" content="#b72532"><meta name="apple-mobile-web-app-capable" content="yes">':''}
+  <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
-  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=phase2-batch3-20261030">':''}
-  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/site.js" defer></script>
-  ${admin?'<script src="/admin.js?v=phase2-batch3-20261030" defer></script>':''}
+  <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
+  ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-batch1-complete"><link rel="stylesheet" href="/admin-batch2.css?v=20261106-batch2"><link rel="stylesheet" href="/admin-batch3.css?v=20261106-batch3-collapse"><link rel="stylesheet" href="/admin-notifications.css?v=20261106-final16">':''}
+  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261106-mobile-workspace"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-mobile-workspace" defer></script><script src="/business-controls-experience.js?v=20261106-batch3" defer></script><script src="/business-controls-widgets.js?v=20261106-batch2" defer></script><script src="/admin.js?v=20261106-batch3-roles" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch2.js?v=20261106-batch2" defer></script><script src="/admin-batch3.js?v=20261106-batch3" defer></script><script src="/admin-notifications.js?v=20261106-final16" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
@@ -430,7 +428,10 @@ const blogCards=posts=>`
 
 function reviews(db,s){
   const rows=db.prepare(
-    'SELECT * FROM reviews WHERE published=1 AND (is_demo=0 OR ?=1) ORDER BY created_at DESC'
+    `SELECT r.*,CASE WHEN m.consent=1 AND m.response_published=1 AND m.moderation='approved' THEN m.response ELSE '' END business_response
+     FROM reviews r LEFT JOIN review_metadata m ON m.review_id=r.id
+     WHERE r.published=1 AND (r.is_demo=0 OR ?=1) AND (r.is_demo=1 OR m.review_id IS NULL OR (m.consent=1 AND m.moderation='approved'))
+     ORDER BY r.created_at DESC`
   ).all(config.demo?1:0);
 
   return `
@@ -449,6 +450,7 @@ function reviews(db,s){
               <blockquote>${esc(r.quote)}</blockquote>
               <h3>${esc(r.name)}</h3>
               <p class="small">${esc(r.source)}</p>
+              ${r.business_response?`<div class="review-business-response"><strong>Response from FxMyRide</strong><p>${esc(r.business_response)}</p></div>`:''}
             </article>
           `).join('')}
         </div>
@@ -1287,15 +1289,18 @@ function flyerBookingPage(s,path){
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${esc(config.url+path)}">
   <link rel="icon" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css">
-  <script src="/site.js" defer></script>
+  <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
+  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script>
+  <script src="/vehicle-search.js?v=20261105-shared" defer></script>
+  <script src="/site.js?v=20261105-tire-categories" defer></script>
 </head>
 <body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
   <header class="flyer-header">
     <div class="flyer-container">
-      <img src="/logo-black.svg" alt="FxMyRide" width="170" height="44">
+      <a href="/" class="flyer-home-link" aria-label="FxMyRide — return to homepage"><img src="/logo-black.svg" alt="FxMyRide" width="170" height="44"></a>
       <span>Mobile auto care · KWC</span>
     </div>
   </header>
@@ -1601,7 +1606,7 @@ export function publicPage(path,db){
 export function articlePage(p,s,preview=false){
   return shell(
     p.seo_title||p.title,
-    p.excerpt,
+    p.seo_description||p.excerpt,
     `
       <article class="section wrap prose">
         ${preview?`
@@ -1637,7 +1642,7 @@ export function articlePage(p,s,preview=false){
       </article>
     `,
     '/blog/'+p.slug,
-    s,
+    {...s,articleCanonical:!preview?p.canonical_url:undefined},
     preview,
     {
       '@context':'https://schema.org',
@@ -1709,9 +1714,9 @@ export function adminPage(s={}){
       <section class="admin-app admin">
         <div class="admin-menu-backdrop" id="admin-menu-backdrop" hidden></div>
         <aside class="admin-sidebar" id="admin-sidebar">
-          <button type="button" class="admin-sidebar-close" id="admin-sidebar-close" aria-label="Close navigation menu">✕ <span>Close menu</span></button>
-          <div class="admin-brand"><span class="admin-brand-icon">F<span>×</span></span><div><strong>FxMyRide</strong><small>BUSINESS MANAGER</small></div></div>
-          <div class="admin-nav-heading">WORKSPACE</div>
+          
+          <div class="admin-brand"><span class="admin-brand-icon">F</span><div><strong>FxMyRide</strong><small>BUSINESS</small></div></div>
+          <div id="admin-search-slot" class="admin-search-slot"></div>
           <nav class="admin-tabs" id="admin-tabs" aria-label="Dashboard sections"></nav>
           <div class="admin-sidebar-bottom"><span class="admin-online-dot"></span> Private management portal</div>
         </aside>

@@ -1,0 +1,44 @@
+/* FxMyRide owner/staff notification settings. Small-screen accessible, opt-in only. */
+.admin-app .fx-final-notifications{max-width:850px;margin:18px 0;border:1px solid #dae3ed;background:#fff;border-radius:14px;padding:18px}
+.admin-app .fx-final-notifications h3{margin:0 0 9px;font-size:1.08rem;color:#1e2d40}
+.admin-app .fx-final-notifications .fx-notify-help{margin:0 0 14px;font-size:.84rem;color:#4c5f72;line-height:1.58}
+.admin-app .fx-notify-channels{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.admin-app .fx-notify-channels span{display:inline-block;background:#f4f6fa;border:1px solid #dde5ee;padding:8px 10px;border-radius:8px;font-size:.76rem;color:#44576b;font-weight:720}
+.admin-app .fx-notify-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.admin-app .fx-notify-actions .btn{min-height:44px}
+.admin-app .fx-notify-status{color:#3a596f;font-size:.81rem;line-height:1.6;margin:10px 0}
+.admin-app .fx-notify-history{margin:18px 0 0;border-top:1px solid #e3e9f0;padding-top:14px}
+.admin-app .fx-notify-history h4{font-size:.91rem;margin:0 0 10px}
+.admin-app .fx-notify-history ul{padding:0;margin:0;list-style:none;display:grid;gap:8px}
+.admin-app .fx-notify-history li{border:1px solid #e7ebf2;border-radius:9px;padding:10px;font-size:.79rem;color:#536377;line-height:1.5;overflow-wrap:anywhere}
+.admin-app .fx-notify-actions button:focus-visible{outline:3px solid #b72532;outline-offset:3px}
+@media(max-width:440px){
+ .admin-app .fx-final-notifications{padding:14px}
+ .admin-app .fx-notify-actions{display:grid;grid-template-columns:1fr}
+ .admin-app .fx-notify-actions .btn{width:100%}
+ .admin-app .fx-notify-channels span{width:100%;box-sizing:border-box}
+}
+
+/* Compact always-available admin inbox bell, independent of iPhone Web Push. */
+.admin-app .fx-notification-shell{position:relative;display:flex;align-items:center;flex:none;z-index:120}
+.admin-app .fx-notification-toggle{appearance:none;display:grid;place-items:center;position:relative;width:44px;height:44px;padding:0;border:1px solid #dce3eb;border-radius:12px;background:#fff;color:#27384a;cursor:pointer}
+.admin-app .fx-notification-toggle:hover,.admin-app .fx-notification-toggle[aria-expanded="true"]{background:#f2f5f8}
+.admin-app .fx-notification-toggle:focus-visible,.admin-app .fx-notification-menu a:focus-visible,.admin-app .fx-notification-menu button:focus-visible{outline:3px solid #b72532;outline-offset:2px}
+.admin-app .fx-notification-count{position:absolute;right:-5px;top:-6px;min-width:17px;height:18px;box-sizing:border-box;padding:0 4px;border-radius:11px;background:#c8202c;color:#fff;font-size:10px;font-weight:750;line-height:18px;text-align:center}
+.admin-app .fx-notification-count[hidden],.admin-app .fx-notification-menu[hidden]{display:none!important}
+.admin-app .fx-notification-menu{position:absolute;right:-18px;top:calc(100% + 10px);width:min(360px,calc(100vw - 24px));max-height:min(68vh,520px);overflow:auto;background:#fff;box-shadow:0 14px 38px rgba(21,31,45,.22);border:1px solid #d8e0eb;border-radius:15px;color:#29394a}
+.admin-app .fx-notification-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;border-bottom:1px solid #e7ebf0}
+.admin-app .fx-notification-head strong{font-size:1rem}
+.admin-app .fx-notification-mark{background:none;border:none;color:#a52230;font-size:.8rem;font-weight:700;cursor:pointer;padding:7px}
+.admin-app .fx-notification-mark:disabled{color:#96a0ab;cursor:default}
+.admin-app .fx-notification-list{list-style:none;margin:0;padding:0;display:grid}
+.admin-app .fx-notification-list li{border-bottom:1px solid #eef1f4}
+.admin-app .fx-notification-list li.fx-notification-unread{background:#fff6f6;border-left:3px solid #c8202c}
+.admin-app .fx-notification-link{display:grid;gap:5px;padding:13px 17px;color:#26374a;text-decoration:none}
+.admin-app .fx-notification-link:hover{background:#f6f8fa}
+.admin-app .fx-notification-title{font-size:.87rem;font-weight:700}
+.admin-app .fx-notification-date{font-size:.72rem;color:#687889}
+.admin-app .fx-notification-empty,.admin-app .fx-notification-error{padding:14px 17px;font-size:.83rem;color:#5e6e80}
+.admin-app .fx-notification-error{color:#9c202a}
+.admin-app .fx-notification-footer{display:block;text-align:center;padding:13px;color:#a52230;font-size:.82rem;font-weight:700;text-decoration:none}
+@media(max-width:520px){.admin-app .fx-notification-menu{right:-80px}.admin-app .fx-notification-toggle{width:42px;height:42px}}

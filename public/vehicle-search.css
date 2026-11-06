@@ -1,0 +1,30 @@
+/* Shared vehicle make/model search for FxMyRide booking and apartment request forms. */
+.fx-vehicle-combo{position:relative;min-width:0;width:100%}
+.fx-vehicle-combo.is-enhanced>select[data-vehicle-make],
+.fx-vehicle-combo.is-enhanced>select[data-vehicle-model]{display:none!important}
+.fx-vehicle-combo>input[type=search]{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:46px;padding:11px 34px 11px 12px!important;margin:6px 0 0;border:1px solid #bfcad7;border-radius:10px;background:#fff;color:#182536;font:500 16px/1.4 system-ui,sans-serif;box-shadow:0 1px 3px #18253608}
+.fx-vehicle-combo>input[type=search]:focus{outline:2px solid #bd252d;outline-offset:1px;border-color:#bd252d}
+.fx-vehicle-combo>input[type=search]:disabled{background:#f1f3f6;color:#8490a0;cursor:not-allowed}
+.fx-vehicle-combo::after{content:"⌕";position:absolute;pointer-events:none;right:11px;top:14px;color:#64748b;font-size:23px;line-height:1}
+.fx-vehicle-results{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain;background:white;border:1px solid #d4dce7;border-radius:11px;box-shadow:0 16px 36px #1b263626;padding:5px}
+.fx-vehicle-results[hidden]{display:none!important}
+.fx-vehicle-option{display:block;text-align:left;width:100%;min-height:43px;padding:9px 11px;border:0;border-radius:8px;background:white;color:#263445;font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+.fx-vehicle-option:hover,.fx-vehicle-option.is-active{background:#fff0f1;color:#a5212b}
+.fx-vehicle-option[aria-selected=true]{font-weight:800}
+.fx-vehicle-hint{font:500 12px/1.5 system-ui,sans-serif;color:#65748a;padding:6px 9px;margin:0}
+[data-vehicle-picker] [data-vehicle-step][hidden]{display:none!important}
+[data-vehicle-picker] [data-vehicle-step]>label{display:block;margin:0 0 6px;font-size:13px;font-weight:700}
+[data-vehicle-picker] [data-vehicle-other-make]:not([hidden]),
+[data-vehicle-picker] [data-vehicle-other-model]:not([hidden]){display:block;width:100%;margin-top:8px}
+#lead-form .fx-vehicle-combo>input[type=search]{margin-top:5px}
+#lead-form [data-vehicle-step]{min-width:0}
+#lead-form [data-vehicle-step="model"]{margin:8px 0 0}
+#lead-form .fx-vehicle-results{max-height:230px}
+.booking [data-vehicle-picker] .fx-vehicle-combo>input[type=search]{margin-top:5px}
+.booking [data-vehicle-picker] .fx-vehicle-option{font-size:13px}
+@media(max-width:600px){
+ .fx-vehicle-combo>input[type=search]{min-height:46px;font-size:16px!important;padding:9px 29px 9px 10px!important}
+ .fx-vehicle-combo::after{right:8px;top:14px}
+ .fx-vehicle-results{max-height:210px}
+}
+@media(prefers-reduced-motion:reduce){.fx-vehicle-results{scroll-behavior:auto}}

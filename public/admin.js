@@ -1,8 +1,74 @@
-(()=>{'use strict';const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmReturnJobId=null,crmNextStep=null,crmOpenInvoiceId=null,crmActiveStep='customer',crmCreateModal=false,leadView='active',crmView='active';const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
+(()=>{'use strict';const browserUUID=()=>{const c=globalThis.crypto;if(c?.randomUUID)return c.randomUUID();if(!c?.getRandomValues)throw Error('This browser cannot create a secure request ID.');const bytes=new Uint8Array(16);c.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');};const $=s=>document.querySelector(s),E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let me,permissions,tab='leads',crmReturnCustomerId=null,crmReturnJobId=null,crmNextStep=null,crmOpenInvoiceId=null,crmActiveStep='customer',crmCreateModal=false,leadView='active',crmView='active';const msg=t=>{const x=$('#admin-message')||$('#login-message');if(x)x.textContent=t;};
 const setAdminMenu=open=>{const sidebar=$('#admin-sidebar'),backdrop=$('#admin-menu-backdrop'),toggle=$('#admin-menu-toggle');if(!sidebar||!backdrop)return;sidebar.classList.toggle('is-open',open);backdrop.hidden=!open;toggle?.setAttribute('aria-expanded',String(open));};const closeAdminMenu=()=>setAdminMenu(false);
 async function api(route,data,method){const r=await fetch('/api/'+route,{method:method||(data?'POST':'GET'),headers:{'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});const value=await r.json();if(!r.ok)throw Error(value.error||'Request failed');return value;}
 const has=p=>me?.is_owner||me?.permissions.includes(p);const run=fn=>async e=>{e?.preventDefault();try{await fn(e);}catch(e){msg(e.message);}};
 if($('#login-form')){$('#login-form').onsubmit=run(async e=>{await api('login',Object.fromEntries(new FormData(e.target)));location.reload();});return;}if(!$('#admin-panel'))return;
+
+/* Admin-wide edit protection: track ordinary forms, article editing and non-form event settings. */
+const adminFormSnapshots=new WeakMap(),adminEditorSnapshots=new WeakMap();
+let adminCustomDirty=()=>false,adminSkipUnloadWarning=false;
+const adminFormState=form=>{const params=new URLSearchParams(new FormData(form));params.sort();return params.toString();};
+document.addEventListener('focusin',event=>{
+ const form=event.target.closest?.('#admin-panel form');
+ if(form&&!adminFormSnapshots.has(form))adminFormSnapshots.set(form,adminFormState(form));
+ const editor=event.target.closest?.('#admin-panel [contenteditable="true"]');
+ if(editor&&!adminEditorSnapshots.has(editor))adminEditorSnapshots.set(editor,editor.innerHTML);
+},true);
+const adminHasUnsavedChanges=()=>{
+ const root=$('#admin-panel');if(!root)return false;
+ return Boolean(adminCustomDirty())||
+  [...root.querySelectorAll('form')].some(f=>f.dataset.dirty==='true'||(adminFormSnapshots.has(f)&&adminFormState(f)!==adminFormSnapshots.get(f)))||
+  [...root.querySelectorAll('[contenteditable="true"]')].some(e=>adminEditorSnapshots.has(e)&&e.innerHTML!==adminEditorSnapshots.get(e));
+};
+const adminMarkFormClean=form=>{if(!form)return;adminFormSnapshots.set(form,adminFormState(form));form.dataset.dirty='false';};
+window.FxAdminUI={
+ markFieldsClean(form,names){
+  if(!form||!Array.isArray(names))return;
+  const saved=new URLSearchParams(adminFormSnapshots.get(form)||adminFormState(form));
+  const current=new URLSearchParams(adminFormState(form));
+  for(const name of names){
+   saved.delete(name);
+   for(const value of current.getAll(name))saved.append(name,value);
+  }
+  saved.sort();adminFormSnapshots.set(form,saved.toString());
+  if(!names.includes('body'))form.dataset.dirty='false';
+ }
+};
+function confirmAdminLeave(){
+ if(!adminHasUnsavedChanges())return Promise.resolve(true);
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog');dialog.className='admin-unsaved-dialog';
+  dialog.setAttribute('aria-labelledby','admin-unsaved-title');
+  dialog.innerHTML='<h2 id="admin-unsaved-title">Unsaved changes</h2><p>Leaving this section will discard changes you have not saved. What would you like to do?</p><div class="admin-unsaved-actions"><button type="button" class="btn outline" data-stay>Keep editing</button><button type="button" class="btn" data-discard>Discard and leave</button></div>';
+  document.body.append(dialog);
+  let finished=false;
+  const done=leave=>{if(finished)return;finished=true;dialog.close();dialog.remove();resolve(leave);};
+  dialog.querySelector('[data-stay]').onclick=()=>done(false);
+  dialog.querySelector('[data-discard]').onclick=()=>done(true);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();done(false);});
+  dialog.showModal();dialog.querySelector('[data-stay]').focus();
+ });
+}
+window.addEventListener('beforeunload',e=>{if(!adminSkipUnloadWarning&&adminHasUnsavedChanges()){e.preventDefault();e.returnValue='';}});
+function installGlobalSearch(tabs){
+ if(document.querySelector('#fx-global-search'))return;
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/fx-global-search.css?v=20261031-7';document.head.append(css);
+ const trigger=document.createElement('button');trigger.id='fx-global-search';trigger.type='button';trigger.className='fx-search-trigger';trigger.title='Search FxMyRide (Ctrl + K)';trigger.setAttribute('aria-label','Search FxMyRide');trigger.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/></svg>';const actions=document.querySelector('.admin-topbar-actions'); if(actions)actions.prepend(trigger);else document.querySelector('.admin-topbar')?.append(trigger);
+ const dialog=document.createElement('dialog');dialog.className='fx-search-dialog';dialog.setAttribute('aria-label','Search FxMyRide');
+ dialog.innerHTML='<div class="fx-search-head"><span>Search FxMyRide</span><button type="button" class="fx-search-close" aria-label="Close search">✕</button></div><div class="fx-search-field"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search admin tools" placeholder="Search pages, settings, reviews, images…" autocomplete="off"></div><div class="fx-search-results" role="listbox" aria-label="Matching pages"></div><div class="fx-search-foot">↑ ↓ Navigate <span>Enter Open</span> <span>Esc Close</span></div>';
+ document.body.append(dialog);
+ const input=dialog.querySelector('input'),results=dialog.querySelector('.fx-search-results');
+ const keywords={manager:'business controls management settings',overview:'dashboard summary',leads:'requests enquiries',jobs:'work orders',bookings:'calendar scheduling',customers:'vehicles clients',posts:'blog articles',reviews:'feedback',settings:'preferences',users:'staff permissions roles'};
+ const tools=[['governance','Settings centre','business settings preferences'],['documents','Financial documents','invoice credit'],['catalogue','Service catalogue','prices'],['event-operations','Event operations','residents'],['backups','Backups & recovery','restore'],['exports','Secure exports','download'],['privacy','Privacy requests','consent'],['staff','Staff roles & invitations','users access'],['blog-editorial','Editorial calendar','autosave recovery'],['media-management','Media library','images photos archive alt text'],['review-requests','Reviews & responses','moderation reply spam'],['automations','Automation centre','triggers'],['integrations','Integration centre','providers'],['analytics','Business analytics','metrics'],['system-health','System health','errors'],['staff-availability','Staff availability','technicians'],['job-checklists','Job checklists','tasks']];
+ const entries=[...tabs.map(([id,label])=>({id,label,kind:'page',terms:(label+' '+(keywords[id]||'')).toLowerCase()})),...tools.filter(([id])=>{const nav=document.querySelector('[data-bm-section="'+id+'"]');return me?.is_owner||nav||id==='media-management'&&has('media.upload')||id==='review-requests'&&(has('reviews.manage')||has('reviews.respond'))||id==='staff'&&has('users.manage')||id==='governance'&&has('settings.edit');}).map(([id,label,terms])=>({id,label,kind:'tool',terms:(label+' '+terms).toLowerCase()}))];let found=[],selected=0;
+ const close=()=>{if(dialog.open)dialog.close();trigger.focus();};
+ const open=()=>{dialog.showModal();input.value='';selected=0;render();input.focus();};
+ function render(){const q=input.value.trim().toLowerCase(),tokens=q.split(/\s+/).filter(Boolean);found=entries.filter(x=>tokens.every(t=>x.terms.includes(t))).slice(0,14);selected=Math.min(selected,Math.max(0,found.length-1));results.replaceChildren();if(!found.length){const p=document.createElement('p');p.className='fx-search-empty';p.textContent='No matching tools. Try another keyword.';results.append(p);return;}found.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.className='fx-search-result';b.setAttribute('role','option');b.setAttribute('aria-selected',String(i===selected));const title=document.createElement('strong');title.textContent=item.label;const kind=document.createElement('small');kind.textContent=item.kind==='tool'?'Business controls':'Admin page';b.append(title,kind);b.onclick=()=>activate(item);results.append(b);});}
+ function select(){results.querySelectorAll('[role=option]').forEach((b,i)=>b.setAttribute('aria-selected',String(i===selected)));results.querySelectorAll('[role=option]')[selected]?.scrollIntoView({block:'nearest'});}
+ async function activate(item){if(!(await confirmAdminLeave()))return;dialog.close();if(item.kind==='page'){await load(item.id);return;}await load('manager');const button=document.querySelector('[data-bm-section="'+item.id+'"]');if(button)button.click();else msg('This tool is unavailable for your current account.');}
+ trigger.onclick=open;dialog.querySelector('.fx-search-close').onclick=close;dialog.addEventListener('click',e=>{if(e.target===dialog)close();});input.oninput=()=>{selected=0;render();};dialog.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();selected=Math.min(found.length-1,selected+1);select();}else if(e.key==='ArrowUp'){e.preventDefault();selected=Math.max(0,selected-1);select();}else if(e.key==='Enter'){e.preventDefault();if(found[selected])activate(found[selected]);}};
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();dialog.open?close():open();}});
+}
 const label=(title,name,value='',type='text',extra='')=>`<label>${E(title)}<input name="${name}" type="${type}" value="${E(value)}" ${extra}></label>`;
 const area=(title,name,value='',extra='')=>`<label>${E(title)}<textarea name="${name}" ${extra}>${E(value)}</textarea></label>`;
 const select=(title,name,values,value='')=>`<label>${E(title)}<select name="${name}">${values.map(x=>`<option ${x===value?'selected':''}>${E(x)}</option>`).join('')}</select></label>`;
@@ -15,6 +81,8 @@ const exploreTables=()=>{
  const root=$('#admin-panel');if(!root)return;
  root.querySelectorAll('table').forEach((table)=>{
   if(table.dataset.explorerReady||!table.tHead||!table.tBodies.length)return;
+  // Dedicated screens already provide filters; avoid stacking a second complex filter bar.
+  if(['overview','reports','leads','jobs','bookings','customers','dispatch','inventory','communications','audit'].includes(tab)||table.tBodies[0].rows.length<12)return;
   const heads=[...table.tHead.querySelectorAll('tr:first-child th')];
   if(heads.length<2)return;
   table.dataset.explorerReady='1';
@@ -86,12 +154,13 @@ const enhanceWorkspaceNavigation=()=>{
 const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;const observer=new MutationObserver(()=>{exploreTables();enhanceWorkspaceNavigation();});observer.observe(root,{childList:true,subtree:true});exploreTables();enhanceWorkspaceNavigation();};
 const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
 const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fn(rows[+b.dataset.edit]));
-const sectionInfo={overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
-async function load(name){tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
+const sectionInfo={manager:['Business controls','Settings, documents, events and operations in one place.'],overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
+async function load(name){adminCustomDirty=()=>false;tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
+if(name==='manager'){await window.FxManager.open({api,has,msg});return;}
 if(['overview','reports','dispatch','inventory','communications'].includes(name)){
  if(!document.querySelector('#ops-styles')){const l=document.createElement('link');l.id='ops-styles';l.rel='stylesheet';l.href='/operations.css?v=saas-20261030';document.head.append(l);}
  const data=await api('admin/operations?view='+name);
- const cash=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(n||0)/100);
+ const cash=n=>n===null?'Restricted':new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(n||0)/100);
  const pretty=s=>String(s||'').replaceAll('_',' ').replace(/\b\w/g,x=>x.toUpperCase());
  const pill=(s,kind='neutral')=>'<span class="ops-pill '+kind+'"><span class="ops-dot"></span>'+E(pretty(s))+'</span>';
  const state=s=>({draft:['Draft','neutral'],quoted:['Quoted','info'],confirmed:['Confirmed','info'],scheduled:['Scheduled','info'],in_progress:['In Progress','warn'],completed:['Completed','good'],cancelled:['Cancelled','danger'],paid:['Paid','good'],sent:['Sent','info'],received:['Received','good'],failed:['Failed','danger']}[s]||[pretty(s),'neutral']);
@@ -112,17 +181,31 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
   const pipeline='<div class="ops-pipeline">'+[['new','New & Quoted',counts.new],['scheduled','Confirmed & Scheduled',counts.scheduled],['progress','In Progress',counts.progress],['done','Completed',counts.done]].map(([k,t,n])=>'<div class="ops-stage '+k+'"><strong>'+E(n)+'</strong><span>'+E(t)+'</span></div>').join('')+'</div>';
   const upcoming=table(['Appointment','Customer / job'],data.upcoming.map(b=>row(['<div class="ops-title">'+E(date(b.start_at))+'</div>',E(b.customer_name||b.title)])));
   const services=table(['Service','Jobs'],data.byService.map(x=>row(['<span class="ops-title">'+E(x.title)+'</span>','<strong>'+E(x.jobs)+'</strong>'])));
-  const stats='<div class="ops-grid">'+[
-   kpi('New service requests',data.requests_new,'Waiting for a response'),
+  const priorityMetrics=[
+   kpi('New requests',data.requests_new,'Waiting for a response'),
+   kpi('Unassigned jobs',data.unassigned,'Needs a technician'),
+   kpi('Low-stock items',data.low_stock,'At reorder threshold'),
+   kpi('Outstanding invoices',cash(data.outstanding_cents),'Unpaid invoice balances')
+  ];
+  const additionalMetrics=[
    kpi('Customers',data.customers,'Customer records'),
-   kpi('Jobs needing a technician',data.unassigned,'Open jobs without an assignment'),
-   kpi('Low-stock alerts',data.low_stock,'Items at reorder threshold'),
    kpi('Payments received',cash(data.payments_cents),'Recorded receipts'),
-   kpi('Outstanding invoices',cash(data.outstanding_cents),'Unpaid invoice balances'),
    kpi('Total invoiced',cash(data.total_invoiced_cents),'Excluding void invoices'),
    kpi('Request conversion',data.requests_total?Math.round(100*data.converted_requests/data.requests_total)+'%':'—','Requests linked to work orders')
-  ].join('')+'</div>';
-  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>'+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='reports'){const drawReport=()=>{const q=$('#report-service-search').value.toLowerCase(),min=$('#report-min-jobs').value,from=$('#report-from').value,to=$('#report-to').value;const matching=data.byService.filter(s=>String(s.title).toLowerCase().includes(q)&&(!min||Number(s.jobs)>=Number(min))).sort((a,b)=>b.jobs-a.jobs);const appointments=data.upcoming.filter(b=>{const day=b.start_at?new Date(b.start_at).toISOString().slice(0,10):'';return (!from||(day&&day>=from))&&(!to||(day&&day<=to));});$('#report-count').textContent=matching.length+' service categories · '+appointments.length+' upcoming appointments';$('#report-service-results').innerHTML=table(['Service','Jobs'],matching.map(s=>row([E(s.title),E(s.jobs)])));$('#report-appointments').innerHTML=table(['Appointment','Customer / job'],appointments.map(b=>row([E(date(b.start_at)),E(b.customer_name||b.title)])));};for(const id of ['report-service-search','report-min-jobs','report-from','report-to']){$('#'+id).addEventListener('input',drawReport);$('#'+id).addEventListener('change',drawReport);}$('#report-clear').onclick=()=>{for(const id of ['report-service-search','report-min-jobs','report-from','report-to'])$('#'+id).value='';drawReport();};drawReport();}
+  ];
+  const metricGrid=items=>'<div class="ops-grid">'+items.join('')+'</div>';
+  const stats=name==='overview'
+   ?metricGrid(priorityMetrics)+'<details class="ops-metrics-more"><summary>More business metrics</summary>'+metricGrid(additionalMetrics)+'</details>'
+   :metricGrid([additionalMetrics[1],priorityMetrics[3],additionalMetrics[3],priorityMetrics[2]]);
+  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
+    const shortcuts=[['leads','Review requests','leads.view'],['jobs','Open jobs','leads.view'],['bookings','Open calendar','bookings.manage'],['dispatch','Assign a technician','dispatch.view']].filter(([id,title,permission])=>!permission||has(permission));
+    if(shortcuts.length){
+     const nav=document.createElement('nav');nav.className='ops-quick-links';nav.setAttribute('aria-label','Daily shortcuts');
+     for(const [id,title] of shortcuts){const button=document.createElement('button');button.type='button';button.className='ops-btn secondary';button.textContent=title;button.onclick=()=>load(id);nav.append(button);}
+     $('.ops .ops-grid')?.before(nav);
+    }
+   }
+   if(name==='reports'){const drawReport=()=>{const q=$('#report-service-search').value.toLowerCase(),min=$('#report-min-jobs').value,from=$('#report-from').value,to=$('#report-to').value;const matching=data.byService.filter(s=>String(s.title).toLowerCase().includes(q)&&(!min||Number(s.jobs)>=Number(min))).sort((a,b)=>b.jobs-a.jobs);const appointments=data.upcoming.filter(b=>{const day=b.start_at?new Date(b.start_at).toISOString().slice(0,10):'';return (!from||(day&&day>=from))&&(!to||(day&&day<=to));});$('#report-count').textContent=matching.length+' service categories · '+appointments.length+' upcoming appointments';$('#report-service-results').innerHTML=table(['Service','Jobs'],matching.map(s=>row([E(s.title),E(s.jobs)])));$('#report-appointments').innerHTML=table(['Appointment','Customer / job'],appointments.map(b=>row([E(date(b.start_at)),E(b.customer_name||b.title)])));};for(const id of ['report-service-search','report-min-jobs','report-from','report-to']){$('#'+id).addEventListener('input',drawReport);$('#'+id).addEventListener('change',drawReport);}$('#report-clear').onclick=()=>{for(const id of ['report-service-search','report-min-jobs','report-from','report-to'])$('#'+id).value='';drawReport();};drawReport();}
  }
  if(name==='dispatch'){
   const assigned=data.orders.filter(o=>data.assignments.some(a=>a.work_order_id===o.id)).length;
@@ -265,6 +348,7 @@ if(name==='jobs'){
  $('#jobs-search').oninput=draw;$('#jobs-status').onchange=draw;for(const id of ['jobs-from','jobs-to','jobs-date-field','jobs-min','jobs-max'])$('#'+id).addEventListener('change',draw);$('#jobs-reset').onclick=()=>{for(const id of ['jobs-from','jobs-to','jobs-min','jobs-max'])$('#'+id).value='';$('#jobs-date-field').value='created';$('#jobs-status').value='';$('#jobs-search').value='';draw();};draw();return;
 }
 if(name==='leads'){
+ if(new URLSearchParams(location.search).has('lead'))leadView='active';
  const rows=await api('admin/leads?view='+leadView),metrics=await api('admin/metrics');
  const due=rows.filter(r=>r.follow_up_at&&r.follow_up_at<=Date.now()&&!['completed','closed'].includes(r.status));
  const details=r=>{try{const d=JSON.parse(r.details||'{}');return d&&typeof d==='object'&&!Array.isArray(d)?d:{};}catch{return {};}};
@@ -313,6 +397,12 @@ if(name==='leads'){
  };
  document.querySelectorAll('#lead-record-views [data-record-view]').forEach(b=>{b.classList.toggle('is-active',b.dataset.recordView===leadView);b.setAttribute('aria-pressed',String(b.dataset.recordView===leadView));b.onclick=run(async()=>{leadView=b.dataset.recordView;await load('leads');});});
  $('#search').oninput=draw;$('#status-filter').onchange=draw;$('#type-filter').onchange=draw;$('#leads-from').onchange=draw;$('#leads-to').onchange=draw;$('#leads-reset').onclick=()=>{$('#leads-from').value='';$('#leads-to').value='';draw();};draw();
+ const notificationLead=new URLSearchParams(location.search).get('lead');
+ if(notificationLead&&/^[a-f0-9-]{36}$/i.test(notificationLead)){
+  const record=rows.find(r=>r.id===notificationLead);
+  if(record)edit(record);
+  history.replaceState(null,'','/admin');
+ }
 }
 else if(name==='customers'){
  const [leads,crm,finance,serviceSettings]=await Promise.all([api('admin/leads'),api('admin/crm?view='+crmView),api('admin/finance'),api('admin/settings')]);
@@ -384,6 +474,15 @@ else if(name==='customers'){
     fin.insertAdjacentHTML('beforeend','<p><button type="button" class="btn" id="crm-print-invoice">View invoice</button> <button type="button" class="btn outline" id="crm-download-invoice">Download PDF</button> <button type="button" class="btn outline" id="crm-email-invoice">Prepare email</button></p>');
     $('#crm-print-invoice').onclick=()=>{window.open('/api/admin/invoice-pdf?id='+encodeURIComponent(i.id),'_blank','noopener');};$('#crm-download-invoice').onclick=()=>{window.location.href='/api/admin/invoice-pdf?id='+encodeURIComponent(i.id)+'&download=1';};
     $('#crm-email-invoice').onclick=()=>{if(!c.email){msg('Add a customer email address first.');return;}const subject='FxMyRide invoice FX-'+i.id.slice(0,8).toUpperCase(),body=['Hello '+c.name+',','','Please find your FxMyRide invoice for '+fmt(i.total_cents)+'.','You can pay by cash, e-transfer or another agreed method. Online payment is optional.','','Thank you,','FxMyRide'].join('\\n');location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);msg('Email draft opened. Save the invoice as PDF and attach it before sending.');};
+    const sq=document.createElement('div');sq.className='panel';sq.style.marginTop='1rem';sq.innerHTML='<h3>Square Tap to Pay</h3><p id="crm-square-note">Checking Square setup…</p><a class="btn" id="crm-square-link" style="display:none">Collect with Square app</a>';fin.append(sq);
+    const sqLink=sq.querySelector('#crm-square-link'),sqNote=sq.querySelector('#crm-square-note');
+    api('admin/square-pos?invoice_id='+encodeURIComponent(i.id)).then(result=>{
+     if(!result.available){sqNote.textContent=result.reason||'Square POS is not configured.';return;}
+     const os=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'ios':/Android/i.test(navigator.userAgent)?'android':null;
+     if(!os){sqNote.textContent='Open this invoice on an iPhone or Android phone with the Square Point of Sale app installed.';return;}
+     sqLink.href=result[os];sqLink.style.display='inline-flex';
+     sqNote.textContent='Collect '+fmt(result.amount_cents)+' in Square POS. Confirm the result in Square before recording payment here. Square returning to FxMyRide is not proof of payment.';
+    }).catch(error=>{sqNote.textContent='Square setup unavailable: '+error.message;});
     $('#crm-inv-status').onsubmit=run(async ev=>{await api('admin/finance',{action:'invoice_status',id:i.id,...fields(ev.target)},'POST');await load('customers');});if($('#crm-payment'))$('#crm-payment').onsubmit=run(async ev=>{const d=fields(ev.target);await api('admin/finance',{action:'payment',invoice_id:i.id,amount_cents:Math.round(Number(d.amount)*100),provider:d.provider,provider_reference:d.provider_reference},'POST');await load('customers');msg('Payment recorded manually.');});});
   if(has('leads.edit')){
    document.querySelectorAll('[data-convert]').forEach(b=>b.onclick=run(async()=>saveAction({action:'convert',lead_id:cl[+b.dataset.convert].id})));
@@ -466,9 +565,58 @@ else if(name==='customers'){
   }
  }
 }
-else if(name==='bookings'){const rows=await api('admin/bookings');panel(`<h2>Schedule & blocked time</h2><p>Times are displayed in your device timezone: ${E(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Overlapping jobs and blocks are prevented for one service crew.</p><div class="calendar-toolbar"><button type="button" class="btn outline" id="calendar-prev">← Previous</button><strong id="calendar-label"></strong><button type="button" class="btn outline" id="calendar-next">Next →</button><button type="button" class="btn outline" id="calendar-today">Today</button></div><div class="phase2-filters"><label>Search events<input id="calendar-search" type="search" placeholder="Booking title…"></label><label>Type<select id="calendar-kind"><option value="all">All types</option><option value="job">Jobs</option><option value="block">Blocked time</option></select></label><label>Status<select id="calendar-status"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><button type="button" id="calendar-clear" class="btn outline">Clear filters</button></div><p class="phase2-count" id="calendar-count" role="status"></p><div id="calendar-grid" class="calendar-grid" aria-label="Monthly job calendar"></div><button id="new" class="btn">Add booking or block</button>${list(rows,[['Title','title'],['Start',r=>date(r.start_at)],['End',r=>date(r.end_at)],['Type','kind'],['Status','status']])}<div id="edit"></div>`);const edit=(r={})=>{$('#edit').innerHTML=form('booking',`<h3>${r.id?'Edit booking':'New booking'}</h3>${label('Title','title',r.title,'text','required maxlength="150"')}${label('Lead reference (optional)','lead_id',r.lead_id)}<div class="row">${label('Start','start',local(r.start_at),'datetime-local','required')}${label('End','end',local(r.end_at),'datetime-local','required')}</div>${select('Type','kind',['job','block'],r.kind)}${select('Status','status',['confirmed','completed','cancelled'],r.status)}${area('Private notes','notes',r.notes)}${save}`);$('#booking').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/bookings',{...d,id:r.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()});await load(tab);msg('Schedule saved.');});};const month=new Date();month.setDate(1);const drawCalendar=()=>{const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();$('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});$('#calendar-count').textContent=rows.filter(r=>{const d=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return d.getFullYear()===year&&d.getMonth()===m&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);}).length+' matching events this month';$('#calendar-grid').innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="calendar-weekday">${x}</div>`).join('')+Array.from({length:first},()=>'<div class="calendar-cell calendar-empty"></div>').join('')+Array.from({length:days},(_,i)=>{const d=i+1,events=rows.filter(r=>{const start=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return start.getFullYear()===year&&start.getMonth()===m&&start.getDate()===d&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);});return `<div class="calendar-cell"><span class="calendar-day">${d}</span>${events.slice(0,4).map(r=>`<div class="calendar-event calendar-event--${E(r.kind)}" title="${E(r.title)}">${E(new Date(r.start_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))} ${E(r.title)}</div>`).join('')}${events.length>4?`<small>+${events.length-4} more</small>`:''}</div>`;}).join('');};for(const id of ['calendar-search','calendar-kind','calendar-status']){const el=$('#'+id);el.addEventListener('input',drawCalendar);el.addEventListener('change',drawCalendar);}$('#calendar-clear').onclick=()=>{$('#calendar-search').value='';$('#calendar-kind').value='all';$('#calendar-status').value='all';drawCalendar();};$('#calendar-prev').onclick=()=>{month.setMonth(month.getMonth()-1);drawCalendar();};$('#calendar-next').onclick=()=>{month.setMonth(month.getMonth()+1);drawCalendar();};$('#calendar-today').onclick=()=>{month.setTime(Date.now());month.setDate(1);drawCalendar();};drawCalendar();edits(rows,edit);$('#new').onclick=()=>edit();}
-else if(name==='posts'){const rows=await api('admin/posts');panel(`<div class="toolbar"><h2>Car care journal</h2>${has('posts.create')?'<button id="new" class="btn">Write an article</button>':''}</div>${list(rows,[['Title','title'],['Author','author_name'],['Category','category'],['Status',r=>r.published?(r.publish_at>Date.now()?'Scheduled':'Published'):r.workflow],['Updated',r=>date(r.updated_at)]])}<div id="edit"></div>`);edits(rows,editPost);if($('#new'))$('#new').onclick=()=>editPost();}
-else if(name==='reviews'){const rows=await api('admin/reviews');panel(`<h2>Customer reviews</h2><p>Publish only genuine feedback with permission. Demo reviews are always hidden in production.</p><button id="new" class="btn">Add genuine review</button>${list(rows,[['Name','name'],['Rating','rating'],['Source','source'],['Sample',r=>r.is_demo?'Yes':'No']])}<div id="edit"></div>`);const edit=(r={})=>{if(r.is_demo){msg('Samples cannot be converted into genuine reviews. Add a new customer review.');return;}$('#edit').innerHTML=form('review',`${label('Display name','name',r.name,'text','required')}${area('Review','quote',r.quote,'required minlength="10"')}${select('Rating','rating',['5','4','3','2','1'],String(r.rating||5))}${label('Source','source',r.source)}${checkbox('This is genuine feedback and I have permission to publish it.','permission')}${checkbox('Publish on the website','published',r.published)}${save}`);$('#review').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/reviews',{...d,id:r.id,rating:+d.rating,permission:!!d.permission,published:!!d.published});await load(tab);msg('Review saved.');});};edits(rows,edit);$('#new').onclick=()=>edit();}
+else if(name==='bookings'){const [rows,leadRecords]=await Promise.all([api('admin/bookings'),api('admin/leads').catch(()=>[])]);const leadOptions=Array.isArray(leadRecords)?leadRecords:[];panel(`<h2>Schedule & blocked time</h2><p>Times are displayed in your device timezone: ${E(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Overlapping jobs and blocks are prevented for one service crew.</p><div class="calendar-toolbar"><button type="button" class="btn outline" id="calendar-prev">← Previous</button><strong id="calendar-label"></strong><button type="button" class="btn outline" id="calendar-next">Next →</button><button type="button" class="btn outline" id="calendar-today">Today</button></div><div class="phase2-filters"><label>Search events<input id="calendar-search" type="search" placeholder="Booking title…"></label><label>Type<select id="calendar-kind"><option value="all">All types</option><option value="job">Jobs</option><option value="block">Blocked time</option></select></label><label>Status<select id="calendar-status"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><button type="button" id="calendar-clear" class="btn outline">Clear filters</button></div><div class="calendar-view-controls"><label>Calendar view<select id="calendar-view"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="agenda">Agenda</option></select></label><label id="calendar-date-control" hidden>Selected date<input type="date" id="calendar-focus-date"></label></div><p class="phase2-count" id="calendar-count" role="status"></p><div id="calendar-grid" class="calendar-grid" aria-label="Monthly job calendar"></div><button id="new" class="btn">Add booking or block</button>${list(rows,[['Title','title'],['Start',r=>date(r.start_at)],['End',r=>date(r.end_at)],['Type','kind'],['Status','status']])}<div id="edit"></div>`);const edit=(r={})=>{$('#edit').innerHTML=form('booking',`<h3>${r.id?'Edit booking':'New booking'}</h3>${label('Title','title',r.title,'text','required maxlength="150"')}${leadOptions.length?'<label>Linked request (optional)<select name="lead_id"><option value="">No linked request</option>'+leadOptions.map(lead=>'<option value="'+E(lead.id)+'"'+(lead.id===r.lead_id?' selected':'')+'>'+E((lead.name||'Customer')+' · '+(lead.service||'Request'))+'</option>').join('')+(r.lead_id&&!leadOptions.some(lead=>lead.id===r.lead_id)?'<option selected value="'+E(r.lead_id)+'">Previously linked request</option>':'')+'</select></label>':label('Lead reference (optional)','lead_id',r.lead_id)}<div class="row">${label('Start','start',local(r.start_at),'datetime-local','required')}${label('End','end',local(r.end_at),'datetime-local','required')}</div>${select('Type','kind',['job','block'],r.kind)}${select('Status','status',['confirmed','completed','cancelled'],r.status)}${area('Private notes','notes',r.notes)}${save}`);$('#booking').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/bookings',{...d,id:r.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()});await load(tab);msg('Schedule saved.');});};const month=new Date();month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);
+ const openCalendarRecord=id=>{
+  const record=rows.find(r=>String(r.id)===String(id));if(!record)return;
+  edit(record);const area=$('#edit');area?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  area?.querySelector('input,select,textarea')?.focus({preventScroll:true});
+ };
+ const bindCalendarRecords=()=>document.querySelectorAll('#calendar-grid [data-calendar-edit]').forEach(button=>button.onclick=()=>openCalendarRecord(button.dataset.calendarEdit));
+ const drawCalendar=()=>{const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();$('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});$('#calendar-count').textContent=rows.filter(r=>{const d=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return d.getFullYear()===year&&d.getMonth()===m&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);}).length+' matching events this month';const calendarElement=$('#calendar-grid');
+ const view=$('#calendar-view').value,focus=$('#calendar-focus-date').value;
+ if((view==='day'||view==='week')&&focus){
+  const focused=new Date(focus+'T12:00:00');
+  if(view==='day')$('#calendar-label').textContent=focused.toLocaleDateString(undefined,{weekday:'short',month:'long',day:'numeric',year:'numeric'});
+  else{
+   const start=new Date(focused);start.setDate(start.getDate()-start.getDay());
+   const end=new Date(start);end.setDate(start.getDate()+6);
+   const brief=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   $('#calendar-label').textContent=brief(start)+' – '+brief(end)+', '+end.getFullYear();
+  }
+ }
+ $('#calendar-date-control').hidden=!['day','week'].includes(view);
+ if(view!=='month'||window.matchMedia('(max-width:700px)').matches){
+  const focusStart=focus?new Date(focus+'T12:00:00'):new Date();
+  const begin=new Date(focusStart.getFullYear(),focusStart.getMonth(),focusStart.getDate()-focusStart.getDay());
+  const finish=new Date(begin.getFullYear(),begin.getMonth(),begin.getDate()+7);
+
+  const query=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;
+  const visible=rows.filter(r=>{const dt=new Date(r.start_at);const period=view==='day'?dt.toDateString()===focusStart.toDateString():view==='week'?dt>=begin&&dt<finish:dt.getFullYear()===year&&dt.getMonth()===m;return period&&(!query||String(r.title).toLowerCase().includes(query))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);}).sort((a,b)=>a.start_at-b.start_at);
+  $('#calendar-count').textContent=visible.length+' matching events '+(view==='day'?'on selected day':view==='week'?'in selected week':'this month');
+  calendarElement.classList.add('calendar-agenda');calendarElement.setAttribute('aria-label','Appointments this month');
+  calendarElement.innerHTML=visible.length?visible.map(r=>{const dt=new Date(r.start_at);
+   return '<button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'"><span class="calendar-agenda-date"><strong>'+E(dt.toLocaleDateString(undefined,{day:'2-digit'}))+'</strong><small>'+E(dt.toLocaleDateString(undefined,{weekday:'short'}))+'</small></span><span class="calendar-agenda-info"><strong>'+E(r.title)+'</strong><span>'+E(dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.status)+'</span></span></button>';
+  }).join(''):'<p class="calendar-agenda-empty">No events match this view. Choose another date, clear filters, or add a booking.</p>';
+  bindCalendarRecords();return;
+ }
+ calendarElement.classList.remove('calendar-agenda');calendarElement.setAttribute('aria-label','Monthly job calendar');
+ $('#calendar-grid').innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="calendar-weekday">${x}</div>`).join('')+Array.from({length:first},()=>'<div class="calendar-cell calendar-empty"></div>').join('')+Array.from({length:days},(_,i)=>{const d=i+1,events=rows.filter(r=>{const start=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return start.getFullYear()===year&&start.getMonth()===m&&start.getDate()===d&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);});return `<div class="calendar-cell"><span class="calendar-day">${d}</span>${events.slice(0,4).map(r=>`<button type="button" class="calendar-event calendar-event--${E(r.kind)}" title="Open ${E(r.title)}" data-calendar-edit="${E(r.id)}">${E(new Date(r.start_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))} ${E(r.title)}</button>`).join('')}${events.length>4?`<small>+${events.length-4} more</small>`:''}</div>`;}).join('');bindCalendarRecords();};for(const id of ['calendar-search','calendar-kind','calendar-status','calendar-view','calendar-focus-date']){const el=$('#'+id);el.addEventListener('input',drawCalendar);el.addEventListener('change',drawCalendar);}$('#calendar-clear').onclick=()=>{$('#calendar-search').value='';$('#calendar-kind').value='all';$('#calendar-status').value='all';drawCalendar();};const navigateCalendar=delta=>{
+  const view=$('#calendar-view').value;
+  if(view==='day'||view==='week'){
+   const focus=new Date($('#calendar-focus-date').value+'T12:00:00');
+   focus.setDate(focus.getDate()+delta*(view==='week'?7:1));
+   $('#calendar-focus-date').value=local(focus.getTime()).slice(0,10);
+  }else month.setMonth(month.getMonth()+delta);
+  drawCalendar();
+ };
+ $('#calendar-prev').onclick=()=>navigateCalendar(-1);
+ $('#calendar-next').onclick=()=>navigateCalendar(1);
+ $('#calendar-today').onclick=()=>{month.setTime(Date.now());month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);drawCalendar();};drawCalendar();edits(rows,edit);$('#new').onclick=()=>edit();}
+else if(name==='posts'){const rows=await api('admin/posts');panel(`<div class="toolbar"><h2>Car care journal</h2>${has('posts.create')?'<button id="new" class="btn">Write an article</button>':''}</div>${list(rows,[['Title','title'],['Author','author_name'],['Category','category'],['Status',r=>r.published?(r.publish_at>Date.now()?'Scheduled':'Published'):r.workflow],['Updated',r=>date(r.updated_at)]])}<div id="edit"></div>`);edits(rows,editPost);
+ const requestedPost=window.fx2EditBlogId;window.fx2EditBlogId=null;
+ if(requestedPost){const selectedPost=rows.find(post=>post.id===requestedPost);if(selectedPost)editPost(selectedPost);else msg('The selected article is not available in your Blog workspace.');}
+ if($('#new'))$('#new').onclick=()=>editPost();}
+else if(name==='reviews'){const rows=await api('admin/reviews');panel(`<h2>Customer reviews</h2><p>Publish only genuine feedback with permission. Demo reviews are always hidden in production.</p><button id="new" class="btn">Add genuine review</button>${list(rows,[['Name','name'],['Rating','rating'],['Source','source'],['Sample',r=>r.is_demo?'Yes':'No'],['Published',r=>r.published?'Yes':'No']])}<div id="edit"></div>`);const edit=(r={})=>{if(r.is_demo){msg('Samples cannot be converted into genuine reviews. Add a new customer review.');return;}$('#edit').innerHTML=form('review',`${label('Display name','name',r.name,'text','required')}${area('Review','quote',r.quote,'required minlength="10"')}${select('Rating','rating',['5','4','3','2','1'],String(r.rating||5))}${label('Source','source',r.source)}${checkbox('This is genuine feedback and I have permission to publish it.','permission')}${checkbox('Publish on the website','published',r.published)}${save}`);$('#review').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/reviews',{...d,id:r.id,rating:+d.rating,permission:!!d.permission,published:!!d.published});await load(tab);msg('Review saved.');});};edits(rows,edit);$('#new').onclick=()=>edit();}
 else if(name==='settings'){const s=await api('admin/settings');panel('<div class="panel"><h2>Settings centre</h2><p>Manage your public website separately from internal Business Manager defaults. Choose a section below. Changes remain saved until you update them.</p><nav class="ops-section-nav" aria-label="Settings sections"><button type="button" class="ops-section-tab is-active" data-settings-view="website" aria-pressed="true">Website & branding</button><button type="button" class="ops-section-tab" data-settings-view="business" aria-pressed="false">Business operations</button></nav></div><div id="website-settings-panel"></div><div id="business-settings-panel" hidden></div>');const websitePanel=document.createElement('div');websitePanel.innerHTML=form('settings',`<h2>Business settings</h2>${label('Contact email','email',s.email,'email','required')}${label('Phone number','phone',s.phone,'tel','required')}${checkbox('This is our real business phone number. Enable click-to-call.','phoneLive',s.phoneLive)}${label('Hours / availability message','hours',s.hours)}
 <label>
   Default colour palette
@@ -498,24 +646,296 @@ ${label('Battery service button', 'batteryCta', s.batteryCta)}
 
 ${label('Mobile call button', 'mobileCallLabel', s.mobileCallLabel)}
 ${label('Mobile quote button', 'mobileQuoteLabel', s.mobileQuoteLabel)}
-${save}<p>Domain, email API keys and hosting settings stay in the private .env file. See README.</p>`);$('#website-settings-panel').append(websitePanel);$('#settings').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/settings',{...d,phoneLive:!!d.phoneLive},'PATCH');msg('Settings saved. Refresh the public website to see them.');});
+${save}<p>Domain, email API keys and hosting settings stay in the private .env file. See README.</p>`);$('#website-settings-panel').append(websitePanel);$('#settings').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/settings',{...d,phoneLive:!!d.phoneLive},'PATCH');adminMarkFormClean(e.target);msg('Settings saved. Refresh the public website to see them.');});
  const prefs=await api('admin/business-preferences');
- const groups={scheduling:'Scheduling',jobs:'Jobs and work orders',customers:'Customers',inventory:'Inventory',billing:'Billing'};const choices={timezone:['America/Toronto','America/Vancouver','America/Edmonton','America/Winnipeg','America/Halifax','America/St_Johns'],week_start:['monday','sunday'],booking_buffer_minutes:[0,15,30,45,60,90,120],default_job_minutes:[30,60,90,120,180,240],default_priority:['normal','high','urgent'],require_completion_notes:[false,true],require_completion_checklist:[false,true],duplicate_phone_warning:[false,true],require_email:[false,true],archive_retention_days:[30,90,180,365],default_reorder_level:[1,2,5,10,20],low_stock_alerts:[false,true],stock_adjustment_approval:[false,true],currency:['CAD'],estimate_valid_days:[7,14,30,60],payment_terms_days:[0,7,14,30,60],default_labour_rate_cents:[5000,7500,10000,12500,15000,20000]};
- const host=document.createElement('section');host.className='panel';
- host.innerHTML='<h2>Business Manager preferences</h2><p>Saved defaults only. These preferences do not yet enforce booking, job, stock or billing rules.</p>'+Object.entries(prefs.preferences).map(([group,values])=>'<form class="panel" data-preference-group="'+E(group)+'"><h3>'+E(groups[group])+'</h3>'+Object.entries(values).map(([key,value])=>'<label>'+E(key.replaceAll('_',' '))+'<select name="'+E(key)+'">'+choices[key].map(choice=>'<option value="'+E(String(choice))+'"'+(choice===value?' selected':'')+'>'+E(typeof choice==='boolean'?(choice?'Yes':'No'):String(choice))+'</option>').join('')+'</select></label>').join('')+'<button type="submit" class="btn">Save '+E(groups[group])+'</button></form>').join('');
- $('#business-settings-panel').append(host);
- document.querySelectorAll('[data-settings-view]').forEach(button=>{button.onclick=()=>{const isBusiness=button.dataset.settingsView==='business';$('#business-settings-panel').hidden=!isBusiness;$('#website-settings-panel').hidden=isBusiness;document.querySelectorAll('[data-settings-view]').forEach(b=>{const active=b===button;b.classList.toggle('is-active',active);b.setAttribute('aria-pressed',String(active));});};});
- host.querySelectorAll('[data-preference-group]').forEach(f=>{f.onsubmit=run(async()=>{const group=f.dataset.preferenceGroup,values={};for(const [key,value] of new FormData(f)){const old=prefs.preferences[group][key];values[key]=typeof old==='boolean'?value==='true':typeof old==='number'?Number(value):value;}await api('admin/business-preferences',{group,values});msg(groups[group]+' preferences saved.');});});
+ await window.FxManager.preferences($('#business-settings-panel'),prefs,api,has);
+ document.querySelectorAll('[data-settings-view]').forEach(button=>{button.onclick=()=>{const business=button.dataset.settingsView==='business';$('#business-settings-panel').hidden=!business;$('#website-settings-panel').hidden=business;document.querySelectorAll('[data-settings-view]').forEach(b=>{b.setAttribute('aria-pressed',String(b===button));b.classList.toggle('is-active',b===button);});};});
 }
-else if(name==='apartment-events'){const response=await api('admin/apartment-events');const events=response.events;const render=()=>{panel(`<h2>Apartment service days</h2><p>Each building has its own QR link and resident request form. Dates are in Ontario local time. Capacity 0 means unlimited requests; requests do not confirm appointments.</p><button type="button" class="btn" id="add-event">Add apartment</button>${events.map((ev,i)=>`<fieldset class="panel editor"><legend>${E(ev.name)}</legend><p><a href="/${E(ev.slug)}" target="_blank" rel="noopener">/${E(ev.slug)}</a></p>${label('Apartment name','name'+i,ev.name,'text','required maxlength="100"')}${label('URL slug','slug'+i,ev.slug,'text','required pattern="[a-z0-9]+(-[a-z0-9]+)*"')}${label('Service date','serviceDate'+i,ev.serviceDate,'date','required')}${label('Booking deadline','deadline'+i,ev.deadline,'date','required')}${label('Resident on-rim price CAD','price'+i,ev.price,'number','required min="0" max="10000" step="0.01"')}${label('Maximum requests (0 = no limit)','capacity'+i,ev.capacity,'number','required min="0" step="1"')}${checkbox('Accepting requests','open'+i,ev.open)}<button type="button" data-remove-event="${i}" class="btn outline">Remove apartment</button></fieldset>`).join('')}<button class="btn" id="save-events">Save apartment events</button><p id="events-note" role="status"></p>`);$('#add-event').onclick=()=>{events.push({name:'New Apartment',slug:'new-apartment-'+(events.length+1),serviceDate:'2026-11-07',deadline:'2026-11-06',price:39.99,capacity:0,open:false});render();};document.querySelectorAll('[data-remove-event]').forEach(b=>b.onclick=()=>{events.splice(+b.dataset.removeEvent,1);render();});$('#save-events').onclick=run(async()=>{const next=events.map((ev,i)=>({...ev,name:document.querySelector('[name="name'+i+'"]').value,slug:document.querySelector('[name="slug'+i+'"]').value,serviceDate:document.querySelector('[name="serviceDate'+i+'"]').value,deadline:document.querySelector('[name="deadline'+i+'"]').value,price:+document.querySelector('[name="price'+i+'"]').value,capacity:+document.querySelector('[name="capacity'+i+'"]').value,open:document.querySelector('[name="open'+i+'"]').checked}));await api('admin/apartment-events',{events:next},'PATCH');msg('Apartment event settings saved.');await load('apartment-events');});};render();}
-else if(name==='services'){const s=await api('admin/services');panel(form('services',`<h2>Services & starting prices</h2>${s.packages.map((p,i)=>`<fieldset><legend>${E(p.name)}</legend>${label('Starting price in CAD','price'+i,p.price,'number','min="0" max="10000" step="0.01" required')}${label('Short description','intro'+i,p.intro)}${area('Included items (one per line)','items'+i,p.items.join('\n'))}</fieldset>`).join('')}${s.services.map((p,i)=>`<fieldset><legend>${E(p.name)}</legend>${label('Search title','title'+i,p.title)}${area('Search description','description'+i,p.description)}${label('Small heading','tag'+i,p.tag)}${area('Service introduction','serviceintro'+i,p.intro)}</fieldset>`).join('')}${save}`));$('#services').onsubmit=run(async e=>{const d=fields(e.target);s.packages.forEach((p,i)=>{p.price=+d['price'+i];p.intro=d['intro'+i];p.items=d['items'+i].split('\n').filter(Boolean);});s.services.forEach((p,i)=>{for(const k of ['title','description','tag'])p[k]=d[k+i];p.intro=d['serviceintro'+i];});await api('admin/services',s,'PATCH');msg('Service details and prices saved.');});}
-else if(name==='users'){const rows=await api('admin/users');panel(`<h2>Staff access</h2><p>Tick exactly what each person may handle. Changes sign that user out. The owner always retains full access.</p><button id="new" class="btn">Add staff member</button>${list(rows,[['Username','username'],['Name','name'],['Active',r=>r.active?'Yes':'No'],['Two-step sign-in',r=>r.two_factor?'Enabled':'Not enabled']])}<div id="edit"></div>`);const edit=(r={permissions:[],active:true})=>{if(r.is_owner){msg('Use My account to update the owner password or two-step sign-in.');return;}$('#edit').innerHTML=form('staff',`<h3>${r.id?'Edit staff access':'New staff member'}</h3>${label('Username','username',r.username,'text','required pattern="[a-z0-9._-]{3,50}"')}${label('Display name','name',r.name,'text','required')}${label(r.id?'New password (leave blank to keep)':'Initial password','password','','password',r.id?'minlength="12"':'required minlength="12"')}${checkbox('Account active','active',r.active)}<fieldset><legend>Staff permissions</legend><p>Grant only the access this staff member needs. View and manage permissions are separate. New modules require their own permissions; existing staff are not granted access automatically.</p>${Object.entries({Customer:['leads.','bookings.'],Operations:['dispatch.','inventory.','finance.','reports.'],Communications:['communications.'],Website:['posts.','media.','reviews.','services.','settings.'],Administration:['users.','audit.','data.']}).map(([group,prefixes])=>'<fieldset><legend>'+E(group)+'</legend>'+Object.entries(permissions).filter(([k])=>has(k)&&prefixes.some(prefix=>k.startsWith(prefix))).map(([k,v])=>checkbox(v,k,r.permissions.includes(k))).join('')+'</fieldset>').join('')}</fieldset>${save}`);$('#staff').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/users',{id:r.id,username:d.username,name:d.name,password:d.password,active:!!d.active,permissions:Object.keys(permissions).filter(k=>d[k])});await load(tab);msg('Staff account saved.');});};edits(rows,edit);$('#new').onclick=()=>edit();}
+else if(name==='apartment-events'){
+ const response=await api('admin/apartment-events'),events=response.events;
+ let eventEditsPending=false;adminCustomDirty=()=>eventEditsPending;
+ const capture=()=>{
+  for(let i=0;i<events.length;i++){
+   const get=key=>document.querySelector('[name="'+key+i+'"]');
+   if(!get('name'))continue;
+   events[i]={...events[i],name:get('name').value,slug:get('slug').value,serviceDate:get('serviceDate').value,deadline:get('deadline').value,price:get('price').value,capacity:get('capacity').value,open:get('open').checked};
+  }
+ };
+ const render=()=>{
+  panel(`<div class="toolbar"><h2>Apartment service days</h2><button type="button" class="btn" id="add-event">Add service day</button></div><p>Each building has its own QR link and resident request form. Ontario dates apply. Requests are not confirmed appointments.</p>${events.map((ev,i)=>`<fieldset class="panel editor" data-apartment-edit data-event-index="${i}"><legend>${E(ev.name||'New service day')}</legend><p>${ev.slug?'<a href="/'+E(ev.slug)+'" target="_blank" rel="noopener">View resident page</a>':'Set the page identifier before sharing the resident link.'}</p>${label('Apartment name','name'+i,ev.name,'text','required maxlength="100"')}${label('URL identifier','slug'+i,ev.slug,'text','required pattern="[a-z0-9]+(-[a-z0-9]+)*"')}${label('Service date','serviceDate'+i,ev.serviceDate,'date','required')}${label('Booking deadline','deadline'+i,ev.deadline,'date','required')}${label('Resident on-rim price (CAD)','price'+i,ev.price,'number','required min="0" max="10000" step="0.01"')}${label('Maximum requests (0 = unlimited)','capacity'+i,ev.capacity,'number','required min="0" step="1"')}${checkbox('Accepting requests','open'+i,ev.open)}<button type="button" data-remove-event="${i}" class="btn outline">Remove service day</button></fieldset>`).join('')}<div class="admin-event-save"><button type="button" class="btn" id="save-events">Save service days</button><span id="events-note" role="status"></span></div>`);
+  document.querySelectorAll('[data-apartment-edit] input,[data-apartment-edit] select,[data-apartment-edit] textarea').forEach(field=>{
+   field.addEventListener('input',()=>{eventEditsPending=true;});
+   field.addEventListener('change',()=>{eventEditsPending=true;});
+  });
+  $('#add-event').onclick=()=>{capture();events.push({name:'',slug:'',serviceDate:'',deadline:'',price:'',capacity:0,open:false});eventEditsPending=true;render();document.querySelector('[name="name'+(events.length-1)+'"]')?.focus();};
+  document.querySelectorAll('[data-remove-event]').forEach(button=>button.onclick=()=>{
+   capture();const i=Number(button.dataset.removeEvent);
+   if(!confirm('Remove this service day from the draft? Saving will change configured events. Check existing resident requests and public links before proceeding.'))return;
+   events.splice(i,1);eventEditsPending=true;render();
+  });
+  $('#save-events').onclick=run(async()=>{
+   capture();
+   for(let i=0;i<events.length;i++){
+    const event=events[i],missing=!event.name.trim()||!event.slug.trim()||!event.serviceDate||!event.deadline||String(event.price).trim()==='';
+    const invalid=!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(event.slug)||!Number.isFinite(Number(event.price))||Number(event.price)<0||Number(event.price)>10000||!Number.isInteger(Number(event.capacity))||Number(event.capacity)<0;
+    if(missing||invalid){msg('Complete valid service day details before saving.');document.querySelector('[name="name'+i+'"]')?.closest('fieldset')?.scrollIntoView({block:'start'});return;}
+   }
+   const next=events.map(ev=>({...ev,price:Number(ev.price),capacity:Number(ev.capacity)}));
+   await api('admin/apartment-events',{events:next},'PATCH');
+   eventEditsPending=false;await load('apartment-events');msg('Service days saved.');
+  });
+ };
+ render();
+}
+else if(name==='services'){
+ const saved=await api('admin/services');
+ const catalogue=saved;
+ let kind='packages',selected=-1;
+ panel('<div class="fx2-main-head"><div><h2>Services & website prices</h2><p>Edit one offering at a time. Website package prices change only when you explicitly save them. Internal effective-dated pricing is managed separately in Business Controls.</p></div><button type="button" class="btn outline" id="fx2-open-catalogue">Advanced service catalogue</button></div><nav class="fx2-kind-switch" aria-label="Service editing mode"><button type="button" class="btn outline" data-service-kind="packages" aria-pressed="true">Website packages</button><button type="button" class="btn outline" data-service-kind="services" aria-pressed="false">Service pages & SEO</button></nav><label class="fx2-search">Find an offering<input id="fx2-service-search" type="search" placeholder="Search names"></label><div id="fx2-service-list" class="fx2-card-grid"></div><div id="fx2-service-detail"></div>');
+ $('#fx2-open-catalogue').onclick=()=>{window.fxRequestedBusinessTool='catalogue';document.querySelector('[data-tab="manager"]')?.click();};
+ const nav=document.querySelectorAll('[data-service-kind]');
+ const records=()=>kind==='packages'?catalogue.packages:catalogue.services;
+ const clearEditor=()=>{$('#fx2-service-detail').replaceChildren();selected=-1;};
+ const edit=async(index)=>{
+  if(selected===index)return;
+  if(selected!==-1&&!(await confirmAdminLeave()))return;
+  const record=records()[index];if(!record)return;
+  selected=index;
+  const packageMode=kind==='packages';
+  const intro=packageMode?'Website package':'Service information';
+  $('#fx2-service-detail').innerHTML=form('services','<div class="fx2-editor-header"><h3>Edit '+E(record.name)+'</h3><p>'+E(intro)+' · Changes are not public until saved.</p></div>'+
+   (packageMode
+     ?label('Starting price (CAD)','price',record.price,'number','required min="0" max="10000" step="0.01"')+label('Short description','intro',record.intro,'text','required')+area('Included items (one per line)','items',(record.items||[]).join('\n'))
+     :label('Search title','title',record.title)+area('Search description','description',record.description)+label('Small heading','tag',record.tag)+area('Service introduction','intro',record.intro))+
+   '<p class="fx2-edit-note">Preview shows the last saved website version, not unsaved edits.</p>'+save+' <a class="btn outline" target="_blank" rel="noopener" href="'+(packageMode?'/services':'/services/'+E(record.slug||''))+'">Preview saved page</a>');
+  $('#services').onsubmit=run(async e=>{
+   const d=fields(e.target),updated={...record};
+   if(packageMode){
+    const proposed=Number(d.price);
+    if(!Number.isFinite(proposed)||proposed<0||proposed>10000)throw Error('Enter a valid starting price.');
+    updated.price=proposed;updated.intro=d.intro;updated.items=d.items.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(updated.price!==Number(record.price)&&!confirm('Change the public starting price of '+record.name+' to $'+proposed.toFixed(2)+' CAD? This updates the website immediately when saved.'))return;
+   }else for(const k of ['title','description','tag','intro'])updated[k]=d[k];
+   const next={...catalogue,packages:catalogue.packages.map((p,i)=>kind==='packages'&&i===index?updated:p),services:catalogue.services.map((p,i)=>kind==='services'&&i===index?updated:p)};
+   await api('admin/services',next,'PATCH');
+   adminMarkFormClean(e.target);await load('services');msg('Saved '+record.name+'. Website changes are now saved for this environment.');
+  });
+  document.querySelectorAll('[data-service-index]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.serviceIndex)===index)));
+  $('#fx2-service-detail').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  $('#services').querySelector('input,textarea')?.focus({preventScroll:true});
+ };
+ const draw=()=>{
+  const q=$('#fx2-service-search').value.trim().toLowerCase(),list=records(),matches=list.map((item,index)=>({...item,index})).filter(item=>(item.name+' '+(item.intro||'')+' '+(item.title||'')).toLowerCase().includes(q));
+  $('#fx2-service-list').innerHTML=matches.length?matches.map(item=>'<button type="button" class="fx2-service-card" data-service-index="'+item.index+'" aria-current="'+(item.index===selected)+'"><strong>'+E(item.name)+'</strong><small>'+(kind==='packages'?'From $'+E(Number(item.price||0).toFixed(2))+' CAD · Public starting price':E(item.title||'Website service page'))+'</small><span>Edit details</span></button>').join(''):'<p class="fx2-empty">No offerings match this search.</p>';
+  document.querySelectorAll('[data-service-index]').forEach(button=>button.onclick=()=>edit(Number(button.dataset.serviceIndex)));
+ };
+ nav.forEach(button=>button.onclick=async()=>{
+  if(button.dataset.serviceKind===kind)return;
+  if(selected!==-1&&!(await confirmAdminLeave()))return;
+  kind=button.dataset.serviceKind;clearEditor();
+  nav.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  draw();
+ });
+ $('#fx2-service-search').oninput=draw;draw();
+}
+else if(name==='users'){
+ const rows=await api('admin/users');
+ const presets=[
+ ['custom','Custom selection',[],null],
+ ['blogger','Blogger — write own drafts',['posts.create','posts.editOwn','media.upload'],'all'],
+ ['publisher','Blog publisher',['posts.create','posts.editOwn','posts.editAll','posts.publish','media.upload'],'all'],
+ ['review-moderator','Review moderator',['reviews.manage','reviews.respond','reviews.request'],'all'],
+ ['customer-support','Customer support',['leads.view','leads.edit','communications.view','communications.manage'],'all'],
+ ['dispatcher','Dispatcher',['leads.view','leads.edit','bookings.manage','dispatch.view','dispatch.manage','events.view','events.assign'],'all'],
+ ['technician','Technician — assigned jobs',['leads.view','dispatch.view','inventory.view','events.view','events.checkin'],'assigned'],
+ ['scheduler','Scheduling coordinator',['leads.view','bookings.manage','dispatch.view','dispatch.manage'],'all'],
+ ['inventory','Inventory clerk',['inventory.view','inventory.manage'],'all'],
+ ['events','Event coordinator',['events.view','events.manage','events.checkin','events.convert','events.assign'],'all'],
+ ['content','Marketing & content',['posts.create','posts.editOwn','posts.editAll','media.upload','growth.view','reviews.request'],'all'],
+ ['finance-view','Finance viewer',['finance.view','reports.view','documents.view'],'all'],
+ ['finance','Finance manager',['finance.view','finance.manage','finance.approve','documents.view','documents.manage','reports.view'],'all'],
+ ['reports','Reports viewer',['reports.view'],'all'],
+ ['operations','Operations manager',['leads.view','leads.edit','bookings.manage','dispatch.view','dispatch.manage','inventory.view','inventory.manage','reports.view','events.view','events.manage'],'all'],
+ ['admin','Administrator — all everyday duties',Object.keys(permissions).filter(p=>!['media.delete','privacy.manage','documents.hold','integrations.manage','backups.restore'].includes(p)),'all']
+ ];
+ const groups={
+  'Customer requests':['leads.','bookings.'],
+  'Jobs & operations':['dispatch.','inventory.','finance.','reports.'],
+  'Communications':['communications.'],
+  'Website & reviews':['posts.','media.','reviews.','services.','settings.'],
+  'Administration & security':['users.','roles.','audit.','data.','documents.','backups.','privacy.','integrations.','system.'],
+  'Apartment events':['events.'],
+  'Growth':['growth.']
+ };
+ panel('<div class="fx3-main-head"><div><h2>Staff access</h2><p>Give each staff member only the access they need. Changes revoke their active sessions. The owner account is protected.</p></div><button id="new" class="btn">Add staff member</button></div>'+list(rows,[['Username','username'],['Name','name'],['Active',r=>r.active?'Yes':'No'],['Two-step sign-in',r=>r.two_factor?'Enabled':'Not enabled']])+'<div id="edit"></div>');
+ // Ownership changes are separately accepted by the appointed Administrator.
+ // They never take effect merely by selecting a role preset.
+ const ownershipContainer=document.createElement('section');
+ ownershipContainer.id='fx3-ownership-transfer';ownershipContainer.className='panel fx3-ownership-transfer';
+ const pending=await api('admin/ownership-transfer').catch(()=>null);
+ if(me.is_owner){
+  const administrators=rows.filter(row=>row.active&&row.role_id==='administrator'&&!row.is_owner&&row.record_scope==='all');
+  ownershipContainer.innerHTML='<h3>Ownership transfer (Owner only)</h3><p>Transfer ownership only to an active Administrator. This is a separate, two-person process: you approve it, then that Administrator signs in and accepts. Both accounts will be signed out. Your account becomes an Administrator afterwards.</p>'+
+   (pending?.pending?.from_user_id===me.id?'<p role="status">Waiting for '+E(pending.pending.to_username)+' to accept before '+E(new Date(pending.pending.expires_at).toLocaleString())+'.</p>':'')+
+   (administrators.length?'<form id="fx3-transfer-prepare"><label>Administrator recipient<select name="target_id" required>'+administrators.map(row=>'<option value="'+E(row.id)+'">'+E(row.name)+' ('+E(row.username)+')</option>').join('')+'</select></label><label>Type TRANSFER TO followed by the exact username<input name="confirmation" autocomplete="off" required></label><label>Your current password<input type="password" name="approval_password" autocomplete="current-password" required></label><label>Current authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label><button class="btn" type="submit">Request ownership transfer</button></form>':'<p>No eligible Administrator yet. Appoint a trusted Administrator first.</p>')+
+   (pending?.pending?.from_user_id===me.id?'<form id="fx3-transfer-cancel"><label>Your current password<input type="password" name="approval_password" required></label><label>Authenticator or recovery code<input name="approval_code"></label><button type="submit" class="btn outline">Cancel pending transfer</button></form>':'')+
+   '<p id="fx3-transfer-status" role="status"></p>';
+  const prepare=ownershipContainer.querySelector('#fx3-transfer-prepare');
+  if(prepare)prepare.onsubmit=run(async event=>{
+   const d=fields(event.target),selected=administrators.find(row=>row.id===d.target_id);
+   if(!selected)return;
+   if(d.confirmation!=='TRANSFER TO '+selected.username)throw Error('Type TRANSFER TO '+selected.username+' exactly.');
+   if(!confirm('Request transfer to '+selected.username+'? They must separately accept. Your account will become Administrator when accepted.'))return;
+   const result=await api('admin/ownership-transfer',{...d,action:'prepare'});
+   event.target.reset();
+   ownershipContainer.querySelector('#fx3-transfer-status').textContent=result.notice||'Transfer request prepared.';
+   await load('users');
+  });
+  const cancel=ownershipContainer.querySelector('#fx3-transfer-cancel');
+  if(cancel)cancel.onsubmit=run(async event=>{
+   if(!confirm('Cancel the pending ownership transfer?'))return;
+   await api('admin/ownership-transfer',{...fields(event.target),action:'cancel'});
+   event.target.reset();await load('users');
+   msg('Ownership transfer cancelled.');
+  });
+ }else if(pending?.pending?.to_user_id===me.id){
+  ownershipContainer.innerHTML='<h3>Ownership transfer awaiting your approval</h3><p>The current Owner has nominated you. Accepting will make you the Owner and their account an Administrator. Both accounts will be signed out. Confirm carefully.</p>'+
+   '<form id="fx3-transfer-accept"><label>Type ACCEPT OWNERSHIP<input name="confirmation" autocomplete="off" required></label><label>Your account password<input type="password" name="approval_password" required autocomplete="current-password"></label><label>Current authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label><button type="submit" class="btn">Accept ownership</button></form><p role="status">This request expires '+E(new Date(pending.pending.expires_at).toLocaleString())+'.</p>';
+  const accept=ownershipContainer.querySelector('form');
+  accept.onsubmit=run(async event=>{
+   const d=fields(event.target);
+   if(d.confirmation!=='ACCEPT OWNERSHIP')throw Error('Type ACCEPT OWNERSHIP exactly.');
+   if(!confirm('Accept ownership of FxMyRide? Both accounts will be signed out immediately.'))return;
+   const result=await api('admin/ownership-transfer',{...d,action:'accept'});
+   event.target.reset();
+   if(result.signIn){adminSkipUnloadWarning=true;location.href='/admin';}
+  });
+ }else ownershipContainer.innerHTML='<h3>Owner-only controls</h3><p>Only the Owner can appoint an Administrator, remove protected records or initiate a transfer of ownership.</p>';
+ const securityDisclosure=document.createElement('details');
+ securityDisclosure.className='fx3-security-disclosure';
+ const securityToggle=document.createElement('summary');
+ securityToggle.textContent='Advanced security · Ownership transfer'+(pending?.pending?' (pending)':'');
+ securityDisclosure.append(securityToggle,ownershipContainer);
+ $('#edit').after(securityDisclosure);
+ const edit=(r={permissions:[],active:true,record_scope:'all'})=>{
+  if(r.is_owner){msg('Owner access is protected. Use My account for owner security changes.');return;}
+  if(!me.is_owner&&(r.role_id==='administrator'||r.permissions.some(p=>['users.manage','roles.manage'].includes(p)))){
+   msg('Only the owner may change an administrator account.');return;
+  }
+  if(r.id&&r.permissions.some(p=>!has(p))){msg('This staff member has permissions you cannot delegate. Ask the owner to edit this account so no existing permissions are silently lost.');return;}
+  const available=Object.entries(permissions).filter(([key])=>has(key)&&!['media.delete','privacy.manage','documents.hold','integrations.manage','backups.restore'].includes(key)&&(me.is_owner||!['users.manage','roles.manage'].includes(key)));
+  const groupHtml=Object.entries(groups).map(([title,prefixes])=>{
+   const filtered=available.filter(([key])=>prefixes.some(prefix=>key.startsWith(prefix)));
+   if(!filtered.length)return '';
+   return '<fieldset class="fx3-permission-group"><legend>'+E(title)+'</legend><div class="fx3-permission-controls"><span data-permission-count>0 selected</span><button type="button" class="btn outline" data-permission-all>Select all</button><button type="button" class="btn outline" data-permission-none>Clear all</button></div><div class="fx3-permission-items">'+filtered.map(([key,description])=>checkbox(description,key,r.permissions.includes(key))).join('')+'</div></fieldset>';
+  }).join('');
+  $('#edit').innerHTML=form('staff',
+   '<div class="fx3-main-head"><h3>'+(r.id?'Edit staff access':'New staff member')+'</h3><button type="button" class="btn outline" id="fx3-staff-cancel">Close editor</button></div>'+
+   label('Username','username',r.username,'text','required minlength="3" maxlength="50" autocomplete="off" aria-describedby="fx3-username-help"')+
+   '<p id="fx3-username-help" class="fx3-field-help">Use 3–50 lowercase letters, numbers, dots, underscores or hyphens. Example: blog.editor</p>'+
+   label('Display name','name',r.name,'text','required minlength="2" maxlength="100"')+
+   label(r.id?'New password (leave blank to keep)':'Initial password','password','','password',r.id?'minlength="12" autocomplete="new-password"':'required minlength="12" autocomplete="new-password"')+
+   checkbox('Account active','active',r.active)+
+   '<p class="fx3-picker-intro">Choose role presets <strong>or</strong> set permissions manually. Open either section whenever you need it.</p>'+
+   '<details class="fx3-role-presets fx3-access-disclosure" id="fx3-role-presets"><summary><span>Combine role presets</span><span class="fx3-disclosure-count" id="fx3-preset-compact">Choose roles</span></summary><div class="fx3-access-disclosure-body"><p class="fx3-field-help">Select one or several job roles. Their permissions combine automatically; you can customize them below. Nothing saves until you press Save staff access.</p><div class="fx3-presets-list">'+presets.filter(p=>p[0]!=='custom').map(p=>'<label><input type="checkbox" data-staff-preset value="'+E(p[0])+'"'+(r.role_id==='administrator'&&p[0]==='admin'?' checked':'')+(p[0]==='admin'&&!me.is_owner?' disabled':'')+'> '+E(p[1])+(p[0]==='admin'?' · Owner appointment only':'')+'</label>').join('')+'</div><p id="fx3-preset-help" role="status" class="fx3-field-help">Only the owner can appoint another Administrator. Existing permissions stay unchanged unless you choose a preset or edit a checkbox.</p><button type="button" class="btn outline fx3-switch-editor" id="fx3-go-manual">Customize individual permissions</button></div></details>'+
+   '<label>Which records can this person access?<select name="record_scope"><option value="all"'+((r.record_scope||'all')==='all'?' selected':'')+'>All records allowed by their permissions</option><option value="assigned"'+(r.record_scope==='assigned'?' selected':'')+'>Only jobs assigned to them</option></select></label><p class="fx3-field-help">All records: they can work with any customers or jobs their permissions allow. Assigned only: they can work only on jobs assigned to them; some broad customer, finance and export tools are unavailable. Usually select All for Administrators, Finance and Dispatchers, and Assigned only for Technicians.</p>'+
+   '<details class="fx3-permissions fx3-access-disclosure" id="fx3-permissions"><summary><span>Allowed permissions</span><span class="fx3-disclosure-count" id="fx3-staff-count">0 selected</span></summary><div class="fx3-access-disclosure-body"><p class="fx3-field-help">Optional: fine-tune individual permissions. You can save the selected presets without opening this section.</p>'+groupHtml+'<button type="button" class="btn outline fx3-switch-editor" id="fx3-go-presets">Choose role presets instead</button></div></details>'+
+   '<details class="fx3-sensitive"><summary>Confirm privileged changes</summary><p>Use your current password and authenticator code when required. These are never included in the review summary.</p>'+
+   label('Your current password','approval_password','','password','autocomplete="current-password"')+
+   label('Authenticator or recovery code','approval_code')+'</details>'+
+   '<div class="fx3-permission-review"><h4>Review before saving</h4><p id="fx3-staff-review"></p></div><p id="fx3-staff-error" role="alert" class="fx3-error"></p><button type="submit" class="btn">Save staff access</button>'
+  );
+  const formEl=$('#staff');formEl.noValidate=true;
+  const presetPanel=formEl.querySelector('#fx3-role-presets'),permissionPanel=formEl.querySelector('#fx3-permissions');
+  const openAccessPanel=(panel)=>{
+   const other=panel===presetPanel?permissionPanel:presetPanel;
+   other.open=false;panel.open=true;
+   panel.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   panel.querySelector('summary')?.focus({preventScroll:true});
+  };
+  [presetPanel,permissionPanel].forEach(panel=>panel.addEventListener('toggle',()=>{
+   if(panel.open)(panel===presetPanel?permissionPanel:presetPanel).open=false;
+  }));
+  formEl.querySelector('#fx3-go-manual').onclick=()=>openAccessPanel(permissionPanel);
+  formEl.querySelector('#fx3-go-presets').onclick=()=>openAccessPanel(presetPanel);
+  $('#fx3-staff-cancel').onclick=async()=>{if(await confirmAdminLeave())$('#edit').replaceChildren();};
+  const checks=[...formEl.querySelectorAll('.fx3-permission-items input[type=checkbox]')];
+  const activeChecks=()=>checks.filter(c=>c.checked);
+  const refresh=()=>{
+   formEl.querySelectorAll('.fx3-permission-group').forEach(group=>{
+    const groupChecks=[...group.querySelectorAll('input[type=checkbox]')];
+    group.querySelector('[data-permission-count]').textContent=groupChecks.filter(c=>c.checked).length+' of '+groupChecks.length+' selected';
+   });
+   $('#fx3-staff-count').textContent=activeChecks().length+' of '+checks.length+' selected';
+   const checkedPresets=[...formEl.querySelectorAll('[data-staff-preset]:checked')];
+   $('#fx3-preset-compact').textContent=checkedPresets.length?checkedPresets.length+' preset'+(checkedPresets.length===1?'':'s')+' selected':'Choose roles';
+   const chosen=activeChecks().map(c=>permissions[c.name]||c.name);
+   $('#fx3-staff-review').textContent=(chosen.length?chosen.join(' · '):'No permissions selected.')+' · Records: '+(formEl.elements.record_scope.value==='assigned'?'assigned only':'all permitted records')+'.';
+  };
+  formEl.querySelectorAll('.fx3-permission-group').forEach(group=>{
+   const groupChecks=[...group.querySelectorAll('input[type=checkbox]')];
+   for(const [selector,state] of [['[data-permission-all]',true],['[data-permission-none]',false]]){
+    group.querySelector(selector).onclick=()=>{groupChecks.forEach(c=>{c.checked=state;});formEl.dataset.dirty='true';refresh();};
+   }
+  });
+  const presetBoxes=[...formEl.querySelectorAll('[data-staff-preset]')];
+  const selectedPresets=()=>presets.filter(item=>presetBoxes.some(box=>box.checked&&box.value===item[0]));
+  const applyPresets=()=>{
+   const selected=selectedPresets(),combined=new Set(selected.flatMap(item=>item[2]));
+   checks.forEach(c=>{c.checked=combined.has(c.name);});
+   if(selected.some(item=>item[3]==='all'))formEl.elements.record_scope.value='all';
+   else if(selected.some(item=>item[3]==='assigned'))formEl.elements.record_scope.value='assigned';
+   formEl.dataset.dirty='true';refresh();
+   const unavailable=[...combined].filter(p=>!available.some(([key])=>key===p));
+   $('#fx3-preset-help').textContent=selected.length
+    ?selected.length+' preset(s) combined. '+activeChecks().length+' available permission(s) selected.'+(unavailable.length?' Restricted permissions were left unchecked. Ask the owner if needed.':'')+' You can still customize the checkboxes below.'
+    :'No preset selected. Choose any combination or select permissions manually.';
+  };
+  presetBoxes.forEach(box=>box.addEventListener('change',applyPresets));
+  checks.forEach(c=>c.addEventListener('change',()=>{$('#fx3-preset-help').textContent='Custom permissions adjusted. Your selected presets were a starting point; the checked permissions below are what will be saved.';refresh();}));
+  formEl.elements.record_scope.addEventListener('change',refresh);
+  refresh();
+  formEl.onsubmit=run(async e=>{
+   const d=fields(e.target),username=String(d.username||'').trim(),name=String(d.name||'').trim(),error=$('#fx3-staff-error');
+   error.textContent='';
+   if(!/^[a-z0-9._-]{3,50}$/.test(username)){error.textContent='Username must be 3–50 lowercase letters, numbers, dots, underscores or hyphens. Capital letters are not accepted.';e.target.elements.username.focus();return;}
+   if(name.length<2||name.length>100){error.textContent='Display name must be 2–100 characters.';e.target.elements.name.focus();return;}
+   if((!r.id||d.password)&&String(d.password||'').length<12){error.textContent='Use a password of at least 12 characters.';e.target.elements.password.focus();return;}
+   const granted=activeChecks().map(c=>c.name);
+   const adminSet=new Set(presets.find(p=>p[0]==='admin')[2]);
+   const isFullAdmin=me.is_owner&&granted.length===adminSet.size&&granted.every(p=>adminSet.has(p));
+   const assignedRole=isFullAdmin?'administrator':'custom';
+   if(!['all','assigned'].includes(d.record_scope)){error.textContent='Choose a valid record scope.';return;}
+   if(!confirm('Save staff access for '+username+'? '+granted.length+' permission(s), '+d.record_scope+' records. Any active sessions will be signed out.'))return;
+   await api('admin/users',{id:r.id,username,name,password:d.password,active:!!d.active,approval_password:d.approval_password,approval_code:d.approval_code,record_scope:d.record_scope,role_id:assignedRole,permissions:granted});
+   formEl.dataset.dirty='false';await load('users');msg('Staff account saved and existing sessions revoked.');
+  });
+  if(r.id&&!r.is_owner&&me.is_owner&&r.active){
+   const remove=document.createElement('form');remove.id='fx3-remove-staff';remove.className='panel fx3-remove-staff';
+   remove.innerHTML='<h3>Remove staff access (Owner only)</h3><p>This disables the account, revokes every session, and removes permissions. Job history and audit records are retained. This is not permanent erasure.</p>'+
+     '<label>Type REMOVE '+E(r.username)+'<input name="confirmation" required autocomplete="off"></label>'+
+     '<label>Your current password<input name="approval_password" type="password" required autocomplete="current-password"></label>'+
+     '<label>Authenticator or recovery code (if enabled)<input name="approval_code" autocomplete="one-time-code"></label>'+
+     '<button type="submit" class="btn outline">Remove this staff member’s access</button>';
+   $('#edit').append(remove);
+   remove.onsubmit=run(async event=>{
+    const payload=fields(event.target);
+    if(payload.confirmation!=='REMOVE '+r.username)throw Error('Type REMOVE '+r.username+' exactly.');
+    if(!confirm('Remove access for '+r.username+'? Sessions and permissions will be revoked. This will be recorded in the audit history.'))return;
+    const result=await api('admin/users',{action:'remove',id:r.id,...payload});
+    event.target.reset();await load('users');msg(result.notice||'Staff access removed.');
+   });
+  }
+  $('#edit').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ };
+ edits(rows,edit);$('#new').onclick=()=>edit();
+}
 else if(name==='audit'){
  const rows=await api('admin/audit');
  const typeOf=action=>{const a=String(action||'').toLowerCase();if(a.includes('login')||a.includes('password')||a.includes('2fa')||a.includes('account')||a.includes('session'))return 'Security & access';if(a.includes('booking')||a.includes('schedule'))return 'Scheduling';if(a.includes('lead')||a.includes('callback'))return 'Customer requests';if(a.includes('post')||a.includes('blog')||a.includes('media'))return 'Content & media';if(a.includes('apartment')||a.includes('event'))return 'Apartment events';if(a.includes('review'))return 'Reviews';if(a.includes('service')||a.includes('package')||a.includes('price'))return 'Services & pricing';if(a.includes('setting'))return 'Website settings';if(a.includes('user')||a.includes('staff'))return 'Staff management';if(a.includes('export')||a.includes('backup'))return 'Exports & data';return 'Other activity';};
  const titleOf=a=>String(a||'Unknown action').replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
  const types=[...new Set(rows.map(r=>typeOf(r.action)))].sort(),staff=[...new Set(rows.map(r=>r.username||r.user_id||'Unknown'))].sort();
- panel(`<div class="audit-overview"><div class="panel"><span>Recorded activities</span><strong>${rows.length}</strong></div><div class="panel"><span>Activity types</span><strong>${types.length}</strong></div><div class="panel"><span>Staff members</span><strong>${staff.length}</strong></div></div><div class="audit-filters panel"><label>Search activity<input id="audit-search" type="search" placeholder="Search actions or references"></label><label>Activity type<select id="audit-type"><option value="">All activity types</option>${types.map(x=>`<option value="${E(x)}">${E(x)}</option>`).join('')}</select></label><label>Performed by<select id="audit-staff"><option value="">All staff</option>${staff.map(x=>`<option value="${E(x)}">${E(x)}</option>`).join('')}</select></label><label>Time period<select id="audit-period"><option value="all">All available</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label>Group results by<select id="audit-group"><option value="date">Date</option><option value="type">Activity type</option><option value="staff">Staff member</option><option value="none">No grouping</option></select></label><button class="btn outline" type="button" id="audit-clear">Clear filters</button></div><div class="audit-results-bar"><strong id="audit-count"></strong><span>Latest 500 recorded events · newest first</span></div><div id="audit-results"></div>`);
+ panel(`<div class="audit-overview"><div class="panel"><span>Recorded activities</span><strong>${rows.length}</strong></div><div class="panel"><span>Activity types</span><strong>${types.length}</strong></div><div class="panel"><span>Staff members</span><strong>${staff.length}</strong></div></div><details class="audit-filter-details panel"><summary>Search and filter activities</summary><div class="audit-filters"><label>Search activity<input id="audit-search" type="search" placeholder="Search actions or references"></label><label>Activity type<select id="audit-type"><option value="">All activity types</option>${types.map(x=>`<option value="${E(x)}">${E(x)}</option>`).join('')}</select></label><label>Performed by<select id="audit-staff"><option value="">All staff</option>${staff.map(x=>`<option value="${E(x)}">${E(x)}</option>`).join('')}</select></label><label>Time period<select id="audit-period"><option value="all">All available</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label>Group results by<select id="audit-group"><option value="none">Timeline (newest first)</option><option value="date">Date</option><option value="type">Activity type</option><option value="staff">Staff member</option></select></label><button class="btn outline" type="button" id="audit-clear">Clear filters</button></div></details><div class="audit-results-bar"><strong id="audit-count"></strong><span>Latest 500 recorded events · newest first</span></div><div id="audit-results"></div>`);
  const controls=['audit-search','audit-type','audit-staff','audit-period','audit-group'];
  const render=()=>{
   const q=$('#audit-search').value.trim().toLowerCase(),type=$('#audit-type').value,person=$('#audit-staff').value,period=$('#audit-period').value,group=$('#audit-group').value,now=Date.now();
@@ -525,19 +945,75 @@ else if(name==='audit'){
   const row=r=>`<tr><td><span class="audit-date">${E(date(r.created_at))}</span></td><td><span class="audit-actor">${E(r.username||r.user_id||'Unknown')}</span></td><td><span class="audit-type-pill">${E(typeOf(r.action))}</span></td><td><strong>${E(titleOf(r.action))}</strong><small>${E(r.action)}</small></td><td>${E(r.target||'—')}</td></tr>`;
   const table=items=>`<div class="table-wrap audit-table-wrap"><table><thead><tr><th>Performed at</th><th>Performed by</th><th>Type</th><th>Action</th><th>Reference</th></tr></thead><tbody>${items.map(row).join('')}</tbody></table></div>`;
   if(!filtered.length){$('#audit-results').innerHTML='<div class="panel audit-empty">No activity matches your filters.</div>';return;}
-  if(group==='none'){$('#audit-results').innerHTML=table(filtered);return;}
+  if(group==='none'){
+   $('#audit-results').innerHTML='<ol class="fx3-audit-timeline">'+filtered.map(r=>
+    '<li><div class="fx3-audit-event"><strong>'+E(titleOf(r.action))+'</strong><span>'+E(date(r.created_at))+'</span></div><p>By '+E(r.username||r.user_id||'Unknown')+' · '+E(typeOf(r.action))+'</p><details><summary>Technical details</summary><dl><dt>Action</dt><dd>'+E(r.action)+'</dd><dt>Record</dt><dd>'+E(r.target||'Not recorded')+'</dd></dl></details></li>'
+   ).join('')+'</ol>';return;
+  }
   const key=r=>group==='type'?typeOf(r.action):group==='staff'?(r.username||r.user_id||'Unknown'):new Date(r.created_at).toLocaleDateString(undefined,{weekday:'short',year:'numeric',month:'long',day:'numeric'});
   const grouped=new Map();for(const r of filtered){const k=key(r);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(r);}
   $('#audit-results').innerHTML=[...grouped].map(([name,items])=>`<section class="audit-group"><div class="audit-group-title"><h3>${E(name)}</h3><span>${items.length} ${items.length===1?'activity':'activities'}</span></div>${table(items)}</section>`).join('');
  };
  controls.forEach(id=>$('#'+id).addEventListener(id==='audit-search'?'input':'change',render));
- $('#audit-clear').onclick=()=>{for(const id of controls){const el=$('#'+id);el.value=id==='audit-period'?'all':id==='audit-group'?'date':'';}render();};
+ $('#audit-clear').onclick=()=>{for(const id of controls){const el=$('#'+id);el.value=id==='audit-period'?'all':id==='audit-group'?'none':'';}render();};
  render();
 }
-else if(name==='tools'){panel(`<div class="panel"><h2>Exports & backups</h2>${has('data.export')?'<a class="btn" href="/api/admin/export">Download private data export</a> <a class="btn outline" href="/api/admin/export?type=csv">Leads CSV</a>':''}<p>For a complete backup, including images, run <code>npm run backup</code> in the project folder. Store a copy away from the server.</p><p>Read README.md for backup scheduling, restore, deployment, password recovery and troubleshooting. The JSON export is for portability; it is not a full restore archive.</p><p>Email alerts: ${me.emailConfigured?'configured':'not configured — leads still save here'}. Check notification status on each lead.</p></div>`);}
+else if(name==='tools'){
+ panel('<div class="fx3-main-head"><div><h2>Exports & backups</h2><p>Choose between portable data exports and verified encrypted recovery archives. They are not interchangeable.</p></div></div><div class="fx3-action-cards">'+
+ (has('data.export')?'<section class="panel"><h3>Download business records</h3><p>JSON and leads CSV are portable exports, not complete restore-ready backups.</p><a class="btn outline" href="/api/admin/export" download="fxmyride-export.json">JSON export</a> <a class="btn outline" href="/api/admin/export?type=csv" download="fxmyride-leads.csv">Leads CSV</a><button type="button" class="btn" data-open-bm="exports">Secure time-limited exports</button></section>':'')+
+ (has('backups.view')?'<section class="panel"><h3>Encrypted backups & recovery</h3><p>Requires a private encryption key. Isolated restore checks never overwrite the live database.</p><button type="button" class="btn" data-open-bm="backups">Open backups & recovery</button><p class="small">Manual server backup instructions are in the project README. Offsite storage is not guaranteed.</p></section>':'')+
+ (has('system.view')?'<section class="panel"><h3>System health</h3><p>See diagnostics for your current environment. Production verification is separate.</p><button type="button" class="btn outline" data-open-bm="system-health">View system health</button></section>':'')+'</div>');
+ document.querySelectorAll('[data-open-bm]').forEach(button=>button.onclick=()=>{window.fxRequestedBusinessTool=button.dataset.openBm;document.querySelector('[data-tab="manager"]')?.click();});
+}
 else if(name==='account'){panel(form('account',`<h2>My account</h2><p>Signed in as ${E(me.username)}. Two-step sign-in: ${me.two_factor?'enabled':'not enabled'}.</p>${label('Current password','password','','password','required')}${label('Authenticator / recovery code','code')}${label('New password (for password change only)','newPassword','','password','minlength="12"')}${select('Action','action',['password','prepare2fa','enable2fa','disable2fa'])}<p>To enable two-step sign-in, choose prepare2fa, enter the secret in your authenticator, then choose enable2fa and enter its current code. Save the recovery codes offline.</p>${save}<pre id="account-result"></pre>`));$('#account').onsubmit=run(async e=>{const result=await api('admin/account',fields(e.target));$('#account-result').textContent=result.codes?'Save these one-use recovery codes now:\n'+result.codes.join('\n')+'\nSign in again to continue.':result.secret?'Authenticator setup secret:\n'+result.secret+'\nChoose enable2fa and enter the current code.':'Saved. Please sign in again.';if(result.signIn)location.href='/admin';});}}
-async function editPost(p={category:'Car Care',workflow:'draft',format:'html'}){const editable=!p.published||has('posts.publish');$('#edit').innerHTML=form('post',`<h2>${p.id?'Edit article':'New article'}</h2>${!editable?'<p class="notice">A publisher must edit or unpublish a live article.</p>':''}${label('Title','title',p.title,'text','required minlength="3" maxlength="150"')}${label('URL slug — keep stable after publication','slug',p.slug,'text','required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100"')}${label('Category','category',p.category)}${label('SEO title (optional)','seo_title',p.seo_title,'text','maxlength="150"')}${area('Summary / search description','excerpt',p.excerpt,'required minlength="10" maxlength="300"')}<div class="toolbar editor-toolbar" aria-label="Text formatting">${[['bold','Bold'],['italic','Italic'],['h2','Heading 2'],['h3','Heading 3'],['p','Paragraph'],['insertUnorderedList','List'],['insertOrderedList','Numbered list'],['blockquote','Quote'],['link','Link'],['table','Table']].map(([c,t])=>`<button type="button" data-command="${c}">${t}</button>`).join('')}</div><div id="body-editor" contenteditable="true" role="textbox" aria-label="Article body" aria-multiline="true"></div><p class="small">Select text before formatting. Paste plain text. Images can be inserted below; select a table cell to edit it.</p>${has('media.upload')?`<fieldset><legend>Article image</legend><label>JPEG, PNG or WebP<input type="file" id="image-file" accept="image/jpeg,image/png,image/webp"></label>${label('Describe the image (alt text)','image_alt')}${label('Caption (optional)','caption')}<button type="button" id="upload-inline" class="btn outline">Upload into article</button> <button type="button" id="upload-cover" class="btn outline">Upload as cover</button></fieldset>`:''}${label('Cover image path (uploaded image)','cover',p.cover)}${label('Cover alternative text','cover_alt',p.cover_alt)}${select('Editorial status','workflow',['draft','review','published'],p.workflow)}${has('posts.publish')?checkbox('Publish (or schedule for the date below)','published',p.published):'<p>A publisher will review your draft before it goes live.</p>'}${has('posts.publish')?label('Publish at (blank = now; device timezone)','publish_at',local(p.publish_at),'datetime-local'):''}${editable?save:''}${p.id?` <a target="_blank" rel="noopener" class="btn outline" href="/admin/preview/${E(p.id)}">Preview saved article</a><button type="button" id="history" class="btn outline">Revision history</button>`:''}<div id="revisions"></div>`);
+async function editPost(p={category:'Car Care',workflow:'draft',format:'html'}){const editable=!p.published||has('posts.publish');$('#edit').innerHTML=form('post',`<h2>${p.id?'Edit article':'New article'}</h2>${!editable?'<p class="notice">A publisher must edit or unpublish a live article.</p>':''}${label('Title','title',p.title,'text','required minlength="3" maxlength="150"')}${label('URL slug — keep stable after publication','slug',p.slug,'text','required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100"')}${label('Category','category',p.category)}${label('SEO title (optional)','seo_title',p.seo_title,'text','maxlength="150"')}${label('SEO description (optional)','seo_description',p.seo_description,'text','maxlength="300"')}${label('Canonical URL (optional)','canonical_url',p.canonical_url,'url')}${area('Summary / search description','excerpt',p.excerpt,'required minlength="10" maxlength="300"')}<div class="toolbar editor-toolbar" aria-label="Text formatting">${[['bold','Bold'],['italic','Italic'],['h2','Heading 2'],['h3','Heading 3'],['p','Paragraph'],['insertUnorderedList','List'],['insertOrderedList','Numbered list'],['blockquote','Quote'],['link','Link'],['table','Table']].map(([c,t])=>`<button type="button" data-command="${c}">${t}</button>`).join('')}</div><div id="body-editor" contenteditable="true" role="textbox" aria-label="Article body" aria-multiline="true"></div><p class="small">Select text before formatting. Paste plain text. Images can be inserted below; select a table cell to edit it.</p>${(has('media.upload')||has('posts.create')||has('posts.editOwn')||has('posts.editAll')||has('posts.publish'))?`<section class="blog-photo-panel"><div class="blog-photo-heading"><h3>Article photos</h3><p>Choose an existing image visually, or upload a new one. Use any image as the cover or insert it in the article.</p></div><button type="button" id="browse-blog-photos" class="btn blog-browse-photos">Browse Media Library</button><details class="blog-quick-upload" ${has('media.upload')?'':'hidden'}><summary>Quick upload from your device</summary><div class="blog-quick-upload-body"><label>JPEG, PNG or WebP<input type="file" id="image-file" accept="image/jpeg,image/png,image/webp"></label>${label('Describe the image (alt text)','image_alt')}${label('Caption (optional)','caption')}<button type="button" id="upload-inline" class="btn outline">Upload into article</button> <button type="button" id="upload-cover" class="btn outline">Upload as cover</button></div></details></section>`:''}<section class="blog-cover-card" aria-label="Article cover image"><h3>Article cover image</h3><div class="blog-cover-visual"><img id="blog-cover-photo" alt="" hidden><span id="blog-cover-state">No cover image selected</span></div><p>Choose “Use as cover image” from the photo gallery to update this picture.</p></section><details class="blog-media-advanced"><summary>Advanced cover path and description</summary>${label('Cover image path (uploaded image)','cover',p.cover)}${label('Cover alternative text','cover_alt',p.cover_alt)}</details>${select('Editorial status','workflow',['draft','review','published'],p.workflow)}${has('posts.publish')?checkbox('Publish (or schedule for the date below)','published',p.published):'<p>A publisher will review your draft before it goes live.</p>'}${has('posts.publish')?label('Publish at (blank = now; device timezone)','publish_at',local(p.publish_at),'datetime-local'):''}${editable?save:''}${p.id?` <a target="_blank" rel="noopener" class="btn outline" href="/admin/preview/${E(p.id)}">Preview saved article</a><button type="button" id="history" class="btn outline">Revision history</button>`:''}<div id="revisions"></div>`);
 const editor=$('#body-editor');editor.innerHTML=p.format==='html'?(p.body||''):String(p.body||'').split(/\n\n+/).map(t=>t.startsWith('## ')?'<h2>'+E(t.slice(3))+'</h2>':'<p>'+E(t).replaceAll('\n','<br>')+'</p>').join('');editor.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));});editor.addEventListener('drop',e=>e.preventDefault());document.querySelectorAll('[data-command]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>{const c=b.dataset.command;editor.focus();if(['h2','h3','p','blockquote'].includes(c))document.execCommand('formatBlock',false,c);else if(c==='link'){const u=prompt('Link URL (https:// or /services/...)');if(u&&/^(https?:\/\/|\/[^/])/.test(u))document.execCommand('createLink',false,u);}else if(c==='table')document.execCommand('insertHTML',false,'<table><tbody><tr><th>Heading</th><th>Heading</th></tr><tr><td>Detail</td><td>Detail</td></tr></tbody></table><p><br></p>');else document.execCommand(c);};});
-const upload=async cover=>{const file=$('#image-file').files[0];if(!file)throw Error('Choose an image first.');if(file.size>15*1024*1024)throw Error('Choose an image under 15 MB.');const f=$('#post'),alt=f.elements.image_alt.value;if(!alt.trim())throw Error('Describe the image first.');const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const data=canvas.toDataURL('image/webp',.85).split(',')[1];const r=await api('admin/media',{data,alt,filename:file.name});if(cover){f.elements.cover.value=r.path;f.elements.cover_alt.value=alt;}else{const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=r.path;img.alt=alt;caption.textContent=f.elements.caption.value;figure.append(img,caption);editor.append(figure,document.createElement('p'));}msg('Image uploaded. Save the article to keep the change.');};if($('#upload-inline')){$('#upload-inline').onclick=run(()=>upload(false));$('#upload-cover').onclick=run(()=>upload(true));}
-$('#post').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/posts',{...d,id:p.id,version:p.version,body:editor.innerHTML,published:!!d.published,publish_at:d.publish_at?new Date(d.publish_at).getTime():null},p.id?'PATCH':'POST');await load('posts');msg('Article saved.');});if($('#history'))$('#history').onclick=run(async()=>{const rs=await api('admin/revisions?id='+encodeURIComponent(p.id));$('#revisions').innerHTML='<h3>Saved revisions</h3><p>Restore loads the older text into this editor. Check it and save to confirm the restore.</p>'+rs.map((r,i)=>`<button class="btn outline" type="button" data-restore="${i}">${E(date(r.created_at))}</button>`).join('');document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{const old=JSON.parse(rs[+b.dataset.restore].snapshot);editPost({...old,version:p.version,published:p.published,publish_at:p.publish_at});msg('Older content loaded. Save to commit this restore.');});});$('#edit').scrollIntoView({block:'start'});}
-(async()=>{try{const result=await api('admin/me');me={...result.user,emailConfigured:result.emailConfigured};permissions=result.permissions;$('#admin-name').textContent='Welcome, '+me.name;const tabs=[['overview','Overview','reports.view'],['leads','Service requests','leads.view'],['jobs','Jobs','leads.view'],['bookings','Job calendar','bookings.manage'],['customers','Customers','leads.view'],['dispatch','Dispatch','dispatch.view'],['inventory','Inventory','inventory.view'],['communications','Communications','communications.view'],['reports','Reports','reports.view'],['posts','Blog','posts.create'],['reviews','Reviews','reviews.manage'],['services','Services & prices','services.edit'],['settings','Settings','settings.edit'],['apartment-events','Apartment events','settings.edit'],['users','Staff access','users.manage'],['audit','Activity','audit.view'],['tools','Exports & backups','data.export'],['account','My account',null]].filter(([n,t,p])=>!p||has(p)||(n==='posts'&&['posts.editOwn','posts.editAll','posts.publish'].some(has)));const navIcons={overview:'▣',dispatch:'⇄',inventory:'▥',communications:'✉',reports:'▤',jobs:'⚒',leads:'▤',bookings:'▦',customers:'♧',posts:'▧',reviews:'☆',services:'◈',settings:'⚙','apartment-events':'⌂',users:'♙',audit:'◷',tools:'⇩',account:'◉'};const businessTabs=new Set(['overview','leads','jobs','bookings','customers','dispatch','inventory','communications','reports']);const navButton=([n,t])=>`<button data-tab="${n}"><span class="admin-tab-icon" aria-hidden="true">${navIcons[n]||'•'}</span><span>${t}</span></button>`;$('#admin-tabs').innerHTML='<div class="admin-nav-group-title">Business</div>'+tabs.filter(t=>businessTabs.has(t[0])).map(navButton).join('')+'<div class="admin-nav-group-title">Website & administration</div>'+tabs.filter(t=>!businessTabs.has(t[0])).map(navButton).join('');document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=run(()=>load(b.dataset.tab)));$('#admin-menu-toggle').onclick=()=>setAdminMenu(!$('#admin-sidebar').classList.contains('is-open'));$('#admin-sidebar-close').onclick=closeAdminMenu;$('#admin-menu-backdrop').onclick=closeAdminMenu;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAdminMenu();});$('#logout').onclick=run(async()=>{await api('logout',{});location.reload();});observeBusinessTables();await load(tabs[0][0]);}catch(e){msg(e.message);}})();})();
+const coverInput=$('#post')?.elements.cover,coverAlt=$('#post')?.elements.cover_alt;
+const coverPhoto=$('#blog-cover-photo'),coverState=$('#blog-cover-state');
+const paintCover=()=>{
+ if(!coverPhoto||!coverState)return;
+ const path=String(coverInput?.value||'');
+ if(new RegExp('^/uploads/[a-f0-9-]{36}[.](png|jpg|webp)$','i').test(path)){
+  coverPhoto.src=path;coverPhoto.alt=coverAlt?.value||'Article cover';coverPhoto.hidden=false;coverState.hidden=true;
+ }else{coverPhoto.hidden=true;coverPhoto.removeAttribute('src');coverState.hidden=false;coverState.textContent=path?'Cover path has no gallery preview':'No cover image selected';}
+};
+coverInput?.addEventListener('input',paintCover);coverAlt?.addEventListener('input',paintCover);paintCover();
+const browse=$('#browse-blog-photos');
+if(browse){
+ browse.onclick=run(async()=>{
+  const selection=window.getSelection();
+  const savedRange=selection?.rangeCount&&editor.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():null;
+  const addToArticle=image=>{
+   if(!/^\/uploads\/[a-f0-9-]{36}\.(png|jpg|webp)$/i.test(image.path)||image.archived_at||image.deleted_at)throw Error('Choose an active uploaded image.');
+   const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption'),after=document.createElement('p');
+   img.src=image.path;img.alt=image.alt||image.filename||'Article image';
+   caption.textContent='';figure.append(img,caption);
+   if(savedRange&&editor.contains(savedRange.commonAncestorContainer)){
+    const range=savedRange.cloneRange();range.collapse(false);range.insertNode(figure);figure.after(after);
+   }else editor.append(figure,after);
+   editor.dispatchEvent(new Event('input',{bubbles:true}));
+   msg('Image inserted into your article. Save the article to publish the change.');
+  };
+  const useCover=image=>{
+   if(!/^\/uploads\/[a-f0-9-]{36}\.(png|jpg|webp)$/i.test(image.path)||image.archived_at||image.deleted_at)throw Error('Choose an active uploaded image.');
+   const form=$('#post');form.elements.cover.value=image.path;form.elements.cover_alt.value=image.alt||image.filename||'Cover image';
+   form.elements.cover.dispatchEvent(new Event('input',{bubbles:true}));
+   msg('Cover photo selected. Save your article to keep it.');
+  };
+  await window.FxBusinessExperience.openMediaLibrary({
+   api:(route,data)=>api('admin/'+route,data),
+   has,
+   onInsert:addToArticle,
+   onCover:useCover
+  });
+ });
+}
+const autosaveStatus=document.createElement('p');autosaveStatus.setAttribute('role','status');editor.after(autosaveStatus);let autosaveTimer;const draftKey=p.id||browserUUID();const postForm=$('#post');postForm.addEventListener('input',()=>{postForm.dataset.dirty='true';clearTimeout(autosaveTimer);autosaveTimer=setTimeout(async()=>{if(!postForm.isConnected)return;try{const content={...fields(postForm),body:editor.innerHTML};await api('admin/blog-editorial',{action:'autosave',id:p.id,version:p.version,draft_key:draftKey,content});autosaveStatus.textContent='Draft autosaved. Save the article to apply these changes.';}catch(error){autosaveStatus.textContent='Autosave: '+error.message;}},1500);});
+const upload=async cover=>{const file=$('#image-file').files[0];if(!file)throw Error('Choose an image first.');if(file.size>15*1024*1024)throw Error('Choose an image under 15 MB.');const f=$('#post'),alt=f.elements.image_alt.value;if(!alt.trim())throw Error('Describe the image first.');const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const data=canvas.toDataURL('image/webp',.85).split(',')[1];const r=await api('admin/media',{data,alt,filename:file.name});if(cover){f.elements.cover.value=r.path;f.elements.cover_alt.value=alt;f.elements.cover.dispatchEvent(new Event('input',{bubbles:true}));}else{const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=r.path;img.alt=alt;caption.textContent=f.elements.caption.value;figure.append(img,caption);editor.append(figure,document.createElement('p'));editor.dispatchEvent(new Event('input',{bubbles:true}));}msg('Image uploaded. Save the article to keep the change.');};if($('#upload-inline')){$('#upload-inline').onclick=run(()=>upload(false));$('#upload-cover').onclick=run(()=>upload(true));}
+$('#post').onsubmit=run(async e=>{const d=fields(e.target);if(d.published&&(!p.published||(d.publish_at||'')!==(local(p.publish_at)||''))&&!confirm('Publish or schedule this article on the public website? Check its text, cover, links and date first.'))return;await api('admin/posts',{...d,id:p.id,version:p.version,body:editor.innerHTML,published:!!d.published,publish_at:d.publish_at?new Date(d.publish_at).getTime():null},p.id?'PATCH':'POST');clearTimeout(autosaveTimer);delete postForm.dataset.dirty;await load('posts');msg('Article saved.');});if($('#history'))$('#history').onclick=run(async()=>{const rs=await api('admin/revisions?id='+encodeURIComponent(p.id));$('#revisions').innerHTML='<h3>Saved revisions</h3><p>Restore loads the older text into this editor. Check it and save to confirm the restore.</p>'+rs.map((r,i)=>`<button class="btn outline" type="button" data-restore="${i}">${E(date(r.created_at))}</button>`).join('');document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{const old=JSON.parse(rs[+b.dataset.restore].snapshot);editPost({...old,version:p.version,published:p.published,publish_at:p.publish_at});msg('Older content loaded. Save to commit this restore.');});});$('#edit').scrollIntoView({block:'start'});}
+(async()=>{try{const result=await api('admin/me');me={...result.user,emailConfigured:result.emailConfigured};permissions=result.permissions;$('#admin-name').textContent='Welcome, '+me.name;const tabs=[['overview','Overview','reports.view'],['leads','Service requests','leads.view'],['jobs','Jobs','leads.view'],['bookings','Job calendar','bookings.manage'],['customers','Customers','leads.view'],['dispatch','Dispatch','dispatch.view'],['inventory','Inventory','inventory.view'],['communications','Communications','communications.view'],['reports','Reports','reports.view'],['posts','Blog','posts.create'],['reviews','Reviews','reviews.manage'],['services','Services & prices','services.edit'],['settings','Settings','settings.edit'],['apartment-events','Apartment events','settings.edit'],['users','Staff access','users.manage'],['audit','Activity','audit.view'],['tools','Exports & backups','data.export'],['manager','Business controls',null],['account','My account',null]].filter(([n,t,p])=>!p||has(p)||(n==='posts'&&['posts.editOwn','posts.editAll','posts.publish'].some(has))||(n==='tools'&&['backups.view','backups.manage','system.view'].some(has)));const navIcons={overview:'▣',dispatch:'⇄',inventory:'▥',communications:'✉',reports:'▤',jobs:'⚒',leads:'▤',bookings:'▦',customers:'♧',posts:'▧',reviews:'☆',services:'◈',settings:'⚙','apartment-events':'⌂',users:'♙',audit:'◷',tools:'⇩',account:'◉'};const businessTabs=new Set(['overview','leads','jobs','bookings','customers','dispatch','inventory','communications','reports']);const navButton=([n,t])=>`<button data-tab="${n}"><span class="admin-tab-icon" aria-hidden="true">${navIcons[n]||'•'}</span><span>${t}</span></button>`;$('#admin-tabs').innerHTML='<div class="admin-nav-group-title">Business</div>'+tabs.filter(t=>businessTabs.has(t[0])).map(navButton).join('')+'<div class="admin-nav-group-title">Website & administration</div>'+tabs.filter(t=>!businessTabs.has(t[0])).map(navButton).join('');document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=run(async()=>{if(await confirmAdminLeave())await load(b.dataset.tab);}));installGlobalSearch(tabs);$('#admin-menu-toggle').onclick=()=>setAdminMenu(!$('#admin-sidebar').classList.contains('is-open'));$('#admin-menu-backdrop').onclick=closeAdminMenu;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAdminMenu();});$('#logout').onclick=run(async()=>{if(!(await confirmAdminLeave()))return;await api('logout',{});adminSkipUnloadWarning=true;location.reload();});observeBusinessTables();const params=new URLSearchParams(location.search),linkedLead=params.get('lead'),linkedCustomer=params.get('customer');
+ if((linkedLead||params.get('notifications')==='leads')&&tabs.some(t=>t[0]==='leads'))await load('leads');
+ else if(linkedCustomer&&/^[a-f0-9-]{36}$/i.test(linkedCustomer)&&tabs.some(t=>t[0]==='customers')){
+  crmReturnCustomerId=linkedCustomer;crmActiveStep='customer';await load('customers');
+  history.replaceState(null,'','/admin');
+ }else await load(tabs[0][0]);}catch(e){msg(e.message);}})();})();

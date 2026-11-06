@@ -57,9 +57,11 @@ function init(root=document){
    try{
     const data=await get({kind:'models',makeId:id,year:yearValue});
     if(ticket!==requestNumber)return;
-    const items=data.items||[];
+    const items=data.items||[],previous=model.value;
     model.replaceChildren(option('','Choose model'),...items.map(x=>option(x,x)),option('Other','Other / not listed'));
-    model.value='';syncOther(model,otherModel,originalModelName);syncCombined();
+    // Avoid wiping a model picked while the live suggestions were still loading.
+    model.value=items.includes(previous)||previous==='Other'?previous:'';
+    syncOther(model,otherModel,originalModelName);syncCombined();
     message.textContent=items.length?'':'Model not listed? Choose Other and type it.';
    }catch{
     if(ticket!==requestNumber)return;

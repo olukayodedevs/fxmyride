@@ -40,3 +40,94 @@
  .winter-tires{margin-bottom:28px}
 }
 @media(max-width:340px){.event-highlights{grid-template-columns:1fr}.event-highlights .dates{gap:10px}}
+
+
+/* Resident form mobile refinement: essentials first, optional details progressive. */
+.resident-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.58fr);gap:11px 13px;align-items:start}
+.resident-grid>label{min-width:0;margin:0}
+.resident-grid .resident-name,.resident-grid .resident-email{grid-column:1/-1}
+.resident-grid .resident-phone{grid-column:1}
+.resident-grid .resident-unit{grid-column:2}
+.booking .resident-grid input{min-width:0;max-width:100%;margin-top:7px}
+.vehicle-details,.notes-details{background:#f8f9fa;border:1px solid #e2e5e9;border-radius:13px;padding:0 15px;margin:0 0 18px}
+.vehicle-details>summary,.notes-details>summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:52px;font-size:14px;font-weight:800;color:#22282e;list-style:none}
+.vehicle-details>summary::-webkit-details-marker,.notes-details>summary::-webkit-details-marker{display:none}
+.vehicle-details>summary span,.notes-details>summary span{font-size:11px;font-weight:600;color:#68737f;text-align:right}
+.vehicle-details[open]>summary,.notes-details[open]>summary{border-bottom:1px solid #e1e5e9;margin-bottom:13px}
+.vehicle-details fieldset{margin:0!important}
+.vehicle-details .hint{margin:0 0 12px!important}
+.vehicle-details .field-grid>*{min-width:0}
+.vehicle-details label[data-vehicle-step] [hidden]{display:none!important}
+.notes-details>label,.notes-details label{margin-bottom:12px}
+@media(max-width:600px){
+ .event-shell{width:calc(100% - 30px)}
+ .event-header{padding:11px 0 9px}
+ .event-header img{max-width:124px;height:auto}
+ .welcome{padding:13px 0 9px}
+ .welcome .eyebrow{font-size:12px;margin-bottom:4px}
+ .welcome h1{font-size:clamp(27px,7vw,34px);line-height:1.12;margin-bottom:7px}
+ .welcome .intro{font-size:13px;line-height:1.4;margin:5px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .welcome .location{font-size:12px;margin:6px 0}
+ .event-highlights{grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:8px;margin-bottom:8px}
+ .event-highlights .offer{padding:13px 12px;border-radius:12px}
+ .event-highlights .offer-tag{font-size:10px}
+ .event-highlights .offer-price{font-size:35px;margin:3px 0 6px}
+ .event-highlights .offer-detail{font-size:12px;margin-bottom:3px}
+ .event-highlights .offer-clarifier{font-size:10px;line-height:1.35}
+ .event-highlights .dates{gap:10px;padding:11px;border-radius:12px}
+ .event-highlights .dates span{font-size:9px}
+ .event-highlights .dates strong{font-size:11px;line-height:1.33}
+ .winter-tires{font-size:12px;line-height:1.5;margin:7px 0 13px}
+ .booking{padding-top:7px}
+ .booking h2{font-size:23px;margin:0 0 6px}
+ .booking>p{font-size:12px;margin-bottom:15px}
+ .booking fieldset{margin-bottom:15px}
+ .booking legend{font-size:15px;margin-bottom:10px;padding-bottom:7px}
+ .booking label{font-size:13px;margin-bottom:10px}
+ .booking input:not([type=checkbox]),.booking select,.booking textarea{min-height:44px;padding:10px 11px;border-radius:9px;font-size:16px}
+ .booking .hint{font-size:11px}
+ .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vehicle-details,.notes-details{padding:0 12px}
+ .resident-grid{gap:9px}
+ .booking .submit{min-height:54px;padding:13px}
+}
+@media(max-width:350px){.resident-grid{grid-template-columns:1fr}.resident-grid .resident-unit{grid-column:1}.event-highlights{grid-template-columns:1fr}.field-grid{grid-template-columns:1fr}}
+
+
+.event-jump{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;margin-top:8px;border-radius:999px;background:#bd252d;color:#fff;font-weight:800;font-size:12px;text-decoration:none}
+.event-jump span{font-size:15px}
+.event-jump:focus-visible{outline:3px solid #182f4d;outline-offset:3px}
+#booking{scroll-margin-top:16px}
+@media(min-width:601px){.event-jump{display:none}}
+
+
+/* CVC compact contact layout and accessible appointment-time choices. */
+.booking .resident-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:11px 12px}
+.booking .resident-grid .resident-name{grid-column:span 8}
+.booking .resident-grid .resident-unit{grid-column:span 4}
+.booking .resident-grid .resident-phone,.booking .resident-grid .resident-email{grid-column:span 6}
+.booking .resident-grid>label{margin:0;min-width:0}
+.booking .resident-grid input{min-width:0;max-width:100%;width:100%}
+.booking .preference-fieldset{margin-bottom:16px}
+.booking .time-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.booking .time-choices label{display:block;position:relative;min-width:0;margin:0;cursor:pointer}
+.booking .time-choices input[type=radio]{position:absolute;left:10px;top:10px;opacity:0;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;pointer-events:none}
+.booking .time-choices label span{display:flex;align-items:center;justify-content:center;min-height:48px;padding:9px 4px;text-align:center;font-size:13px;font-weight:750;color:#344054!important;background:#f6f7f9;border:1.5px solid #d4dce5;border-radius:11px;transition:border-color .15s,background .15s}
+.booking .time-choices input[type=radio]:checked+span{color:#a01923!important;background:#fff0f1;border-color:#ba242b;box-shadow:0 0 0 1px #ba242b}
+.booking .time-choices input[type=radio]:focus-visible+span{outline:3px solid #233d5e;outline-offset:3px}
+@media(max-width:600px){
+ .booking .resident-grid{gap:9px 8px}
+ .booking .resident-grid .resident-name{grid-column:span 8}
+ .booking .resident-grid .resident-unit{grid-column:span 4}
+ .booking .resident-grid .resident-phone,.booking .resident-grid .resident-email{grid-column:span 6}
+ .booking .resident-grid input{padding:10px 9px}
+ .booking .time-choices{gap:7px}
+ .booking .time-choices label span{font-size:12px;min-height:45px;padding:8px 2px}
+}
+@media(max-width:350px){
+ .booking .resident-grid .resident-name,.booking .resident-grid .resident-email{grid-column:1/-1}
+ .booking .resident-grid .resident-phone{grid-column:span 8}
+ .booking .resident-grid .resident-unit{grid-column:span 4}
+ .booking .time-choices label span{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.booking .time-choices label span{transition:none}}

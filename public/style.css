@@ -650,3 +650,19 @@ body:not([data-theme="yellow"]) .site-footer a{color:#fff}
  nav.mobile-bottom-nav{background:#fff!important;box-shadow:0 -5px 24px rgba(0,0,0,.08)}
  nav.mobile-bottom-nav>a>svg,nav.mobile-bottom-nav>a>svg *{fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 }
+
+/* Booking page logo navigation polish */
+.flyer-header .flyer-home-link{display:inline-flex;align-items:center;justify-content:flex-start;border-radius:8px;flex:0 0 auto;padding:5px 4px;margin:-5px -4px;text-decoration:none;transition:opacity .15s ease,box-shadow .15s ease}
+.flyer-header .flyer-home-link img{display:block;max-width:100%;height:auto}
+.flyer-header .flyer-home-link:hover{opacity:.78}
+.flyer-header .flyer-home-link:focus-visible{outline:3px solid #bd252d;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.flyer-header .flyer-home-link{transition:none}}
+
+
+/* Contextual tire choices - November 2026 */
+#tire-option-wrap[hidden]{display:none!important}
+#tire-option-wrap{grid-column:1/-1;min-width:0;margin:2px 0 10px;padding:14px 15px 15px;background:#f7f9fc;border:1px solid #dde5ed;border-radius:12px}
+#tire-option-wrap>label{display:block;font-weight:750;margin:0 0 8px;color:#1e293b}
+#tire-option-wrap>select{display:block;width:100%;min-height:48px;margin:0;border:1px solid #b7c3d1;border-radius:9px;background:#fff;color:#1e293b}
+#tire-option-wrap>select:focus-visible{outline:3px solid #bd252d;outline-offset:2px}
+@media(max-width:650px){#tire-option-wrap{padding:12px;margin:0 0 9px}}
