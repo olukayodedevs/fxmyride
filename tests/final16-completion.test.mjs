@@ -178,3 +178,36 @@ test('Expired Apple subscriptions are removed and a failed test is not reported 
   for(const [key,value] of Object.entries(prev))if(value===undefined)delete process.env[key];else process.env[key]=value;
  }
 }));
+
+test('Multi-select weekly schedule saves distinct time ranges atomically for one technician',()=>fixture(({db,owner,audit})=>{
+ const call=data=>handleWorkspaceOperationsAPI({db,user:owner,route:'staff-availability',method:'POST',data,audit});
+ const selected={action:'save_weekly_batch',user_id:'tech',start_date:'2026-11-09',end_date:'',
+  days:[{weekday:1,start_time:'09:00',end_time:'17:00'},{weekday:3,start_time:'10:30',end_time:'16:15'},{weekday:5,start_time:'08:00',end_time:'14:00'}]};
+ const saved=call(selected);
+ assert.equal(saved.count,3);
+ const rows=db.prepare('SELECT weekday,start_minute,end_minute FROM staff_weekly_availability WHERE user_id=? ORDER BY weekday').all('tech');
+ assert.deepEqual(rows,[{weekday:1,start_minute:540,end_minute:1020},{weekday:3,start_minute:630,end_minute:975},{weekday:5,start_minute:480,end_minute:840}]);
+ assert.throws(()=>call({...selected,days:[{weekday:2,start_time:'09:00',end_time:'17:00'},{weekday:3,start_time:'11:00',end_time:'13:00'}]}),{status:409});
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM staff_weekly_availability').get().n,3,'Batch failure must not save partial days');
+ assert.throws(()=>call({...selected,days:[{weekday:0,start_time:'09:00',end_time:'13:00'},{weekday:0,start_time:'14:00',end_time:'17:00'}]}),{status:400});
+ assert.throws(()=>call({...selected,days:[]}),{status:400});
+}));
+test('Admin inbox is per-user, deduplicated, readable, and contains no customer contact details',async()=>fixture(async({db,owner,tech,audit})=>{
+ const config={production:false},ctx={db,user:owner,route:'admin-notifications',config,audit};
+ const event={kind:'request',id:'c399a4d7-970d-4ca4-9993-18ed833da442',name:'Personal Example',phone:'5195550123'};
+ await recordAdminNotification(db,config,event);
+ await recordAdminNotification(db,config,event);
+ const before=handleAdminNotificationsAPI({...ctx,method:'GET'});
+ assert.equal(before.unread_count,1);
+ assert.equal(before.inbox.length,1);
+ assert.equal(before.inbox[0].read_at,null);
+ assert.doesNotMatch(JSON.stringify(before.inbox),/5195550123|Personal Example/);
+ const id=before.inbox[0].id;
+ assert.deepEqual(handleAdminNotificationsAPI({...ctx,method:'POST',data:{action:'mark_read',id}}),{ok:true});
+ assert.equal(handleAdminNotificationsAPI({...ctx,method:'GET'}).unread_count,0);
+ await recordAdminNotification(db,config,{kind:'customer',id:'c8ea9216-7c40-48b1-b6b7-0b04f5488f37'});
+ assert.equal(handleAdminNotificationsAPI({...ctx,method:'GET'}).unread_count,1);
+ assert.deepEqual(handleAdminNotificationsAPI({...ctx,method:'POST',data:{action:'mark_all_read'}}),{ok:true});
+ assert.equal(handleAdminNotificationsAPI({...ctx,method:'GET'}).unread_count,0);
+ assert.throws(()=>handleAdminNotificationsAPI({...ctx,user:tech,method:'GET'}),{status:403});
+}));
