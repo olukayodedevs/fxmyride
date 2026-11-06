@@ -11,7 +11,7 @@
 3. **Reduce cognitive load.** Standard pages show a search, status control and one primary CTA; secondary filters live under Filters. Avoid a universal filter strip on top of dedicated filters.
 4. **Unsaved data protection.** Form and rich-text edits warn on leaving, if not saved; Save/Cancel have predictable outcomes. After failures, keep entered values, focus the first error, and report clearly what happened.
 5. **Action integrity.** Archive differs from irreversible delete. Financial, privacy and permission changes show impact/confirmation and require current authorization. Every action reports its real result; draft is not sent; configuration is not connection.
-6. **Visual system.** Charcoal, white and light neutral surfaces; FxMyRide red for the main interactive accent. Semantic success, warning and error colors only for actual statuses. Maintain WCAG-friendly contrast, consistent borders, type scale, spacing, shadows and 44px minimum touch targets.
+6. **Visual system.** Preserve FxMyRide red, yellow and black branding: charcoal/black and white neutrals for the admin shell, red for the primary action, and restrained brand yellow for accent elements. Keep separate semantic success, warning and error colors for actual statuses. Maintain WCAG-friendly contrast, consistent borders, type scale, spacing, shadows and 44px minimum touch targets.
 7. **Responsive and accessible.** Desktop: sidebar and focused content. Tablet: compact navigation. Mobile: tappable records/agenda rather than compressed data grids. All drawers, dialogs and tabs support keyboard operation, Escape, discernible labels, focus restoration and reduced motion.
 8. **Navigation.** Shared destinations may have contextual shortcuts but only one authoritative editor for each kind of data. Preserve search/filter/scroll state when returning to a list.
 9. **Real data, no decoration.** Avoid fake KPIs, placeholder statuses, invented dates and superficial charts. Use empty states with one next action. Show loading, no-permission and retry states.
@@ -47,6 +47,7 @@
 ### Shared work delivered so far (still pending acceptance)
 
 - Overview moved to initial navigation position.
+- Overview's primary metrics now prioritize requests, technician assignment, low stock and outstanding invoices; less urgent KPIs are collapsed with direct shortcuts.
 - General admin form/rich-text unsaved-edit warning added to sidebar/search/logout and browser unload; apartment form has an explicit edited-state hook.
 - Existing apartment event field values are captured before adding/removing a service day; added blank dates instead of fixed sample dates; removal confirmation and save validation added.
 - Desktop calendar events and mobile agenda items now open edit forms directly, with focus and touch styling.
