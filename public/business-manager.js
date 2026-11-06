@@ -46,7 +46,8 @@
   download:'<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',
   lock:'<rect x="4" y="11" width="16" height="11" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/>',
   heart:'<path d="M3 12h4l3-6 4 12 3-6h4"/>',
-  wrench:'<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4l-5.1 5.1a2 2 0 0 0 2.8 2.8l5.1-5.1a5 5 0 0 0 6.4-6.4L14 12l-3-3z"/>'
+  wrench:'<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4l-5.1 5.1a2 2 0 0 0 2.8 2.8l5.1-5.1a5 5 0 0 0 6.4-6.4L14 12l-3-3z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>'
  };
  const icon=name=>'<svg class="bm-line-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[name]||iconPaths.file)+'</svg>';
  let context,active='';
@@ -704,13 +705,76 @@
    return;
   }
  }
- async function open(ctx){if(!document.querySelector('#bm-ux-styles')){const css=document.createElement('link');css.id='bm-ux-styles';css.rel='stylesheet';css.href='/business-controls-ux.css?v=20261105';document.head.append(css);}context=ctx;const host=document.querySelector('#admin-panel');const allowed=modules.filter(([key,,p])=>ctx.has(p)||(key==='catalogue'&&ctx.has('services.edit'))||(key==='blog-editorial'&&['posts.editOwn','posts.editAll','posts.publish'].some(ctx.has))||(key==='review-requests'&&['reviews.manage','reviews.respond'].some(ctx.has)));const operationTools=new Set(['event-operations','job-checklists','staff-availability','documents','catalogue','review-requests','analytics']);const groupFor=key=>operationTools.has(key)?'operations':'management';const ordered=allowed.slice().sort((a,b)=>toolOrder.indexOf(a[0])-toolOrder.indexOf(b[0]));host.innerHTML='<div class="bm-workspace"><div class="bm-finder" role="search"><label for="bm-search"><strong>Find a business tool</strong></label><input id="bm-search" type="search" autocomplete="off" placeholder="Search settings, reviews, images, invoices…" aria-controls="bm-results" aria-describedby="bm-search-help"><p id="bm-search-help" class="bm-note">Search tools and actions. Only features you can access are shown.</p><div id="bm-results" role="status" aria-live="polite"></div></div><div class="bm-nav-bar"><strong>Choose your workspace</strong><span>Daily work or business setup</span></div><div class="bm-category-switch" role="group" aria-label="Switch between Operations and Management"><button type="button" data-bm-category="operations" aria-controls="bm-tool-nav" aria-pressed="false">'+icon('wrench')+'<span>Operations</span><small>Run the business</small></button><button type="button" data-bm-category="management" aria-controls="bm-tool-nav" aria-pressed="false">'+icon('settings')+'<span>Management</span><small>Manage the business</small></button></div><nav class="bm-navigation" id="bm-tool-nav" aria-label="Tools in selected workspace">'+ordered.map(([key,label])=>'<button type="button" class="bm-tool-row" data-bm-section="'+key+'" data-bm-group="'+groupFor(key)+'"><span class="bm-tool-icon">'+icon(toolMeta[key]?.[1])+'</span><span class="bm-tool-name">'+E(toolMeta[key]?.[0]||label)+'</span><svg class="bm-tool-chevron" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>').join('')+'</nav><div id="bm-content"></div></div>';
-  const finder=host.querySelector('#bm-search'),results=host.querySelector('#bm-results');
+ async function open(ctx){if(!document.querySelector('#bm-ux-styles')){const css=document.createElement('link');css.id='bm-ux-styles';css.rel='stylesheet';css.href='/business-controls-ux.css?v=20261105';document.head.append(css);}context=ctx;const host=document.querySelector('#admin-panel');const allowed=modules.filter(([key,,p])=>ctx.has(p)||(key==='catalogue'&&ctx.has('services.edit'))||(key==='blog-editorial'&&['posts.editOwn','posts.editAll','posts.publish'].some(ctx.has))||(key==='review-requests'&&['reviews.manage','reviews.respond'].some(ctx.has)));const operationTools=new Set(['event-operations','job-checklists','staff-availability','documents','catalogue','review-requests','analytics']);const groupFor=key=>operationTools.has(key)?'operations':'management';const ordered=allowed.slice().sort((a,b)=>toolOrder.indexOf(a[0])-toolOrder.indexOf(b[0]));host.innerHTML='<div class="bm-workspace"><details class="bm-finder bm-finder-disclosure" id="bm-finder"><summary><span class="bm-finder-title">'+icon('search')+'<strong>Find a business tool</strong></span><span class="bm-finder-hint">Search tools</span></summary><div class="bm-finder-body" role="search"><label for="bm-search">Search available tools</label><input id="bm-search" type="search" autocomplete="off" placeholder="Search settings, reviews, images, invoices…" aria-controls="bm-results"><div id="bm-results" role="status" aria-live="polite"></div></div></details><div class="bm-nav-bar"><strong>Choose your workspace</strong><span>Daily work or business setup</span></div><div class="bm-category-menu"><div class="bm-category-switch" role="group" aria-label="Switch between Operations and Management"><button type="button" data-bm-category="operations" aria-controls="bm-tool-nav" aria-expanded="false" aria-pressed="false">'+icon('wrench')+'<span>Operations</span><small>Run the business</small></button><button type="button" data-bm-category="management" aria-controls="bm-tool-nav" aria-expanded="false" aria-pressed="false">'+icon('settings')+'<span>Management</span><small>Manage the business</small></button></div><nav class="bm-navigation" id="bm-tool-nav" aria-label="Tools in selected workspace" hidden>'+ordered.map(([key,label])=>'<button type="button" class="bm-tool-row" data-bm-section="'+key+'" data-bm-group="'+groupFor(key)+'"><span class="bm-tool-icon">'+icon(toolMeta[key]?.[1])+'</span><span class="bm-tool-name">'+E(toolMeta[key]?.[0]||label)+'</span><svg class="bm-tool-chevron" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>').join('')+'</nav></div><div id="bm-content"></div></div>';
+  const finderPanel=host.querySelector('#bm-finder'),finder=host.querySelector('#bm-search'),results=host.querySelector('#bm-results');
+  const categoryRegion=host.querySelector('.bm-category-menu'),categoryBar=host.querySelector('.bm-category-switch'),navigation=host.querySelector('#bm-tool-nav');
+  const categoryButtons=[...categoryBar.querySelectorAll('[data-bm-category]')];
+  const hoverAvailable=window.matchMedia('(hover: hover) and (pointer: fine)');
   const keywords={governance:'business settings preferences security defaults hours',documents:'invoices credits financial pdf',catalogue:'services pricing quotes', 'event-operations':'events waitlist', 'blog-editorial':'blog autosave recovery drafts articles', 'media-management':'images photos alt text description archive restore delete references upload', 'review-requests':'customer reviews moderation approve reject spam business responses reply feedback',staff:'roles permissions users',backups:'restore recovery',exports:'download data',privacy:'consent removal',automations:'messages templates',integrations:'connections',analytics:'reports', 'system-health':'status errors'};
-  function setGroup(group){host.querySelectorAll('[data-bm-group]').forEach(b=>{b.hidden=b.dataset.bmGroup!==group;});host.querySelectorAll('[data-bm-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.bmCategory===group)));}
-  host.querySelectorAll('[data-bm-category]').forEach(b=>b.onclick=()=>{const group=b.dataset.bmCategory;setGroup(group);const first=ordered.find(x=>groupFor(x[0])===group);if(first&&groupFor(active)!==group)show(first[0],{scroll:false});});
-  function searchTools(){const q=finder.value.trim().toLowerCase(),hits=q?allowed.filter(([key,label])=>(label+' '+(keywords[key]||'')).toLowerCase().includes(q)):[];results.replaceChildren();if(!q)return;if(!hits.length){results.textContent='No matching tools available. Try another keyword.';return;}const list=document.createElement('div');list.className='bm-search-results';for(const [key,label] of hits){const b=document.createElement('button');b.type='button';b.className='btn outline';b.textContent=label;b.onclick=()=>{finder.value='';results.replaceChildren();setGroup(groupFor(key));show(key,{scroll:true});host.querySelector('[data-bm-section="'+key+'"]')?.setAttribute('aria-current','true');};list.append(b);}results.append(list);}
-  finder.addEventListener('input',searchTools);finder.addEventListener('keydown',e=>{if(e.key==='Escape'){finder.value='';searchTools();}if(e.key==='Enter'){const first=results.querySelector('button');if(first){e.preventDefault();first.click();}}});host.querySelectorAll('[data-bm-section]').forEach(b=>b.onclick=()=>{setGroup(groupFor(b.dataset.bmSection));show(b.dataset.bmSection,{scroll:true});});const requested=window.fxRequestedBusinessTool;window.fxRequestedBusinessTool=null;const first=ordered.find(x=>x[0]===requested)||ordered.find(x=>x[0]===active)||ordered.find(x=>groupFor(x[0])==='operations')||ordered[0];if(first)setGroup(groupFor(first[0]));if(first&&first[0]!=='job-checklists')await show(first[0],{force:true,scroll:false});else document.querySelector('#bm-content').textContent='Choose a control above.';}
+  let expandedGroup=null;
+  function setGroup(group){
+   host.querySelectorAll('[data-bm-group]').forEach(b=>{b.hidden=b.dataset.bmGroup!==group;});
+   categoryButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.bmCategory===group)));
+  }
+  function closeToolMenu(){
+   expandedGroup=null;navigation.hidden=true;
+   categoryButtons.forEach(b=>b.setAttribute('aria-expanded','false'));
+   setGroup(activeGroup);
+  }
+  function openToolMenu(group){
+   if(!ordered.some(item=>groupFor(item[0])===group)){closeToolMenu();return;}
+   expandedGroup=group;setGroup(group);navigation.hidden=false;
+   categoryButtons.forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.bmCategory===group)));
+   finderPanel.open=false;
+  }
+  categoryButtons.forEach(button=>{
+   const group=button.dataset.bmCategory;
+   button.onclick=()=>{if(hoverAvailable.matches){openToolMenu(group);}else if(expandedGroup===group){closeToolMenu();}else{openToolMenu(group);}};
+   button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&hoverAvailable.matches)openToolMenu(group);});
+   button.addEventListener('focus',()=>{if(hoverAvailable.matches)openToolMenu(group);});
+  });
+  const movingWithinMenus=next=>!!next&&categoryRegion.contains(next);
+  // The switch and tool list share a hover boundary, so moving between them
+  // never closes the list on desktop (including the small gap between cards).
+  categoryRegion.addEventListener('pointerleave',e=>{if(hoverAvailable.matches&&!movingWithinMenus(e.relatedTarget))closeToolMenu();});
+  categoryRegion.addEventListener('focusout',e=>{if(hoverAvailable.matches&&!movingWithinMenus(e.relatedTarget))closeToolMenu();});
+  categoryBar.addEventListener('keydown',e=>{if(e.key==='Escape'){closeToolMenu();e.preventDefault();}});
+  navigation.addEventListener('keydown',e=>{if(e.key==='Escape'){closeToolMenu();categoryButtons.find(b=>b.dataset.bmCategory===activeGroup)?.focus();e.preventDefault();}});
+  let activeGroup='operations';
+  function selectTool(key){
+   const group=groupFor(key);activeGroup=group;setGroup(group);
+   closeToolMenu();finderPanel.open=false;finder.value='';results.replaceChildren();
+   void show(key,{scroll:true});
+  }
+  function searchTools(){
+   const q=finder.value.trim().toLowerCase();
+   const hits=q?allowed.filter(([key,label])=>(label+' '+(keywords[key]||'')).toLowerCase().includes(q)):[];
+   results.replaceChildren();if(!q)return;
+   if(!hits.length){results.textContent='No matching tools available. Try another keyword.';return;}
+   const list=document.createElement('div');list.className='bm-search-results';
+   for(const [key,label] of hits){
+    const b=document.createElement('button');b.type='button';b.className='btn outline';b.textContent=label;
+    b.onclick=()=>selectTool(key);list.append(b);
+   }
+   results.append(list);
+  }
+  finderPanel.addEventListener('toggle',()=>{
+   if(finderPanel.open){closeToolMenu();finder.focus({preventScroll:true});}
+   else{finder.value='';results.replaceChildren();}
+  });
+  finder.addEventListener('input',searchTools);
+  finder.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){finderPanel.open=false;finder.value='';results.replaceChildren();finderPanel.querySelector('summary')?.focus();e.preventDefault();}
+   if(e.key==='Enter'){const first=results.querySelector('button');if(first){e.preventDefault();first.click();}}
+  });
+  host.querySelectorAll('[data-bm-section]').forEach(b=>b.onclick=()=>selectTool(b.dataset.bmSection));
+  const requested=window.fxRequestedBusinessTool;window.fxRequestedBusinessTool=null;
+  const first=ordered.find(x=>x[0]===requested)||ordered.find(x=>x[0]===active)||ordered.find(x=>groupFor(x[0])==='operations')||ordered[0];
+  if(first){activeGroup=groupFor(first[0]);setGroup(activeGroup);}
+  closeToolMenu();
+  if(first&&first[0]!=='job-checklists')await show(first[0],{force:true,scroll:false});
+  else document.querySelector('#bm-content').textContent='Choose Operations or Management to open a tool.';
+ }
  window.addEventListener('beforeunload',e=>{if(document.querySelector('form[data-dirty="true"]')){e.preventDefault();e.returnValue='';}});
  window.FxManager={open,preferences};
 })();

@@ -11,7 +11,7 @@ test('Batch 1 front-end scripts parse and the application serves them',()=>{
  assert.match(app,/\/admin-batch1\.js/);
  assert.match(page,/admin-batch1\.js\?v=20261106-batch1-complete/);
  assert.match(page,/admin\.js\?v=20261106-batch3-roles/);
- assert.match(page,/business-manager\.js\?v=20261106-final16/);
+ assert.match(page,/business-manager\.js\?v=20261106-mobile-workspace/);
  assert.match(page,/business-controls-widgets\.js\?v=20261106-batch2/);
 });
 

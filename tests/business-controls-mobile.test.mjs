@@ -27,11 +27,11 @@ test('mobile tables use labeled records and navigation remains compact',()=>{
  assert.match(css,/\.bm-data-table td::before/);
  assert.match(css,/\.bm-navigation\{display:flex;flex-wrap:nowrap/);
  assert.match(css,/@media\(max-width:720px\)/);
- assert.match(page,/business-manager\.js\?v=20261106-final16/);
+ assert.match(page,/business-manager\.js\?v=20261106-mobile-workspace/);
 });
 test('workspace tabs use the icon-led connected style from the approved reference',()=>{
- assert.match(js,/data-bm-category="operations" aria-controls="bm-tool-nav" aria-pressed="false"/);
- assert.match(js,/data-bm-category="management" aria-controls="bm-tool-nav" aria-pressed="false"/);
+ assert.match(js,/data-bm-category="operations" aria-controls="bm-tool-nav" aria-expanded="false" aria-pressed="false"/);
+ assert.match(js,/data-bm-category="management" aria-controls="bm-tool-nav" aria-expanded="false" aria-pressed="false"/);
  assert.match(js,/icon\('wrench'\)/);
  assert.match(js,/icon\('settings'\)/);
  assert.match(js,/Run the business/);
@@ -39,8 +39,8 @@ test('workspace tabs use the icon-led connected style from the approved referenc
  assert.match(css,/\.bm-category-switch\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:0/);
  assert.match(css,/\.bm-category-switch button\[aria-pressed=true\]/);
  assert.match(css,/\.bm-category-switch button:focus-visible/);
- assert.match(page,/business-manager\.css\?v=20261105-icon-list/);
- assert.match(page,/business-manager\.js\?v=20261106-final16/);
+ assert.match(page,/business-manager\.css\?v=20261106-mobile-workspace/);
+ assert.match(page,/business-manager\.js\?v=20261106-mobile-workspace/);
 });
 test('all allowed business tools appear as accessible full-width icon rows',()=>{
  assert.match(js,/class="bm-tool-row"/);
