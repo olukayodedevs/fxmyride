@@ -131,3 +131,41 @@
  .admin-app .fx3-ownership-transfer{padding:14px}
  .admin-app .fx3-ownership-transfer button{width:100%}
 }
+
+/* Compact, individually collapsible staff permissions for phone and desktop. */
+.admin-app .fx3-picker-intro{margin:14px 0 10px;color:#4a5d74;font-size:.84rem;line-height:1.55}
+.admin-app details.fx3-access-disclosure{
+ display:block;min-width:0;box-sizing:border-box;padding:0;margin:12px 0;
+ background:#fff;border:1px solid #dbe3ec;border-radius:13px;overflow:hidden
+}
+.admin-app details.fx3-access-disclosure>summary{
+ list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+ padding:14px 16px;min-height:54px;box-sizing:border-box;color:#1e2d40;
+ font-size:.95rem;font-weight:790;background:#fafbfd;line-height:1.4
+}
+.admin-app details.fx3-access-disclosure>summary::-webkit-details-marker{display:none}
+.admin-app details.fx3-access-disclosure>summary::after{
+ content:'⌄';font-size:1.5rem;font-weight:500;margin-left:2px;line-height:1;
+ transition:transform .15s ease
+}
+.admin-app details.fx3-access-disclosure[open]>summary::after{transform:rotate(180deg)}
+.admin-app details.fx3-access-disclosure[open]>summary{border-bottom:1px solid #e6eaf0;background:#fff}
+.admin-app .fx3-access-disclosure .fx3-disclosure-count{
+ color:#596a7f;font-size:.72rem;font-weight:700;margin-left:auto;
+ background:#eff3f8;padding:5px 8px;border-radius:7px;white-space:nowrap
+}
+.admin-app .fx3-access-disclosure-body{padding:12px 14px 16px;min-width:0;box-sizing:border-box}
+.admin-app .fx3-access-disclosure-body>.fx3-field-help{margin:0 0 13px}
+.admin-app .fx3-access-disclosure .fx3-presets-list{margin:12px 0}
+.admin-app .fx3-access-disclosure .fx3-permission-group{margin:10px 0!important}
+.admin-app .fx3-access-disclosure .fx3-switch-editor{min-height:44px;margin-top:12px}
+.admin-app .fx3-access-disclosure>summary:focus-visible,.admin-app .fx3-switch-editor:focus-visible{outline:3px solid #b72532;outline-offset:-3px}
+@media(max-width:570px){
+ .admin-app details.fx3-access-disclosure>summary{padding:12px 13px;gap:7px;min-height:52px}
+ .admin-app .fx3-access-disclosure .fx3-disclosure-count{font-size:.7rem}
+ .admin-app .fx3-access-disclosure-body{padding:10px 12px 15px}
+ .admin-app .fx3-access-disclosure .fx3-switch-editor{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .admin-app details.fx3-access-disclosure>summary::after{transition:none}
+}

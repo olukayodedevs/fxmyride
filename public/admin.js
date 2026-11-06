@@ -824,16 +824,28 @@ else if(name==='users'){
    label('Display name','name',r.name,'text','required minlength="2" maxlength="100"')+
    label(r.id?'New password (leave blank to keep)':'Initial password','password','','password',r.id?'minlength="12" autocomplete="new-password"':'required minlength="12" autocomplete="new-password"')+
    checkbox('Account active','active',r.active)+
-   '<fieldset class="fx3-role-presets"><legend>Combine role presets</legend><p class="fx3-field-help">Choose several job roles—for example Blogger, Dispatcher and Finance. Their permissions are combined, not replaced. Adjust the checkboxes below afterwards. Nothing saves automatically.</p><div class="fx3-presets-list">'+presets.filter(p=>p[0]!=='custom').map(p=>'<label><input type="checkbox" data-staff-preset value="'+E(p[0])+'"'+(r.role_id==='administrator'&&p[0]==='admin'?' checked':'')+(p[0]==='admin'&&!me.is_owner?' disabled':'')+'> '+E(p[1])+(p[0]==='admin'?' · Owner appointment only':'')+'</label>').join('')+'</div></fieldset>'+
-   '<p id="fx3-preset-help" role="status" class="fx3-field-help">Select any combination. Only the owner can appoint another Administrator. Your existing permissions stay unchanged until you choose a preset or adjust a checkbox.</p>'+
+   '<p class="fx3-picker-intro">Choose role presets <strong>or</strong> set permissions manually. Open either section whenever you need it.</p>'+
+   '<details class="fx3-role-presets fx3-access-disclosure" id="fx3-role-presets"><summary><span>Combine role presets</span><span class="fx3-disclosure-count" id="fx3-preset-compact">Choose roles</span></summary><div class="fx3-access-disclosure-body"><p class="fx3-field-help">Select one or several job roles. Their permissions combine automatically; you can customize them below. Nothing saves until you press Save staff access.</p><div class="fx3-presets-list">'+presets.filter(p=>p[0]!=='custom').map(p=>'<label><input type="checkbox" data-staff-preset value="'+E(p[0])+'"'+(r.role_id==='administrator'&&p[0]==='admin'?' checked':'')+(p[0]==='admin'&&!me.is_owner?' disabled':'')+'> '+E(p[1])+(p[0]==='admin'?' · Owner appointment only':'')+'</label>').join('')+'</div><p id="fx3-preset-help" role="status" class="fx3-field-help">Only the owner can appoint another Administrator. Existing permissions stay unchanged unless you choose a preset or edit a checkbox.</p><button type="button" class="btn outline fx3-switch-editor" id="fx3-go-manual">Customize individual permissions</button></div></details>'+
    '<label>Which records can this person access?<select name="record_scope"><option value="all"'+((r.record_scope||'all')==='all'?' selected':'')+'>All records allowed by their permissions</option><option value="assigned"'+(r.record_scope==='assigned'?' selected':'')+'>Only jobs assigned to them</option></select></label><p class="fx3-field-help">All records: they can work with any customers or jobs their permissions allow. Assigned only: they can work only on jobs assigned to them; some broad customer, finance and export tools are unavailable. Usually select All for Administrators, Finance and Dispatchers, and Assigned only for Technicians.</p>'+
-   '<fieldset class="fx3-permissions"><legend>Allowed permissions</legend><p>View and edit permissions are separate. Choose a preset or adjust individual permissions below.</p><div class="fx3-permission-summary" role="status" id="fx3-staff-count"></div>'+groupHtml+'</fieldset>'+
+   '<details class="fx3-permissions fx3-access-disclosure" id="fx3-permissions"><summary><span>Allowed permissions</span><span class="fx3-disclosure-count" id="fx3-staff-count">0 selected</span></summary><div class="fx3-access-disclosure-body"><p class="fx3-field-help">Optional: fine-tune individual permissions. You can save the selected presets without opening this section.</p>'+groupHtml+'<button type="button" class="btn outline fx3-switch-editor" id="fx3-go-presets">Choose role presets instead</button></div></details>'+
    '<details class="fx3-sensitive"><summary>Confirm privileged changes</summary><p>Use your current password and authenticator code when required. These are never included in the review summary.</p>'+
    label('Your current password','approval_password','','password','autocomplete="current-password"')+
    label('Authenticator or recovery code','approval_code')+'</details>'+
    '<div class="fx3-permission-review"><h4>Review before saving</h4><p id="fx3-staff-review"></p></div><p id="fx3-staff-error" role="alert" class="fx3-error"></p><button type="submit" class="btn">Save staff access</button>'
   );
   const formEl=$('#staff');formEl.noValidate=true;
+  const presetPanel=formEl.querySelector('#fx3-role-presets'),permissionPanel=formEl.querySelector('#fx3-permissions');
+  const openAccessPanel=(panel)=>{
+   const other=panel===presetPanel?permissionPanel:presetPanel;
+   other.open=false;panel.open=true;
+   panel.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   panel.querySelector('summary')?.focus({preventScroll:true});
+  };
+  [presetPanel,permissionPanel].forEach(panel=>panel.addEventListener('toggle',()=>{
+   if(panel.open)(panel===presetPanel?permissionPanel:presetPanel).open=false;
+  }));
+  formEl.querySelector('#fx3-go-manual').onclick=()=>openAccessPanel(permissionPanel);
+  formEl.querySelector('#fx3-go-presets').onclick=()=>openAccessPanel(presetPanel);
   $('#fx3-staff-cancel').onclick=async()=>{if(await confirmAdminLeave())$('#edit').replaceChildren();};
   const checks=[...formEl.querySelectorAll('.fx3-permission-items input[type=checkbox]')];
   const activeChecks=()=>checks.filter(c=>c.checked);
@@ -842,7 +854,9 @@ else if(name==='users'){
     const groupChecks=[...group.querySelectorAll('input[type=checkbox]')];
     group.querySelector('[data-permission-count]').textContent=groupChecks.filter(c=>c.checked).length+' of '+groupChecks.length+' selected';
    });
-   $('#fx3-staff-count').textContent=activeChecks().length+' of '+checks.length+' available permissions selected';
+   $('#fx3-staff-count').textContent=activeChecks().length+' of '+checks.length+' selected';
+   const checkedPresets=[...formEl.querySelectorAll('[data-staff-preset]:checked')];
+   $('#fx3-preset-compact').textContent=checkedPresets.length?checkedPresets.length+' preset'+(checkedPresets.length===1?'':'s')+' selected':'Choose roles';
    const chosen=activeChecks().map(c=>permissions[c.name]||c.name);
    $('#fx3-staff-review').textContent=(chosen.length?chosen.join(' · '):'No permissions selected.')+' · Records: '+(formEl.elements.record_scope.value==='assigned'?'assigned only':'all permitted records')+'.';
   };
