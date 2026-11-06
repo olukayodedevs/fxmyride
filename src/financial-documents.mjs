@@ -181,10 +181,10 @@ function snapshotParts(db, invoice) {
  const vehicle = job?.vehicle_id ? db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id) : null;
  const keep = (value, keys) => value ? Object.fromEntries(keys.map(key => [key, value[key] ?? ''])) : null;
  return {
-  schema_version: 1, invoice: {...invoice},
+  schema_version: 2, invoice: {...invoice},
   customer: keep(customer, ['id', 'name', 'email', 'phone', 'address', 'city', 'postal_code']),
   job: keep(job, ['id', 'title', 'vehicle_id']), vehicle: keep(vehicle, ['id', 'year', 'make', 'model', 'plate']),
-  business: {name: identity.legal_name || 'FxMyRide', address: identity.address || '', tax_registration: identity.tax_registration || '', email: current.email, phone: current.phone, service_areas: current.areas, website: 'fxmyride.ca'},
+  business: {name: identity.legal_name || 'FxMyRide', address: identity.address || '', tax_registration: identity.tax_registration || '', email: current.email, phone: current.phoneLive?current.phone:'', service_areas: current.areas, website: 'fxmyride.ca'},
   // The original invoice is reproducible. Later receipts/credits are separate records.
   payments: []
  };
@@ -227,7 +227,7 @@ export function getInvoiceDocument(db, id, options = {}) {
  const cached = candidate && candidate.snapshot_sha256 === fingerprint && candidate.pdf_sha256 === hash(candidate.pdf) ? candidate : null;
  let pdf = cached ? Buffer.from(cached.pdf) : null;
  if (!pdf) {
-  pdf = invoicePdf({...snapshot, draft: !record});
+  pdf = invoicePdf({...snapshot, draft: !record, logoBranding:snapshot.schema_version>=2});
   db.prepare('INSERT OR REPLACE INTO invoice_pdf_cache(invoice_id,pdf,created_at,expires_at,pdf_sha256,snapshot_sha256) VALUES(?,?,?,?,?,?)').run(id, pdf, now, now + invoiceCacheDays(db) * 86400000, hash(pdf), fingerprint);
   recordEvent(db, options.userId, id, 'document.generated', {issued: !!record});
  }
@@ -247,7 +247,7 @@ export function getCreditNoteDocument(db, id, options = {}) {
   lines_json: JSON.stringify([{description: 'Credit against ' + original.invoice_number + ': ' + credit.reason, quantity: 1, unit_cents: credit.subtotal_cents}]),
   subtotal_cents: credit.subtotal_cents, tax_cents: credit.tax_cents, total_cents: credit.total_cents
  };
- const pdf = invoicePdf({...source, invoice, payments: [], documentTitle: 'CREDIT NOTE', note: 'This credit adjusts ' + original.invoice_number + '. Accounting record only. No external refund was processed.'});
+ const pdf = invoicePdf({...source, invoice, payments: [], documentTitle: 'CREDIT NOTE', logoBranding:source.schema_version>=2, note: 'This credit adjusts ' + original.invoice_number + '. Accounting record only. No external refund was processed.'});
  if (options.userId) recordEvent(db, options.userId, credit.invoice_id, options.download ? 'credit_note.downloaded' : 'credit_note.viewed', {credit_note_id: id});
  return {pdf, invoice, customer: source.customer, filename: credit.number + '.pdf', issued: true, regenerated: true};
 }
