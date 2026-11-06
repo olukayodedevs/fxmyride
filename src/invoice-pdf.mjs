@@ -1,10 +1,11 @@
+import {invoiceLogoPdf} from './invoice-logo.mjs';
 // Native, dependency-free server-side invoice PDF renderer. A4, vector text and shapes.
 const W=595.28,H=841.89;
 const safe=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,c=>({'\u2013':'-','\u2014':'-','\u2019':"'",'\u2022':'*','\u00a0':' '}[c]||'?'));
 const esc=s=>safe(s).replaceAll('\\','\\\\').replaceAll('(','\\(').replaceAll(')','\\)');
 const dollars=n=>'$'+(Number(n||0)/100).toFixed(2);
 const split=(value,max=78)=>{const words=safe(value).split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}if(word.length>max){if(line){out.push(line);line='';}for(let k=0;k<word.length;k+=max)out.push(word.slice(k,k+max));}else line+=(line?' ':'')+word;}if(line)out.push(line);return out.length?out:[''];};
-export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={},draft=false,documentTitle='INVOICE',note=''}){
+export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={},draft=false,documentTitle='INVOICE',note='',logoBranding=true}){
  const lines=JSON.parse(invoice.lines_json||'[]');const items=Array.isArray(lines)?lines:lines.items||[];
  const received=payments.filter(p=>p.status==='received').reduce((n,p)=>n+Number(p.amount_cents||0),0);
  const balance=Math.max(0,invoice.total_cents-received);
@@ -16,7 +17,8 @@ export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={}
  const text=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>{color(r,g,b);cmds.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+(H-top-size).toFixed(2)+' Tm ('+esc(s)+') Tj ET');};
  const right=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>text(s,x-safe(s).length*size*(bold?.56:.50),top,size,bold,r,g,b);
  const rule=(top)=>rect(43,top,W-86,0.8,226,232,239);
- const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);text(safe(business.name||'FxMyRide').slice(0,24),43,31,25,true,29,38,51);text('MOBILE AUTOMOTIVE SERVICES',44,65,8,true,116,128,142);right(draft?'DRAFT INVOICE':documentTitle,W-43,32,draft||documentTitle.length>10?18:24,true,29,38,51);right(invoiceNo,W-43,65,10,false,105,117,130);rule(91);y=110;};
+ const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);if(logoBranding){cmds.push(invoiceLogoPdf(43,31,230,H));text('Mobile Tire & Auto Services',43,66,9,true,101,112,127);}
+ else{text(safe(business.name||'FxMyRide').slice(0,24),43,31,25,true,29,38,51);text('MOBILE AUTOMOTIVE SERVICES',44,65,8,true,116,128,142);}right(draft?'DRAFT INVOICE':documentTitle,W-43,32,draft||documentTitle.length>10?18:24,true,29,38,51);right(invoiceNo,W-43,65,10,false,105,117,130);rule(91);y=110;};
  const finish=()=>{rule(779);text(safe((business.name||'FxMyRide')+'  /  '+(business.service_areas||'Kitchener - Waterloo - Cambridge')).slice(0,86),43,792,8,false,106,119,134);right(business.website||'fxmyride.ca',W-43,808,8,true,183,40,52);pages.push(cmds.join('\n'));};
  const ensure=h=>{if(y+h>757){finish();start();y=115;return true;}return false;};
  start();
