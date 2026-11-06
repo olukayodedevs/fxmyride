@@ -21,18 +21,37 @@ export function migrateAdminNotifications(db){
  "CREATE INDEX IF NOT EXISTS idx_push_user ON admin_push_subscriptions(user_id);"+
  "CREATE TABLE IF NOT EXISTS admin_notification_events(id TEXT PRIMARY KEY,event_key TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,record_id TEXT NOT NULL,created_at INTEGER NOT NULL,email_status TEXT NOT NULL DEFAULT 'not_configured',sms_status TEXT NOT NULL DEFAULT 'not_configured',push_status TEXT NOT NULL DEFAULT 'not_configured');"+
  "CREATE INDEX IF NOT EXISTS idx_notify_date ON admin_notification_events(created_at);"+
+ "CREATE TABLE IF NOT EXISTS admin_notification_reads(user_id TEXT NOT NULL REFERENCES users(id),event_id TEXT NOT NULL REFERENCES admin_notification_events(id),read_at INTEGER NOT NULL,PRIMARY KEY(user_id,event_id));"+
+ "CREATE INDEX IF NOT EXISTS idx_notification_reads_event ON admin_notification_reads(event_id);"+
  "INSERT OR IGNORE INTO migrations(name) VALUES('admin-notifications-v1');");
 }
 export function handleAdminNotificationsAPI({db,user,route,method,data={},config,audit}){
  if(route!=='admin-notifications')return undefined;
  requirePermission(user,'leads.view');
  if(!user.is_owner&&user.record_scope==='assigned')fail('Device-wide customer alerts require all permitted records.',403);
- if(method==='GET')return {push_configured:pushReady(config),email_configured:emailReady(config),sms_configured:smsReady(config),
-  vapid_public_key:pushReady(config)?process.env.WEB_PUSH_VAPID_PUBLIC_KEY:null,
-  subscribed_devices:db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions WHERE user_id=?').get(user.id).n,
-  records:db.prepare('SELECT kind,record_id,created_at,email_status,sms_status,push_status FROM admin_notification_events ORDER BY created_at DESC LIMIT 30').all(),
-  notice:'Push delivery continues while you are offline or signed out. Tapping the notification may require a secure sign-in. Lock-screen alerts do not contain phone numbers.'};
+ if(method==='GET'){
+  // Per-user read receipts; all data is scoped by existing leads.view/all-record permissions.
+  const inbox=db.prepare("SELECT e.id,e.kind,e.record_id,e.created_at,r.read_at FROM admin_notification_events e LEFT JOIN admin_notification_reads r ON r.event_id=e.id AND r.user_id=? ORDER BY e.created_at DESC LIMIT 150").all(user.id);
+  const unread_count=db.prepare("SELECT COUNT(*) AS n FROM admin_notification_events e WHERE NOT EXISTS (SELECT 1 FROM admin_notification_reads r WHERE r.event_id=e.id AND r.user_id=?)").get(user.id).n;
+  return {push_configured:pushReady(config),email_configured:emailReady(config),sms_configured:smsReady(config),
+   vapid_public_key:pushReady(config)?process.env.WEB_PUSH_VAPID_PUBLIC_KEY:null,
+   subscribed_devices:db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions WHERE user_id=?').get(user.id).n,
+   records:db.prepare('SELECT kind,record_id,created_at,email_status,sms_status,push_status FROM admin_notification_events ORDER BY created_at DESC LIMIT 30').all(),
+   inbox,unread_count,
+   notice:'Push delivery continues while you are offline or signed out. Tapping the notification may require a secure sign-in. Lock-screen alerts do not contain phone numbers.'};
+ }
  if(method!=='POST')fail('Method not allowed.',405);
+ if(data.action==='mark_read'){
+  if(typeof data.id!=='string'||data.id.length>100)fail('Choose a valid notification.');
+  const event=db.prepare('SELECT id FROM admin_notification_events WHERE id=?').get(data.id);
+  if(!event)fail('Notification no longer available.',404);
+  db.prepare('INSERT OR IGNORE INTO admin_notification_reads(user_id,event_id,read_at) VALUES(?,?,?)').run(user.id,event.id,Date.now());
+  return {ok:true};
+ }
+ if(data.action==='mark_all_read'){
+  db.prepare('INSERT OR IGNORE INTO admin_notification_reads(user_id,event_id,read_at) SELECT ?,id,? FROM admin_notification_events').run(user.id,Date.now());
+  return {ok:true};
+ }
  if(data.action==='subscribe'){
   if(!pushReady(config))fail('Push requires a verified HTTPS domain, VAPID keys and explicit owner enablement.',409);
   if(!validEndpoint(data.endpoint)||!decode(data.p256dh,65)||!decode(data.auth,16)||!data.p256dh.startsWith('B'))fail('Invalid browser push subscription.');
