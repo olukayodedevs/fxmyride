@@ -185,7 +185,7 @@ test('Multi-select weekly schedule saves distinct time ranges atomically for one
   days:[{weekday:1,start_time:'09:00',end_time:'17:00'},{weekday:3,start_time:'10:30',end_time:'16:15'},{weekday:5,start_time:'08:00',end_time:'14:00'}]};
  const saved=call(selected);
  assert.equal(saved.count,3);
- const rows=db.prepare('SELECT weekday,start_minute,end_minute FROM staff_weekly_availability WHERE user_id=? ORDER BY weekday').all('tech');
+ const rows=db.prepare('SELECT weekday,start_minute,end_minute FROM staff_weekly_availability WHERE user_id=? ORDER BY weekday').all('tech').map(row=>({...row}));
  assert.deepEqual(rows,[{weekday:1,start_minute:540,end_minute:1020},{weekday:3,start_minute:630,end_minute:975},{weekday:5,start_minute:480,end_minute:840}]);
  assert.throws(()=>call({...selected,days:[{weekday:2,start_time:'09:00',end_time:'17:00'},{weekday:3,start_time:'11:00',end_time:'13:00'}]}),{status:409});
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM staff_weekly_availability').get().n,3,'Batch failure must not save partial days');
