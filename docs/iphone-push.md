@@ -4,7 +4,7 @@
 
 - The owner dashboard has a **Phone alerts** tab.
 - When a customer **completes** a quote/callback request, the app saves it first, then attempts to send a Web Push alert. Partially completed enquiries do not trigger a push.
-- The alert opens the protected `/admin` dashboard. It deliberately omits the customer's name, phone number and full enquiry details from lock-screen text.
+- Tapping the alert opens that specific enquiry in the protected `/admin` dashboard. It deliberately omits the customer's name, phone number and full enquiry details from lock-screen text.
 - The owner can enable, disable or test notifications from an iPhone. Only signed-in owner accounts can manage subscriptions.
 - The signing key and subscriptions are stored in the existing persistent SQLite database. No third-party notification account, Apple Developer membership or VAPID environment variables are required.
 - The system sends best-effort notifications. Delivery depends on Apple Push, iOS settings, network connectivity and Focus mode. It is not a guaranteed emergency notification service.
