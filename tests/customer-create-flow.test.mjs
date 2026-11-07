@@ -84,6 +84,6 @@ test('new customer has a clear end and request import preserves the original lea
   const invalid=await request('/api/admin/crm',{...importPayload,lead_id:randomUUID()});
   assert.equal(invalid.status,404);
  }finally{
-  await new Promise(resolve=>server.close(resolve));db.close();rmSync(dir,{recursive:true,force:true});
+  await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});
  }
 });
