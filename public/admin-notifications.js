@@ -83,6 +83,7 @@
   document.addEventListener('click',event=>{if(opened&&!shell.contains(event.target))close();});
   document.addEventListener('keydown',event=>{if(opened&&event.key==='Escape'){close();toggle.focus();}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  window.addEventListener('fx-notify-preferences-updated',()=>void refresh());
   void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh();},45000);
   window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
  }
@@ -97,7 +98,7 @@
    const settings=await api();
    if(tab()!=='account'||!root.querySelector('#fx3-account'))return;
    const section=el('section','panel fx-final-notifications');section.id='fx-final-notifications';
-   section.append(el('h3','','Phone, email and SMS alerts'),
+   section.append(el('h3','','Notifications'),
     el('p','fx-notify-help','Get an iPhone alert when a customer completes a quote request. Phone push remains subscribed while the app is closed, offline or signed out; delivery requires connectivity and iOS permission. opening private details may require signing in again.'),
     el('p','fx-notify-help','On iPhone (iOS 16.4+): open your HTTPS FxMyRide admin website in Safari, tap Share → Add to Home Screen, enable Open as Web App if offered, then launch the FxMyRide icon and sign in. Push cannot be enabled in a normal browser tab.'));
    const channel=el('div','fx-notify-channels');
@@ -112,16 +113,113 @@
          disable=el('button','btn outline','Disable this device');
    enable.type=test.type=disable.type='button';buttons.append(enable,test,disable);
    section.append(buttons,status);
-   const history=el('div','fx-notify-history');
-   if(Array.isArray(settings.records)&&settings.records.length){
-    history.append(el('h4','','Recent notification events'));
-    const list=el('ul');
-    for(const r of settings.records.slice(0,8)){
-     const item=el('li','',''+(r.kind==='customer'?'Customer signup':'Service request')+' · '+new Date(r.created_at).toLocaleString()+' · Email '+r.email_status+' · Push '+r.push_status+' · SMS '+r.sms_status);
+
+   // Per-account alert selection. This affects Web Push and the dashboard
+   // inbox; email and SMS are still managed by their separate provider setup.
+   const preferences=el('section','fx-notify-preferences');
+   preferences.append(el('h4','','Choose your notification types'),
+    el('p','fx-notify-help','Only receive alerts that matter to you. These choices apply to your linked phones and your dashboard bell.'));
+   const preferencesForm=el('form','fx-notify-preferences-form');
+   const currentPrefs=settings.preferences||{request:true,customer:true};
+   const checkboxes=[];
+   for(const option of [
+    {name:'request',title:'New leads & service requests',description:'Online quote requests and customer enquiries'},
+    {name:'customer',title:'New customer profiles',description:'When a customer profile is created'}
+   ]){
+    const label=el('label','fx-notify-choice');
+    const checkbox=el('input');checkbox.type='checkbox';checkbox.name=option.name;checkbox.checked=currentPrefs[option.name]!==false;
+    const copy=el('span','fx-notify-choice-copy');
+    copy.append(el('strong','',option.title),el('small','',option.description));
+    label.append(checkbox,copy);preferencesForm.append(label);checkboxes.push(checkbox);
+   }
+   const preferenceActions=el('div','fx-notify-preference-actions');
+   const savePreferences=el('button','btn','Save preferences');savePreferences.type='submit';
+   const preferenceStatus=el('p','fx-notify-save-status');preferenceStatus.setAttribute('role','status');
+   preferenceStatus.setAttribute('aria-live','polite');
+   preferenceActions.append(savePreferences,preferenceStatus);preferencesForm.append(preferenceActions);
+   preferences.append(preferencesForm,
+    el('p','fx-notify-help','Controls phone push and the dashboard bell, not email or SMS. The iPhone must still be enrolled in the Home Screen app.'));
+   preferencesForm.addEventListener('submit',async event=>{
+    event.preventDefault();savePreferences.disabled=true;preferenceStatus.textContent='Saving…';
+    try{
+     const selected=Object.fromEntries(checkboxes.map(checkbox=>[checkbox.name,checkbox.checked]));
+     const response=await api({action:'set_preferences',...selected});
+     settings.preferences=response.preferences;
+     preferenceStatus.textContent='Saved. Your choices are active.';
+     window.dispatchEvent(new Event('fx-notify-preferences-updated'));
+    }catch(error){preferenceStatus.textContent='Could not save: '+(error.message||'Please try again.');}
+    finally{savePreferences.disabled=false;}
+   });
+   section.append(preferences);
+
+   // Historical delivery records remain unchanged. Display clear labels
+   // instead of backend codes such as no_devices and not_configured.
+   const statuses={
+    accepted:['Provider accepted','ok'],sent:['Provider accepted','ok'],
+    received:['Received','ok'],failed:['Delivery failed','error'],
+    no_devices:['No phone connected','neutral'],
+    muted:['Muted by preferences','neutral'],
+    not_configured:['Not set up','neutral']
+   };
+   const shownStatus=(channel,code)=>{
+    const [description,tone]=statuses[String(code)]||['Not available','neutral'];
+    const chip=el('span','fx-notify-delivery '+tone);
+    chip.append(el('span','fx-notify-delivery-label',channel),el('strong','',description));
+    return chip;
+   };
+   const formatHistoryDate=time=>{
+    const date=new Date(Number(time));
+    return Number.isFinite(date.getTime())?date.toLocaleString('en-CA',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable';
+   };
+   const history=el('section','fx-notify-history');
+   const historyIntro=el('div','fx-notify-history-intro');
+   historyIntro.append(el('h4','','Notification history'),
+    el('p','fx-notify-help','Recent activity and delivery results. Older records remain available when you change your preferences.'));
+   history.append(historyIntro);
+   const filters=el('div','fx-notify-history-filters');filters.setAttribute('role','group');
+   filters.setAttribute('aria-label','Filter notification history');
+   const records=Array.isArray(settings.records)?settings.records:[];
+   let selected='all',expanded=false;
+   const list=el('ul','fx-notify-history-list'),more=el('button','fx-notify-more','Show more');
+   more.type='button';
+   const empty=el('p','fx-notify-history-empty');
+   function updateHistory(){
+    const filtered=records.filter(record=>selected==='all'||record.kind===selected);
+    list.replaceChildren();
+    for(const record of (expanded?filtered:filtered.slice(0,8))){
+     const request=record.kind==='request';
+     const item=el('li','fx-notify-history-card');
+     const header=el('div','fx-notify-history-card-header');
+     const summary=el('div','fx-notify-history-card-title');
+     summary.append(el('span','fx-notify-kind '+(request?'lead':'customer'),request?'Lead':'Customer'),
+      el('strong','',request?'New service request':'Customer profile created'));
+     const timestamp=el('time','fx-notify-date',formatHistoryDate(record.created_at));
+     const instant=Number(record.created_at);
+     if(Number.isFinite(instant)&&instant>0)timestamp.dateTime=new Date(instant).toISOString();
+     header.append(summary,timestamp);
+     const channels=el('div','fx-notify-delivery-list');
+     channels.append(shownStatus('Phone',record.push_status),shownStatus('Email',record.email_status),shownStatus('SMS',record.sms_status));
+     item.append(header,channels);
+     if(/^[a-f0-9-]{36}$/i.test(String(record.record_id||''))){
+      const link=el('a','fx-notify-record-link',request?'Open service request':'Open customer');
+      link.href='/admin?'+(request?'lead':'customer')+'='+encodeURIComponent(record.record_id);
+      item.append(link);
+     }
      list.append(item);
     }
-    history.append(list);section.append(history);
+    empty.textContent=filtered.length?'':'No '+(selected==='all'?'notifications':selected==='request'?'lead notifications':'customer notifications')+' to show.';
+    empty.hidden=filtered.length>0;
+    more.hidden=expanded||filtered.length<=8;
+    if(!expanded)more.textContent='Show '+Math.min(filtered.length-8,22)+' more';
+    filters.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===selected)));
    }
+   for(const [kind,label] of [['all','All'],['request','Leads'],['customer','Customers']]){
+    const button=el('button','fx-notify-filter',label);
+    button.type='button';button.dataset.kind=kind;button.onclick=()=>{selected=kind;expanded=false;updateHistory();};
+    filters.append(button);
+   }
+   more.onclick=()=>{expanded=true;updateHistory();};
+   history.append(filters,list,empty,more);updateHistory();section.append(history);
    const local=!secure(),ios=/iPhone|iPad|iPod/.test(navigator.userAgent),notInstalled=ios&&!standalone();
    if(local){
     status.textContent='Phone push requires HTTPS and a supported installed web app. A local address such as 192.168.x.x:3000 cannot register push notifications on an iPhone.';
