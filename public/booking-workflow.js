@@ -285,9 +285,13 @@
     }
    };
    const panel=html=>{const node=d.querySelector('#fxw-job-panel');if(node)node.innerHTML=html;};
-   d.querySelectorAll('[data-fxw-action]').forEach(button=>{
-    if(/^(email|payment):/.test(button.dataset.fxwAction))return;
-    button.onclick=()=>void pick(button.dataset.fxwAction);
+   // Delegate actions so controls rendered later by Overview/Billing/Checklist
+   // remain clickable. Payment and email buttons have their own handlers.
+   d.addEventListener('click',event=>{
+    const button=event.target.closest('[data-fxw-action]');
+    if(!button||!d.contains(button)||/^(email|payment):/.test(button.dataset.fxwAction))return;
+    event.preventDefault();
+    void pick(button.dataset.fxwAction).catch(showError);
    });
    await pick(initialPanel);
    if(success)note(success);
@@ -314,8 +318,11 @@
     (data.financial_access?'<h3>Invoices</h3>'+(docs||'<p>No invoices yet.</p>'):'')+'</section>';
    const d=show(c.name||'Customer','One place for this customer’s bookings, jobs and invoices.',body);
    const panel=d.querySelector('#fxw-customer-panel');
-   d.querySelectorAll('[data-fxw-action]').forEach(b=>b.onclick=async()=>{
-    const action=b.dataset.fxwAction;
+   d.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-fxw-action]');
+    if(!button||!d.contains(button))return;
+    event.preventDefault();
+    const action=button.dataset.fxwAction;
     if(action==='book')return book({customerId});
     if(action==='full'){window.location.assign('/admin?customer='+id(customerId));return;}
     if(action.startsWith('job:'))return openJob(action.slice(4));
