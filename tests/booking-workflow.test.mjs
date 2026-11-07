@@ -62,6 +62,7 @@ test('A previously imported lead with a draft job is reused rather than duplicat
  const saved=call('POST',input({action:'modify',job_id:prior.work_order_id,lead_id:leadId,phone:'519-555-0199'}));
  assert.equal(saved.job_id,prior.work_order_id);
  assert.equal(saved.customer_id,prior.customer_id);
+ assert.equal(db.prepare('SELECT status FROM work_orders WHERE id=?').get(saved.job_id).status,'scheduled');
  assert.equal(count(db,'work_orders'),1);
  assert.equal(count(db,'customers'),1);
  assert.equal(count(db,'bookings'),1);
