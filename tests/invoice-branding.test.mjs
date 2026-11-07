@@ -12,7 +12,9 @@ test('new invoice draws the real header logo and uses the updated subtitle',()=>
  assert.match(raw,/Mobile Tire & Auto Services/);
  assert.doesNotMatch(raw,/MOBILE AUTOMOTIVE SERVICES/);
  assert.match(raw,/0\.\d+ 0 0 -0\.\d+/,'Logo should use vector drawing commands');
- assert.ok(invoiceLogoPdf(43,31,230,841.89).includes('W n'),'The original logo SVG clipping should be preserved');
+ const artwork=invoiceLogoPdf(43,27,265,841.89);
+ assert.ok(artwork.includes('W n'),'The original logo SVG clipping should be preserved');
+ assert.ok((artwork.match(/\nf/g)||[]).length>=7,'Exact brand art must have visible filled shapes');
  assert.equal(raw.includes('548-577-5223'),false,'Never insert a screenshot demo phone number');
  const original=invoicePdf({invoice,logoBranding:false}).toString('latin1');
  assert.match(original,/MOBILE AUTOMOTIVE SERVICES/,'Legacy issued PDF identity must remain renderable');
