@@ -13,7 +13,7 @@ find /opt/fxmyride/backups -mindepth 1 -maxdepth 1 -type d -name 'fxmyride-*' -p
 fxctl exec -T app node scripts/backup.mjs >&2
 find /opt/fxmyride/backups -mindepth 1 -maxdepth 1 -type d -name 'fxmyride-*' -printf '%f\n' | sort > "$after"
 name=$(comm -13 "$before" "$after" | tail -1)
-[[ "$name" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{3}Z(-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$ ]] || { echo 'Fresh backup name did not match the expected format (check staging mount and generated name)' >&2; exit 1; }
+[[ "$name" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z(-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$ ]] || { echo 'Fresh backup name did not match the expected format (check staging mount and generated name)' >&2; exit 1; }
 folder="/opt/fxmyride/backups/$name"
 [ -s "$folder/fxmyride.sqlite" ]
 [ -s "$folder/BACKUP.txt" ]
