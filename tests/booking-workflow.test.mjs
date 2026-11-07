@@ -50,6 +50,23 @@ test('A service request stays a lead until Book job atomically creates customer,
  assert.throws(()=>call('POST',input({lead_id:leadId,start_at:input().start_at+7200000,end_at:input().end_at+7200000})),{status:409});
  assert.equal(count(db,'work_orders'),1);
 }));
+test('A previously imported lead with a draft job is reused rather than duplicated',()=>fixture(({db,call,input,owner})=>{
+ const leadId='00000000-0000-4000-8000-000000000006';
+ insertLead(db,leadId);
+ const prior=adminAPI(db,owner,'crm','POST',{action:'create_customer_from_request',lead_id:leadId},new URLSearchParams());
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'work_orders'),1);
+ assert.equal(count(db,'bookings'),0);
+ const options=call('GET',{}, {lead_id:leadId});
+ assert.equal(options.linked_job_id,prior.work_order_id);
+ const saved=call('POST',input({action:'modify',job_id:prior.work_order_id,lead_id:leadId,phone:'519-555-0199'}));
+ assert.equal(saved.job_id,prior.work_order_id);
+ assert.equal(saved.customer_id,prior.customer_id);
+ assert.equal(count(db,'work_orders'),1);
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'bookings'),1);
+ assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
+}));
 test('Phone booking reuses the correct existing customer, creates a separate job and avoids duplicates',()=>fixture(({db,call,input,start})=>{
  const first=call('POST',input());
  const second=call('POST',input({phone:'(519) 555-0199',start_at:start+7200000,end_at:start+10800000}));
