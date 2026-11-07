@@ -119,8 +119,9 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   if(scoped(user)&&leadId)fail('Service request is outside your assigned workspace.',403);
   const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
   if(leadId&&!lead)fail('Service request not found.',404);
+  const existingLeadJob=lead?db.prepare('SELECT id FROM work_orders WHERE lead_id=? ORDER BY created_at DESC LIMIT 1').get(lead.id):null;
   return {
-   lead:lead||null,
+   lead:lead||null,linked_job_id:existingLeadJob?.id||null,
    staff:!scoped(user)&&can(user,'dispatch.manage')?db.prepare('SELECT id,name FROM users WHERE active=1 AND is_owner=0 ORDER BY name').all():[],
    can_book:!scoped(user)&&can(user,'leads.edit')&&can(user,'bookings.manage'),
    can_assign:!scoped(user)&&can(user,'dispatch.manage'),
