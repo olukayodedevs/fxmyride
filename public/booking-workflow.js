@@ -145,7 +145,9 @@
     ...(opts.can_assign?[['Assign technician','assign']]:[]),
     ...(data.financial_access?[['View invoices and payments','billing']]:[]),
     ...(opts.can_change_status?[['Change job status','status']]:[]),
-    ['Customer history','customer'],['Job details','overview']
+    ['Job checklist','checklist'],['Customer history','customer'],
+    ...(opts.can_change_status?[['Cancel booking','cancel']]:[]),
+    ['Job details','overview']
    ];
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
@@ -185,6 +187,34 @@
       await api('crm',{action:'job_progress',id:j.id,status:formValue(fd,'status'),notes:formValue(fd,'notes')});
       await openJob(j.id,'Job status updated.');
      });};
+    }else if(action==='checklist'){
+     const result=await api('job-checklists?work_order_id='+id(j.id));
+     const items=Array.isArray(result.items)?result.items:[];
+     panel('<h3>Job checklist</h3><p>Complete the actual work items before closing the job.</p>'+
+      (items.length?'<div class="fxw-checklist">'+items.map(item=>
+       '<label class="fxw-check-item"><input type="checkbox" data-fxw-check="'+esc(item.id)+'"'+
+       (item.completed?' checked':'')+(opts.can_change_status?'':' disabled')+'>'+
+       '<span>'+esc(item.label)+(item.required?' (required)':'')+'</span></label>').join('')+'</div>':
+       '<p class="fxw-info">No checklist items saved for this job.</p>')+
+      (opts.can_change_status?'<form id="fxw-checklist-add" class="fxw-form">'+
+       text('label','New checklist task','','required maxlength="250"')+
+       '<label class="fxw-check-item"><input type="checkbox" name="required" checked> Required before completion</label>'+
+       '<button class="fxw-btn" type="submit">Add task</button></form>':''));
+     d.querySelectorAll('[data-fxw-check]').forEach(check=>check.onchange=async()=>{
+      check.disabled=true;
+      try{await api('job-checklists',{action:'complete',work_order_id:j.id,id:check.dataset.fxwCheck,completed:check.checked});note('Checklist updated.');}
+      catch(error){check.checked=!check.checked;showError(error);}
+      finally{check.disabled=!opts.can_change_status;}
+     });
+     if(d.querySelector('#fxw-checklist-add'))d.querySelector('#fxw-checklist-add').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('job-checklists',{action:'add',work_order_id:j.id,label:formValue(fd,'label'),required:fd.has('required')});
+      await pick('checklist');note('Checklist task added.');
+     });};
+    }else if(action==='cancel'){
+     if(!opts.can_change_status)return note('You cannot cancel this job.',true);
+     if(!confirm('Cancel this booking? The customer and financial history will be preserved.'))return;
+     try{await api('crm',{action:'job_progress',id:j.id,status:'cancelled',notes:'Cancelled by staff from job options.'});await openJob(j.id,'Booking cancelled.');}
+     catch(error){showError(error);}
     }else if(action==='billing'){
      if(!data.financial_access)return panel('<p>Billing access is restricted for this role.</p>');
      const rows=invoices.map(i=>'<article class="fxw-invoice"><div><strong>Invoice #'+esc(i.id.slice(0,8).toUpperCase())+'</strong>'+
