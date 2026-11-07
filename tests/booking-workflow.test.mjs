@@ -91,6 +91,29 @@ test('Modify booking reuses the booking ID, updates calendar and retains invoice
  assert.equal(detail.invoices.length,1);
  assert.equal(detail.invoices[0].balance_cents,11300);
 }));
+test('Partial optional vehicle details can be saved without forcing year, make or model',()=>fixture(({db,call,input,start})=>{
+ const saved=call('POST',input({plate:'ABC123',year:'',make:'',model:''}));
+ assert.equal(count(db,'vehicles'),1);
+ const detail=call('GET',{}, {job_id:saved.job_id});
+ assert.equal(detail.vehicle.plate,'ABC123');
+ assert.equal(detail.vehicle.year,'');
+ assert.equal(detail.customer.id,saved.customer_id);
+}));
+test('Modifying an in-progress booking does not erase job progress',()=>fixture(({db,call,input,start})=>{
+ const saved=call('POST',input());
+ db.prepare("UPDATE work_orders SET status='in_progress' WHERE id=?").run(saved.job_id);
+ const modified=call('POST',input({action:'modify',job_id:saved.job_id,start_at:start+86400000,end_at:start+86400000+3600000}));
+ assert.equal(modified.job_id,saved.job_id);
+ assert.equal(db.prepare('SELECT status FROM work_orders WHERE id=?').get(saved.job_id).status,'in_progress');
+ assert.equal(db.prepare('SELECT start_at FROM bookings WHERE id=?').get(saved.booking_id).start_at,start+86400000);
+}));
+test('An incomplete service enquiry can be completed through the same booking form',()=>fixture(({db,call,input})=>{
+ const leadId='00000000-0000-4000-8000-000000000010';
+ insertLead(db,leadId,'incomplete');
+ const result=call('POST',input({lead_id:leadId}));
+ assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
+ assert.equal(result.ok,true);
+}));
 test('Booking conflict prevents an orphan customer, job, or calendar event',()=>fixture(({db,call,input})=>{
  call('POST',input());
  const before=[count(db,'customers'),count(db,'work_orders'),count(db,'bookings')];
