@@ -192,7 +192,8 @@
       '<div class="fxw-controls"><a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a>'+
       '<a class="fxw-btn secondary" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1&download=1">Download</a>'+
       btn('Prepare email','email:'+i.id,'secondary')+
-      (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary'):'')+'</div></article>').join('');
+      (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary')+
+       '<span data-fxw-square="'+esc(i.id)+'"></span>':'')+'</div></article>').join('');
      panel('<h3>Invoices & payments</h3><p>Invoices and payments belong to this job. Payment is never assumed from a Square return or an email draft.</p>'+
       (rows||'<p class="fxw-info">No invoices yet. Create one for this job below.</p>')+
       (opts.can_manage_finance?'<details class="fxw-optional"><summary>Create an invoice</summary>'+
@@ -203,6 +204,21 @@
        number('tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+
        '</div><p>Review the charges and tax before issuing. Creating this invoice will not send it automatically.</p>'+
        '<button type="submit" class="fxw-btn">Create invoice</button></form></details>':''));
+     // Square app handoff is offered only when separately configured; it NEVER
+     // marks an invoice paid. Confirm receipt independently in Square.
+     d.querySelectorAll('[data-fxw-square]').forEach(async slot=>{
+      try{
+       const result=await api('square-pos?invoice_id='+id(slot.dataset.fxwSquare));
+       const platform=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'ios':/Android/i.test(navigator.userAgent)?'android':null;
+       if(!result.available||!platform||!slot.isConnected){slot.remove();return;}
+       const url=result[platform];
+       if(typeof url!=='string'||!(platform==='ios'?url.startsWith('square-commerce-v1://payment/create?data='):url.startsWith('intent:#Intent;'))){slot.remove();return;}
+       const link=document.createElement('a');
+       link.className='fxw-btn secondary';link.href=url;link.textContent='Collect with Square';
+       link.setAttribute('aria-label','Open Square POS to collect this invoice amount. Verify the receipt before recording payment.');
+       slot.append(link);
+      }catch{slot.remove();}
+     });
      if(d.querySelector('#fxw-invoice-form'))d.querySelector('#fxw-invoice-form').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
       const quantity=Number(formValue(fd,'quantity')),unit_cents=Math.round(Number(formValue(fd,'price'))*100),tax_rate=Number(formValue(fd,'tax'))/100;
       if(!Number.isSafeInteger(unit_cents)||unit_cents<0||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(tax_rate))throw Error('Check the invoice quantity and price.');
