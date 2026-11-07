@@ -127,7 +127,8 @@
     status.textContent='Phone push requires HTTPS and a supported installed web app. A local address such as 192.168.x.x:3000 cannot register push notifications on an iPhone.';
     enable.disabled=true;
    }else if(!settings.push_configured){
-    status.textContent='Push is not yet enabled on this server. The Owner must configure VAPID keys and explicitly enable alerts on the HTTPS website.';
+    const issues=Array.isArray(settings.push_setup_issues)?settings.push_setup_issues:[];
+    status.textContent='Push is not enabled on this server. '+(issues.length?'Setup needed: '+issues.join('; ')+'. ':'')+'Configure private production settings, then restart the app. HTTPS alone does not enable push.';
     enable.disabled=true;
    }else if(notInstalled){
     status.textContent='On iPhone, first add the HTTPS website to the Home Screen, then open it from its Home Screen icon to enable notifications.';
