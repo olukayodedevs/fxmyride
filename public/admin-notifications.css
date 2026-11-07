@@ -75,8 +75,8 @@
 .admin-app .fx-notify-kind{display:inline-block;border-radius:6px;background:#e9eef4;color:#304761;padding:3px 7px;font-size:.72rem;font-weight:780}
 .admin-app .fx-notify-kind.lead{background:#f7e9eb;color:#942b36}
 .admin-app .fx-notify-date{color:#66788a;font-size:.73rem;white-space:nowrap}
-.admin-app .fx-notify-delivery-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.admin-app .fx-notify-delivery{display:grid;gap:2px;padding:9px;border-radius:8px;background:#f5f7f9;border:1px solid #ecf0f3;min-width:0;overflow-wrap:anywhere}
+.admin-app .fx-notify-delivery-list{display:flex;flex-wrap:wrap;gap:7px}
+.admin-app .fx-notify-delivery{display:grid;gap:2px;flex:1 1 135px;padding:9px;border-radius:8px;background:#f5f7f9;border:1px solid #ecf0f3;min-width:0;overflow-wrap:anywhere}
 .admin-app .fx-notify-delivery-label{font-size:.69rem;color:#627486;font-weight:750}
 .admin-app .fx-notify-delivery strong{font-size:.76rem;font-weight:750;color:#3f5367}
 .admin-app .fx-notify-delivery.ok{background:#eef8f1;border-color:#d6e9dc}
