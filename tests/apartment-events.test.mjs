@@ -9,7 +9,10 @@ const payload={id:'123e4567-e89b-42d3-a456-426614174000',slug:'collegeview-commo
 test('apartment event defaults and resident page do not use generic booking',()=>{
  const event=eventFor(db,'collegeview-commons');
  assert.equal(event.price,39.99);
- assert.equal(eventOpen(db,event),true);
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ // The public event closes at its configured deadline. This assertion should
+ // remain valid after the November 6 event cutoff, rather than expiring daily.
+ assert.equal(eventOpen(db,event),today<=event.deadline);
  const html=apartmentPage(event,true);
  assert.match(html,/Reserve Your Collegeview Commons Tire Service/);
  assert.match(html,/Off-rim tire changeover — request pricing/);
