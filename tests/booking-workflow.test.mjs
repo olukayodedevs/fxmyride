@@ -23,13 +23,14 @@ function insertLead(db,id,status='new'){
    JSON.stringify({'vehicle-year':'2021','vehicle-make':'Toyota','vehicle-model':'Corolla'}),Date.now());
 }
 const count=(db,table)=>db.prepare('SELECT COUNT(*) n FROM '+table).get().n;
-test('A service request stays a lead until Book job atomically creates customer, calendar event, job and links',()=>fixture(({db,call,input})=>{
+test('A service request stays a lead until Book job atomically creates customer, calendar event, job and links',()=>fixture(({db,call,input,owner})=>{
  const leadId='00000000-0000-4000-8000-000000000001';
  insertLead(db,leadId);
  const options=call('GET',{}, {lead_id:leadId});
  assert.equal(options.lead.status,'new');
  assert.equal(count(db,'customers'),0);
  assert.equal(count(db,'work_orders'),0);
+ assert.throws(()=>adminAPI(db,owner,'leads','PATCH',{id:leadId,status:'booked',notes:'',follow_up_at:null}),{status:409});
  const saved=call('POST',input({lead_id:leadId,year:'2021',make:'Toyota',model:'Corolla',plate:''}));
  assert.equal(saved.ok,true);
  assert.equal(saved.existing_customer,false);
@@ -38,6 +39,7 @@ test('A service request stays a lead until Book job atomically creates customer,
  assert.equal(count(db,'work_orders'),1);
  assert.equal(count(db,'bookings'),1);
  assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
+ assert.equal(adminAPI(db,owner,'leads','PATCH',{id:leadId,status:'booked',notes:'',follow_up_at:null}).ok,true);
  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(saved.job_id);
  assert.equal(job.lead_id,leadId);
  assert.equal(job.customer_id,saved.customer_id);
