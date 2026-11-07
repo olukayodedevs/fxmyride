@@ -25,7 +25,13 @@ test('legacy issued invoices get an optional branded copy without rewriting fina
   const json=JSON.stringify(snapshot),sha=createHash('sha256').update(json).digest('hex');
   db.prepare('INSERT INTO financial_invoice_snapshots(invoice_id,invoice_number,snapshot_json,snapshot_sha256,issued_at,issued_by,origin) VALUES(?,?,?,?,?,?,?)')
    .run(id,invoice.invoice_number,json,sha,now,'owner','legacy_import');
+  // Simulate an old cached PDF created before the logo renderer update.
+  const stale=Buffer.from('%PDF-old-version');
+  db.prepare('INSERT INTO invoice_pdf_cache(invoice_id,pdf,created_at,expires_at,pdf_sha256,snapshot_sha256) VALUES(?,?,?,?,?,?)')
+   .run(id,stale,now,now+86400000,createHash('sha256').update(stale).digest('hex'),sha);
   const original=getInvoiceDocument(db,id,{userId:'owner'});
+  assert.equal(original.regenerated,true,'Outdated branding cache must be refreshed');
+  assert.notDeepEqual(original.pdf,stale);
   assert.match(original.pdf.toString('latin1'),/MOBILE AUTOMOTIVE SERVICES/);
   assert.match(original.pdf.toString('latin1'),/548-577-5223/);
   const originalCache=Buffer.from(db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id).pdf);
