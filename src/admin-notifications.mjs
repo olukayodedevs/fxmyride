@@ -32,21 +32,29 @@ export function migrateAdminNotifications(db){
  "CREATE INDEX IF NOT EXISTS idx_notify_date ON admin_notification_events(created_at);"+
  "CREATE TABLE IF NOT EXISTS admin_notification_reads(user_id TEXT NOT NULL REFERENCES users(id),event_id TEXT NOT NULL REFERENCES admin_notification_events(id),read_at INTEGER NOT NULL,PRIMARY KEY(user_id,event_id));"+
  "CREATE INDEX IF NOT EXISTS idx_notification_reads_event ON admin_notification_reads(event_id);"+
+ "CREATE TABLE IF NOT EXISTS admin_notification_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id),request_enabled INTEGER NOT NULL DEFAULT 1 CHECK(request_enabled IN (0,1)),customer_enabled INTEGER NOT NULL DEFAULT 1 CHECK(customer_enabled IN (0,1)));"+
  "INSERT OR IGNORE INTO migrations(name) VALUES('admin-notifications-v1');");
  // Preserve installed subscriptions while adding safe, non-sensitive diagnostics.
  const cols=new Set(db.prepare('PRAGMA table_info(admin_push_subscriptions)').all().map(col=>col.name));
  if(!cols.has('last_http_status'))db.exec('ALTER TABLE admin_push_subscriptions ADD COLUMN last_http_status INTEGER');
  if(!cols.has('last_error_code'))db.exec("ALTER TABLE admin_push_subscriptions ADD COLUMN last_error_code TEXT NOT NULL DEFAULT ''");
 }
+const preferenceFor=(db,userId)=>{
+ const row=db.prepare('SELECT request_enabled,customer_enabled FROM admin_notification_preferences WHERE user_id=?').get(userId);
+ return {request:row?row.request_enabled===1:true,customer:row?row.customer_enabled===1:true};
+};
 export function handleAdminNotificationsAPI({db,user,route,method,data={},config,audit}){
  if(route!=='admin-notifications')return undefined;
  requirePermission(user,'leads.view');
  if(!user.is_owner&&user.record_scope==='assigned')fail('Device-wide customer alerts require all permitted records.',403);
  if(method==='GET'){
   // Per-user read receipts; all data is scoped by existing leads.view/all-record permissions.
-  const inbox=db.prepare("SELECT e.id,e.kind,e.record_id,e.created_at,r.read_at FROM admin_notification_events e LEFT JOIN admin_notification_reads r ON r.event_id=e.id AND r.user_id=? ORDER BY e.created_at DESC LIMIT 150").all(user.id);
-  const unread_count=db.prepare("SELECT COUNT(*) AS n FROM admin_notification_events e WHERE NOT EXISTS (SELECT 1 FROM admin_notification_reads r WHERE r.event_id=e.id AND r.user_id=?)").get(user.id).n;
-  return {push_configured:pushReady(config),push_setup_issues:user.is_owner?pushSetupIssues(config):[],email_configured:emailReady(config),sms_configured:smsReady(config),
+  const preferences=preferenceFor(db,user.id);
+  const inbox=db.prepare("SELECT e.id,e.kind,e.record_id,e.created_at,r.read_at FROM admin_notification_events e LEFT JOIN admin_notification_reads r ON r.event_id=e.id AND r.user_id=? WHERE ((e.kind='request' AND ?=1) OR (e.kind='customer' AND ?=1)) ORDER BY e.created_at DESC LIMIT 150")
+   .all(user.id,Number(preferences.request),Number(preferences.customer));
+  const unread_count=db.prepare("SELECT COUNT(*) AS n FROM admin_notification_events e WHERE ((e.kind='request' AND ?=1) OR (e.kind='customer' AND ?=1)) AND NOT EXISTS (SELECT 1 FROM admin_notification_reads r WHERE r.event_id=e.id AND r.user_id=?)")
+   .get(Number(preferences.request),Number(preferences.customer),user.id).n;
+  return {push_configured:pushReady(config),push_setup_issues:user.is_owner?pushSetupIssues(config):[],email_configured:emailReady(config),sms_configured:smsReady(config),preferences,
    vapid_public_key:pushReady(config)?process.env.WEB_PUSH_VAPID_PUBLIC_KEY:null,
    subscribed_devices:db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions WHERE user_id=?').get(user.id).n,
    device_delivery:db.prepare('SELECT created_at,last_success_at,last_error_at,last_http_status,last_error_code FROM admin_push_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 12').all(user.id),
@@ -55,6 +63,14 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
    notice:'Push delivery continues while you are offline or signed out. Tapping the notification may require a secure sign-in. Lock-screen alerts do not contain phone numbers.'};
  }
  if(method!=='POST')fail('Method not allowed.',405);
+ if(data.action==='set_preferences'){
+  if(typeof data.request!=='boolean'||typeof data.customer!=='boolean')
+   fail('Select the notification categories you want to receive.');
+  db.prepare('INSERT INTO admin_notification_preferences(user_id,request_enabled,customer_enabled) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET request_enabled=excluded.request_enabled,customer_enabled=excluded.customer_enabled')
+   .run(user.id,Number(data.request),Number(data.customer));
+  audit?.('notifications.preferences_updated',user.id);
+  return {ok:true,preferences:preferenceFor(db,user.id)};
+ }
  if(data.action==='mark_read'){
   if(typeof data.id!=='string'||data.id.length>100)fail('Choose a valid notification.');
   const event=db.prepare('SELECT id FROM admin_notification_events WHERE id=?').get(data.id);
@@ -63,7 +79,9 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
   return {ok:true};
  }
  if(data.action==='mark_all_read'){
-  db.prepare('INSERT OR IGNORE INTO admin_notification_reads(user_id,event_id,read_at) SELECT ?,id,? FROM admin_notification_events').run(user.id,Date.now());
+  const prefs=preferenceFor(db,user.id);
+  db.prepare("INSERT OR IGNORE INTO admin_notification_reads(user_id,event_id,read_at) SELECT ?,id,? FROM admin_notification_events WHERE ((kind='request' AND ?=1) OR (kind='customer' AND ?=1))")
+   .run(user.id,Date.now(),Number(prefs.request),Number(prefs.customer));
   return {ok:true};
  }
  if(data.action==='subscribe'){
@@ -169,10 +187,11 @@ export async function recordAdminNotification(db,config,event){
  const update=(column,value)=>db.prepare('UPDATE admin_notification_events SET '+column+'=? WHERE event_key=?').run(value,key);
  // Push first so slower optional email/SMS providers do not delay the iPhone alert.
  if(pushReady(config)){
-  const subs=db.prepare('SELECT s.*,u.active,u.permissions,u.is_owner,u.record_scope FROM admin_push_subscriptions s JOIN users u ON u.id=s.user_id WHERE u.active=1').all()
+  const eligible=db.prepare('SELECT s.*,u.active,u.permissions,u.is_owner,u.record_scope,p.request_enabled,p.customer_enabled FROM admin_push_subscriptions s JOIN users u ON u.id=s.user_id LEFT JOIN admin_notification_preferences p ON p.user_id=s.user_id WHERE u.active=1').all()
    .filter(u=>can(u,'leads.view')&&u.record_scope!=='assigned');
+  const subs=eligible.filter(row=>event.kind==='request'?row.request_enabled!==0:row.customer_enabled!==0);
   const vapid=keys(),responses=await Promise.allSettled(subs.map(row=>sendPush(db,row,event,vapid)));
-  update('push_status',subs.length===0?'no_devices':responses.some(r=>r.status==='fulfilled'&&r.value)?'accepted':'failed');
+  update('push_status',eligible.length===0?'no_devices':subs.length===0?'muted':responses.some(r=>r.status==='fulfilled'&&r.value)?'accepted':'failed');
  }
  if(emailReady(config)){
   const accepted=await sendEmail(event,config);
