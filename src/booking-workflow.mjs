@@ -184,7 +184,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     // Booking a returning customer must never overwrite their existing profile.
     // Any desired contact corrections belong in Modify booking or the profile.
    }
-   const vehicleId=v.year?vehicleFor(db,customerId,v,now):modifying?prior.vehicle_id:null;
+   const vehicleId=v.year||v.make||v.model||v.plate?vehicleFor(db,customerId,v,now):modifying?prior.vehicle_id:null;
    db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
     .run(bookingId,title,leadId||'',v.start_at,v.end_at,'job','confirmed',v.description);
    if(modifying){
