@@ -1,4 +1,5 @@
-// Convert FxMyRide's own public/logo-black.svg into native PDF vector graphics.
+// Render https://fxmyride.ca/logo-black.svg using the exact bundled public/logo-black.svg asset.
+// Bundling the same SVG ensures the invoice works offline and has no external URL dependency.
 // This intentionally supports only the trusted logo's M/L/C/Z paths, rects,
 // nested matrix/translate transforms, fills and named clip paths. No scripts,
 // network calls, external renderers, or dependency are involved.

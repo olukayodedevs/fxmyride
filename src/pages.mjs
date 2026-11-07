@@ -114,9 +114,10 @@ function shell(
   <link rel="stylesheet" href="/style.css?v=20261105-tire-categories">
   <link rel="stylesheet" href="/premium.css${admin?'?v=records-lifecycle-20261030':''}">
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
+  ${admin?'<link rel="stylesheet" href="/admin-login.css?v=20261106-feature1"><link rel="stylesheet" href="/customer-create-flow.css?v=20261107-feature1">':''}
   ${admin?'<link id="ops-styles" rel="stylesheet" href="/operations.css?v=20261106-batch1-complete"><link rel="stylesheet" href="/admin-batch2.css?v=20261106-batch2"><link rel="stylesheet" href="/admin-batch3.css?v=20261106-batch3-collapse"><link rel="stylesheet" href="/admin-notifications.css?v=20261106-final16">':''}
-  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261105-tire-categories" defer></script>
-  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261106-mobile-workspace"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-mobile-workspace" defer></script><script src="/business-controls-experience.js?v=20261106-batch3" defer></script><script src="/business-controls-widgets.js?v=20261106-batch2" defer></script><script src="/admin.js?v=20261106-batch3-roles" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch2.js?v=20261106-batch2" defer></script><script src="/admin-batch3.js?v=20261106-batch3" defer></script><script src="/admin-notifications.js?v=20261106-final16" defer></script>':''}
+  <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script><script src="/vehicle-search.js?v=20261105-shared" defer></script><script src="/site.js?v=20261106-no-checkbox" defer></script>
+  ${admin?'<link rel="stylesheet" href="/business-manager.css?v=20261106-mobile-workspace"><link rel="stylesheet" href="/business-controls-experience.css?v=20261105-event-pages"><script src="/business-manager.js?v=20261106-mobile-workspace" defer></script><script src="/business-controls-experience.js?v=20261106-batch3" defer></script><script src="/business-controls-widgets.js?v=20261106-batch2" defer></script><script src="/admin.js?v=20261107-customer-dialog" defer></script><script src="/customer-create-flow.js?v=20261107-feature1" defer></script><script src="/admin-batch1.js?v=20261106-batch1-complete" defer></script><script src="/admin-batch2.js?v=20261106-batch2" defer></script><script src="/admin-batch3.js?v=20261106-batch3" defer></script><script src="/admin-notifications.js?v=20261106-final16" defer></script>':''}
   <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
@@ -1294,7 +1295,7 @@ function flyerBookingPage(s,path){
   <link rel="stylesheet" href="/vehicle-search.css?v=20261105-shared">
   <script src="/vehicle-picker.js?v=nhtsa-20261030" defer></script>
   <script src="/vehicle-search.js?v=20261105-shared" defer></script>
-  <script src="/site.js?v=20261105-tire-categories" defer></script>
+  <script src="/site.js?v=20261106-no-checkbox" defer></script>
 </head>
 <body class="flyer-page">
   <a class="skip" href="#main">Skip to content</a>
@@ -1664,40 +1665,52 @@ export function loginPage(message='',s={}){
     'Staff Sign In',
     'Private business dashboard.',
     `
-      <section class="section wrap">
-        <form id="login-form" class="panel login-box">
-          <p class="eyebrow">FxMyRide management</p>
-          <h1>Welcome back.</h1>
-          <p>${esc(message)}</p>
-
-          <label>
-            Username
-            <input
-              name="username"
-              autocomplete="username"
-              value="owner"
-              required
-            >
-          </label>
-
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            >
-          </label>
-
-          <label>
-            Authenticator or recovery code (if enabled)
-            <input name="code" autocomplete="one-time-code">
-          </label>
-
-          <button class="btn">Sign in</button>
-          <p id="login-message" role="alert"></p>
-        </form>
+      <section class="section wrap fx-login-scene">
+        <div class="fx-login-layout">
+          <div class="fx-login-story">
+            <div class="fx-login-brand">
+              <img src="/logo-white.svg" alt="FxMyRide" width="168" height="55">
+              <span>MANAGEMENT PORTAL</span>
+            </div>
+            <div class="fx-login-story-copy">
+              <p class="fx-login-overline">YOUR BUSINESS, CONNECTED</p>
+              <h1>Everything in motion.<br><em>One place.</em></h1>
+              <p>Requests, schedules, customers and operations — organized for the people who keep FxMyRide moving.</p>
+            </div>
+            <div class="fx-login-story-foot"><span class="fx-login-dot" aria-hidden="true"></span> Protected staff access <span aria-hidden="true">·</span> FxMyRide</div>
+          </div>
+          <form id="login-form" class="fx-login-form" autocomplete="on">
+            <div class="fx-login-greeting">
+              <span class="fx-login-kicker">WELCOME BACK</span>
+              <h2>Sign in to your workspace</h2>
+              <p>Enter your account details to continue.</p>
+            </div>
+            <p class="fx-login-server-message">${esc(message)}</p>
+            <label class="fx-login-field" for="fx-login-identity">
+              <span>Username or email</span>
+              <input id="fx-login-identity" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username or email address" maxlength="254" required autofocus>
+            </label>
+            <label class="fx-login-field" for="fx-login-password">
+              <span>Password</span>
+              <span class="fx-login-password-wrap">
+                <input id="fx-login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                <button id="fx-login-show-password" class="fx-login-show-password" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+              </span>
+            </label>
+            <label class="fx-login-field" for="fx-login-code">
+              <span>Authenticator or recovery code <small>(if enabled)</small></span>
+              <input id="fx-login-code" name="code" inputmode="text" autocomplete="one-time-code" placeholder="6-digit code or recovery code">
+            </label>
+            <label class="fx-login-remember" for="fx-login-remember">
+              <input id="fx-login-remember" name="remember" type="checkbox">
+              <span>Offer to save my password on this device</span>
+            </label>
+            <p class="fx-login-remember-help">Uses your browser password manager when supported. Only select on a private device; it does not extend your session.</p>
+            <button class="btn fx-login-submit" type="submit">Sign in securely <span aria-hidden="true">→</span></button>
+            <p id="login-message" class="fx-login-error" role="alert" aria-live="assertive"></p>
+            <div class="fx-login-support"><span>Private operations workspace</span><a href="/">Back to website</a></div>
+          </form>
+        </div>
       </section>
     `,
     '/admin',
@@ -1724,7 +1737,7 @@ export function adminPage(s={}){
           <header class="admin-topbar">
             <button class="admin-menu-toggle" type="button" id="admin-menu-toggle" aria-controls="admin-sidebar" aria-expanded="false">☰ <span>Menu</span></button>
             <div class="admin-topbar-label"><span>FxMyRide</span><strong>Operations dashboard</strong></div>
-            <div class="admin-topbar-actions"><span id="admin-name">Management</span><button class="btn outline" id="logout">Sign out</button></div>
+            <div class="admin-topbar-actions"><span id="admin-name">Management</span><button class="btn outline admin-logout-icon" id="logout" type="button" aria-label="Sign out" title="Sign out"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
           </header>
           <main class="admin-main">
             <div class="admin-content-heading"><div><p class="admin-section-kicker">FXMYRIDE / MANAGEMENT</p><h1 id="admin-section-title">Overview</h1><p id="admin-section-description">Manage your business in one place.</p></div><span class="admin-workspace-tag">Business workspace</span></div>

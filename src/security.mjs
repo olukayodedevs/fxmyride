@@ -3,7 +3,28 @@ export const digest=s=>createHash('sha256').update(s).digest('hex');
 export function verifyPassword(password,stored){if(typeof password!=='string'||password.length>256||typeof stored!=='string')return false;const [salt,hash]=stored.split(':');if(!/^[a-f0-9]{32}$/.test(salt)||!/^[a-f0-9]{128}$/.test(hash))return false;try{return timingSafeEqual(scryptSync(password,salt,64),Buffer.from(hash,'hex'));}catch{return false;}}
 export function sessionKey(token,secret){return createHmac('sha256',secret).update(token).digest('hex');}
 function sessionHours(db){try{const hours=JSON.parse(db.prepare("SELECT value FROM settings WHERE key='business_preferences.security'").get()?.value||'{}').session_hours;return [1,4,8,12].includes(hours)?hours:12;}catch{return 12;}}
-export function createSession(db,secret,userId='owner'){const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);const token=randomBytes(32).toString('hex'),expiry=now+sessionHours(db)*3600000;if(db.prepare('PRAGMA table_info(sessions)').all().some(c=>c.name==='created_at'))db.prepare('INSERT INTO sessions(token_hash,expires_at,user_id,id,created_at) VALUES(?,?,?,?,?)').run(sessionKey(token,secret),expiry,userId,randomBytes(16).toString('hex'),now);else db.prepare('INSERT INTO sessions(token_hash,expires_at,user_id) VALUES(?,?,?)').run(sessionKey(token,secret),expiry,userId);return token;}
+// Device details come from request metadata, never from untrusted location claims.
+// We do not infer a city from an IP address or keep full IP addresses in sessions.
+export function describeSessionDevice(userAgent='',ip=''){
+ const ua=String(userAgent||'').slice(0,600).toLowerCase();
+ const kind=/iphone|ipod|android.+mobile|windows phone/.test(ua)?'phone':/ipad|android/.test(ua)?'tablet':'computer';
+ const device=/iphone/.test(ua)?'iPhone':/ipad/.test(ua)?'iPad':/android/.test(ua)?'Android device':/windows/.test(ua)?'Windows computer':/macintosh|mac os/.test(ua)?'Mac':/linux/.test(ua)?'Linux computer':'Unrecognized device';
+ const browser=/edg\/|edgios\//.test(ua)?'Edge':/crios\/|chrome\//.test(ua)?'Chrome':/fxios\/|firefox\//.test(ua)?'Firefox':/safari\//.test(ua)?'Safari':'Browser';
+ const address=String(ip||'').replace(/^::ffff:/,'');
+ const local=/^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|::1$)/.test(address);
+ return {device_name:device+' · '+browser,device_kind:kind,location_label:local?'Local network · city unavailable':'Location unavailable'};
+}
+export function createSession(db,secret,userId='owner',context={}){
+ const now=Date.now();db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now);
+ const token=randomBytes(32).toString('hex'),expiry=now+sessionHours(db)*3600000;
+ const columns=new Set(db.prepare('PRAGMA table_info(sessions)').all().map(c=>c.name));
+ if(columns.has('created_at')){
+  const id=randomBytes(16).toString('hex'),meta=describeSessionDevice(context.userAgent,context.ip);
+  if(columns.has('device_name'))db.prepare('INSERT INTO sessions(token_hash,expires_at,user_id,id,created_at,device_name,device_kind,location_label) VALUES(?,?,?,?,?,?,?,?)').run(sessionKey(token,secret),expiry,userId,id,now,meta.device_name,meta.device_kind,meta.location_label);
+  else db.prepare('INSERT INTO sessions(token_hash,expires_at,user_id,id,created_at) VALUES(?,?,?,?,?)').run(sessionKey(token,secret),expiry,userId,id,now);
+ }else db.prepare('INSERT INTO sessions(token_hash,expires_at,user_id) VALUES(?,?,?)').run(sessionKey(token,secret),expiry,userId);
+ return token;
+}
 export function tokenFrom(req){const value=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('fx_session='));return value?value.trim().slice(11):'';}
 export function authenticated(db,req,secret){return !!currentUser(db,req,secret);}
 export function rateLimit(db,key,max,seconds){const now=Date.now();const existing=db.prepare('SELECT count,expires_at FROM limits WHERE key=?').get(key);if(!existing||existing.expires_at<=now)db.prepare('INSERT INTO limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=1,expires_at=excluded.expires_at').run(key,now+seconds*1000);else db.prepare('UPDATE limits SET count=count+1 WHERE key=?').run(key);db.prepare('DELETE FROM limits WHERE expires_at < ?').run(now);return !existing||existing.expires_at<=now||existing.count<max;}
@@ -19,12 +40,13 @@ if(city.length>100)throw Error('City or town is too long.');
 const aliases={'Tire services':'Tire','Oil changes':'Oil Change','Battery assistance':'Battery'};
 const service=aliases[d.service]||d.service;
 if(!['Tire','Oil Change','Battery'].includes(service))throw Error('Choose a service.');
-if(d.consent!==true)throw Error('Please agree to the enquiry and callback consent.');
 if(d.website)throw Error('Unable to submit.');
 if(typeof d.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(d.id))throw Error('Refresh the page and try again.');
 return {id:d.id,name,phone,email,service,city};
 }
-export function validatePartialLead(d){return validateContact(d);}
+// Incomplete enquiries may only be saved if a client explicitly opts in.
+// The public two-step form no longer collects or submits abandoned enquiries.
+export function validatePartialLead(d){if(d?.consent!==true)throw Error('Please agree before saving an unfinished enquiry.');return validateContact(d);}
 export const validateDraftLead=validatePartialLead;
 export function validateLead(d){
 const contact=validateContact(d),service=contact.service;

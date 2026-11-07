@@ -222,7 +222,27 @@ export function getInvoiceDocument(db, id, options = {}) {
   snapshot = parse(record.snapshot_json, null);
   if (!snapshot?.invoice || snapshot.invoice.id !== id) fail('Invoice snapshot is invalid.', 409);
  } else snapshot = snapshotParts(db, invoice);
- const fingerprint = record?.snapshot_sha256 || hash(JSON.stringify(snapshot));
+ // Older issued invoices keep their immutable original snapshots and cached PDF.
+ // A separately labelled, audited branding-only copy uses the exact current
+ // website SVG without altering any issued amounts, invoice numbers or records.
+ if (record && !(Number(snapshot.schema_version)>=2) && options.brandCopy) {
+  const live = settings(db);
+  const copy = {
+   ...snapshot,
+   business: {...snapshot.business, phone:live.phoneLive?live.phone:'', website:'fxmyride.ca'}
+  };
+  const pdf = invoicePdf({
+   ...copy, draft:false, logoBranding:true, documentTitle:'INVOICE COPY',
+   note:'Branded copy with current logo and contact details. The original issued invoice and its financial amounts are unchanged.'
+  });
+  if(options.userId) recordEvent(db,options.userId,id,options.download?'document.branded_copy.downloaded':'document.branded_copy.viewed',{original_snapshot:record.snapshot_sha256});
+  const customerName=String(snapshot.customer?.name||'Customer').normalize('NFKD').replace(/[^a-zA-Z0-9 -]/g,'').trim().replace(/\s+/g,'_').slice(0,70)||'Customer';
+  const number=snapshot.invoice.invoice_number||'FX-'+id.slice(0,8).toUpperCase();
+  return {pdf,invoice:snapshot.invoice,customer:snapshot.customer,snapshot,filename:customerName+'_'+number+'_BRANDED_COPY.pdf',regenerated:true,issued:true,brandedCopy:true};
+ }
+ // Rendering changes must invalidate stale pre-logo cached PDFs even when the
+ // legally immutable invoice snapshot has not changed.
+ const fingerprint = hash('fxmyride-invoice-render-v3-logo-black-svg|' + (record?.snapshot_sha256 || hash(JSON.stringify(snapshot))));
  const candidate = db.prepare('SELECT pdf,pdf_sha256,snapshot_sha256 FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
  const cached = candidate && candidate.snapshot_sha256 === fingerprint && candidate.pdf_sha256 === hash(candidate.pdf) ? candidate : null;
  let pdf = cached ? Buffer.from(cached.pdf) : null;

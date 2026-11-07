@@ -8,7 +8,16 @@ const keys=()=>{const pub=decode(process.env.WEB_PUSH_VAPID_PUBLIC_KEY,65),priv=
  if(!pub||!priv||pub[0]!==4)return null;try{const e=createECDH('prime256v1');e.setPrivateKey(priv);return e.getPublicKey().equals(pub)?{pub,priv}:null;}catch{return null;}};
 // Push is independently authorized. Enabling owner iPhone alerts must not enable email, SMS, payments or other integrations.
 const validSubject=s=>/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(String(s||''));
-const pushReady=c=>c?.production===true&&process.env.PUSH_ALERTS_ENABLED==='true'&&validSubject(process.env.WEB_PUSH_VAPID_SUBJECT)&&!!keys();
+// Report configuration gaps without exposing VAPID private keys or tokens.
+const pushSetupIssues=c=>{
+ const issues=[];
+ if(c?.production!==true||(c?.url&&!String(c.url).startsWith('https://')))issues.push('Production HTTPS SITE_URL is required');
+ if(process.env.PUSH_ALERTS_ENABLED!=='true')issues.push('PUSH_ALERTS_ENABLED=true is missing');
+ if(!validSubject(process.env.WEB_PUSH_VAPID_SUBJECT))issues.push('WEB_PUSH_VAPID_SUBJECT is missing or invalid');
+ if(!keys())issues.push('VAPID key pair is missing or invalid');
+ return issues;
+};
+const pushReady=c=>pushSetupIssues(c).length===0;
 const emailReady=c=>authorized(c)&&process.env.EMAIL_ALERTS_ENABLED==='true'&&!!(process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.NOTIFICATION_EMAIL);
 const smsReady=c=>authorized(c)&&process.env.SMS_ALERTS_ENABLED==='true'&&!!(process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM&&process.env.ALERT_SMS_TO);
 const validEndpoint=value=>{try{
@@ -33,7 +42,7 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
   // Per-user read receipts; all data is scoped by existing leads.view/all-record permissions.
   const inbox=db.prepare("SELECT e.id,e.kind,e.record_id,e.created_at,r.read_at FROM admin_notification_events e LEFT JOIN admin_notification_reads r ON r.event_id=e.id AND r.user_id=? ORDER BY e.created_at DESC LIMIT 150").all(user.id);
   const unread_count=db.prepare("SELECT COUNT(*) AS n FROM admin_notification_events e WHERE NOT EXISTS (SELECT 1 FROM admin_notification_reads r WHERE r.event_id=e.id AND r.user_id=?)").get(user.id).n;
-  return {push_configured:pushReady(config),email_configured:emailReady(config),sms_configured:smsReady(config),
+  return {push_configured:pushReady(config),push_setup_issues:user.is_owner?pushSetupIssues(config):[],email_configured:emailReady(config),sms_configured:smsReady(config),
    vapid_public_key:pushReady(config)?process.env.WEB_PUSH_VAPID_PUBLIC_KEY:null,
    subscribed_devices:db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions WHERE user_id=?').get(user.id).n,
    records:db.prepare('SELECT kind,record_id,created_at,email_status,sms_status,push_status FROM admin_notification_events ORDER BY created_at DESC LIMIT 30').all(),

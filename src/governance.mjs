@@ -57,8 +57,11 @@ export function migrateGovernance(db){
  `);
  const add=(table,name,definition)=>{if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name===name))db.exec('ALTER TABLE '+table+' ADD COLUMN '+name+' '+definition);};
  add('users','role_id',"TEXT NOT NULL DEFAULT 'custom'");add('users','record_scope',"TEXT NOT NULL DEFAULT 'all'");add('users','removed_at','INTEGER NOT NULL DEFAULT 0');
+ add('users','email',"TEXT NOT NULL DEFAULT ''");
+ db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_login ON users(lower(email)) WHERE email!=''");
  add('staff_invitations','record_scope',"TEXT NOT NULL DEFAULT 'all'");
  add('sessions','id',"TEXT NOT NULL DEFAULT ''");add('sessions','created_at','INTEGER NOT NULL DEFAULT 0');
+ add('sessions','device_name',"TEXT NOT NULL DEFAULT ''");add('sessions','device_kind',"TEXT NOT NULL DEFAULT 'computer'");add('sessions','location_label',"TEXT NOT NULL DEFAULT ''");
  for(const row of db.prepare("SELECT token_hash,expires_at FROM sessions WHERE id='' OR created_at=0").all())db.prepare('UPDATE sessions SET id=?,created_at=? WHERE token_hash=?').run(randomUUID(),Math.max(0,row.expires_at-12*3600000),row.token_hash);
  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_public_id ON sessions(id) WHERE id!=\'\'');
  const now=Date.now();
@@ -102,7 +105,10 @@ export function acceptStaffInvitation(db,data){
   if(!inviter||!can(inviter,'users.manage'))fail('This invitation is no longer authorized. Request a new invitation.',403);
   const permissions=validatePermissions(inviter,JSON.parse(invitation.permissions_json));
   if(db.prepare('SELECT id FROM users WHERE username=?').get(invitation.username))fail('This username is already registered. Request a new invitation.',409);
-  const id=randomUUID(),scope=invitation.record_scope;if(inviter.record_scope==='assigned'&&scope!=='assigned')fail('This invitation is no longer authorized for its record scope.',403);db.prepare('INSERT INTO users(id,username,name,password_hash,permissions,active,created_at,role_id,record_scope) VALUES(?,?,?,?,?,1,?,?,?)').run(id,invitation.username,invitation.name,hash,JSON.stringify(permissions),now,invitation.role_id,scope);
+  const id=randomUUID(),scope=invitation.record_scope;if(inviter.record_scope==='assigned'&&scope!=='assigned')fail('This invitation is no longer authorized for its record scope.',403);
+  const email=String(invitation.email||'').trim().toLowerCase();
+  if(email&&db.prepare('SELECT id FROM users WHERE lower(email)=?').get(email))fail('This email is already linked to another staff account. Ask for a different invitation.',409);
+  db.prepare('INSERT INTO users(id,username,name,password_hash,permissions,active,created_at,role_id,record_scope,email) VALUES(?,?,?,?,?,1,?,?,?,?)').run(id,invitation.username,invitation.name,hash,JSON.stringify(permissions),now,invitation.role_id,scope,email);
   db.prepare("UPDATE staff_invitations SET status='accepted',accepted_at=? WHERE id=? AND status='pending'").run(now,invitation.id);
   emitAudit(db,{id},null,'staff.invitation.accepted',invitation.id);
   return {ok:true,username:invitation.username,signIn:true};
@@ -255,7 +261,7 @@ export function handleGovernanceAPI({db,user,route,method,data={},query=new URLS
   const requested=String(query.get('user_id')||data.user_id||user.id),target=db.prepare('SELECT * FROM users WHERE id=?').get(requested);
   if(!target)fail('Account not found.',404);
   if(requested!==user.id){requirePermission(user,'users.manage');ensureCanManage(user,target);}
-  if(method==='GET')return db.prepare('SELECT id,user_id,created_at,expires_at FROM sessions WHERE user_id=? AND expires_at>? ORDER BY created_at DESC').all(requested,Date.now());
+  if(method==='GET')return db.prepare('SELECT id,user_id,created_at,expires_at,device_name,device_kind,location_label FROM sessions WHERE user_id=? AND expires_at>? ORDER BY created_at DESC').all(requested,Date.now());
   if(method!=='POST')fail('Method not allowed.',405);
   if(data.action==='revoke_all'){db.prepare('DELETE FROM sessions WHERE user_id=?').run(requested);log('staff.sessions.revoked',requested);return {ok:true,signIn:requested===user.id};}
   if(data.action==='revoke'){const result=db.prepare('DELETE FROM sessions WHERE id=? AND user_id=?').run(String(data.id||''),requested);if(!result.changes)fail('Session not found.',404);log('staff.session.revoked',String(data.id));return {ok:true};}

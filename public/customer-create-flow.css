@@ -1,0 +1,51 @@
+/* Calm, accessible customer creation and standalone post-save profile sections. */
+.fx-customer-dialog{position:fixed;inset:0;margin:auto;border:0;padding:0;border-radius:22px;max-width:min(610px,calc(100vw - 30px));width:100%;max-height:calc(100dvh - 30px);overflow:auto;background:#fff;box-shadow:0 24px 80px #0e1d3760;color:#1f2e42}
+.fx-customer-dialog::backdrop{background:rgba(15,23,42,.65);backdrop-filter:blur(3px)}
+.fx-customer-dialog *{box-sizing:border-box}
+.fx-customer-modal{display:block}
+.fx-customer-header{padding:28px 29px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;border-bottom:1px solid #edf0f4}
+.fx-customer-eyebrow{margin:0 0 7px!important;color:#ba2935;font-size:10px!important;letter-spacing:.14em;font-weight:850}
+.fx-customer-header h2{font-size:clamp(24px,3vw,31px);line-height:1.2;letter-spacing:-.04em;margin:0 0 8px;color:#1c283b}
+.fx-customer-header p:last-child{font-size:13px;line-height:1.6;color:#68778b;margin:0;max-width:430px}
+.fx-customer-close{background:#f1f4f8;color:#33475f;border:0;border-radius:11px;flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;font-size:25px;cursor:pointer}
+.fx-customer-close:hover{background:#fce9e9;color:#af2634}
+.fx-customer-body{padding:23px 29px 28px}
+.fx-customer-fields{display:grid;gap:16px}
+.fx-customer-fields>label{display:block;font-size:12px;font-weight:800;color:#33415b}
+.fx-customer-fields>label>span{color:#b72532}
+.fx-customer-fields small{font-size:11px;font-weight:500;color:#8995a7;margin-left:4px}
+.fx-customer-fields input,.fx-customer-fields textarea,.fx-customer-source select{display:block;width:100%;min-height:49px;border:1px solid #d8e0ea;background:#fbfcfe;color:#1d2d42;border-radius:11px;padding:12px 14px;font:inherit;font-size:14px;margin-top:7px}
+.fx-customer-fields textarea{min-height:85px;resize:vertical}
+.fx-customer-fields input:focus-visible,.fx-customer-fields textarea:focus-visible,.fx-customer-source select:focus-visible{outline:3px solid #b7253225;border-color:#b72532;background:#fff}
+.fx-customer-source{padding:14px 16px;background:#f3f6fa;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:19px}
+.fx-customer-source label{font-size:12px;font-weight:800;color:#32415a}
+.fx-customer-source select{background:#fff;margin:8px 0 6px}
+.fx-customer-source p{font-size:12px;line-height:1.6;color:#6a788a;margin:5px 0 0}
+.fx-customer-more{margin-top:20px;border:1px solid #e0e6ee;border-radius:12px;overflow:hidden}
+.fx-customer-more summary{cursor:pointer;font-weight:750;display:flex;align-items:center;gap:10px;color:#2a3a50;padding:14px 16px;list-style-position:inside;font-size:13px}
+.fx-customer-more summary span{font-weight:500;font-size:11px;color:#8895a6}
+.fx-customer-more[open] .fx-customer-fields{padding:0 16px 18px}
+.fx-customer-error{color:#ab202e;font-size:13px;font-weight:700;margin:17px 0 0}
+.fx-customer-error:empty{display:none}
+.fx-customer-footer{margin-top:23px;border-top:1px solid #edf0f4;padding-top:20px;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:11px}
+.fx-customer-footer .btn{min-height:45px;border-radius:10px;font-size:13px}
+.fx-customer-footer .fx-customer-save{background:#b72532;border-color:#b72532;min-width:157px}
+.fx-customer-finished{text-align:center;padding:26px 8px 11px}
+.fx-customer-finished[hidden],#fx-customer-form[hidden]{display:none!important}
+.fx-customer-check{margin:0 auto 17px;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#e5f6ed;color:#138655;font-size:30px;font-weight:800}
+.fx-customer-finished h3{font-size:25px;color:#1f2e40;margin:0 0 12px}
+.fx-customer-finished p{color:#65758b;line-height:1.7;max-width:400px;margin:0 auto 24px}
+.fx-customer-finished-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.fx-customer-finished-actions .btn{min-height:46px;border-radius:10px;font-size:13px}
+.crm-profile-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;max-width:100%;padding:8px 0 14px;margin:10px 0 16px}
+.crm-profile-tab{flex:0 0 auto;min-height:43px;border-radius:11px;border:1px solid #dbe3ec;background:#fff;padding:10px 14px;font:inherit;font-size:12px;font-weight:750;color:#516178;cursor:pointer}
+.crm-profile-tab:hover{background:#f3f6fb}
+.crm-profile-tab[aria-current="page"]{color:#a82432;border-color:#c23541;background:#fff1f2}
+.crm-profile-panel[hidden]{display:none!important}
+.crm-profile-glance{padding:12px 15px;background:#f5f7fb;border-radius:12px;margin:5px 0 16px;color:#53657a;font-size:13px;line-height:1.65}
+.crm-profile-edit{border:1px solid #e0e6ee;border-radius:13px;margin:12px 0 20px;background:#fff;overflow:hidden}
+.crm-profile-edit summary{cursor:pointer;font-weight:800;color:#24364b;padding:14px 17px;min-height:46px}
+.crm-profile-edit>form{padding:0 16px 16px}
+.crm-profile-panel>h3{margin-top:10px}
+@media(max-width:540px){.fx-customer-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:16px}.fx-customer-header{padding:22px 17px 17px}.fx-customer-body{padding:19px 17px 22px}.fx-customer-footer{display:grid;grid-template-columns:1fr 1fr}.fx-customer-footer .fx-customer-save{min-width:0}.fx-customer-finished-actions{display:grid}}
+@media(prefers-reduced-motion:reduce){.fx-customer-dialog::backdrop{backdrop-filter:none}}

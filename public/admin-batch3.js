@@ -80,8 +80,20 @@
    tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accountTab===name)));
    notice.textContent='';
    if(name==='profile'){
-    content.innerHTML='<div class="panel"><h3>Account profile</h3><p>Signed in as <strong id="fx3-account-identity"></strong>. The profile is read-only here; owner access is protected from Staff Access.</p><p><strong>Two-step verification:</strong> '+(enabled?'Enabled':'Not enabled')+'.</p></div>';
+    content.innerHTML='<div class="panel"><h3>Account profile</h3><p>Signed in as <strong id="fx3-account-identity"></strong>. You can use either your username or your linked email to sign in.</p><p><strong>Two-step verification:</strong> '+(enabled?'Enabled':'Not enabled')+'.</p><form class="fx3-account-email-form"><h4>Login email</h4><p class="small">Link your email address to enable email sign-in. Changing it requires your current password and authenticator if enabled.</p><label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com"></label><label>Current password<input name="password" type="password" autocomplete="current-password" required></label><label>Authenticator or recovery code (if enabled)<input name="code" autocomplete="one-time-code"></label><button class="btn" type="submit">Save login email</button></form></div>';
     content.querySelector('#fx3-account-identity').textContent=identity||'Current account';
+    try{
+     const current=await api('me');
+     if(active!=='profile')return;
+     const input=content.querySelector('.fx3-account-email-form [name=email]');
+     if(input)input.value=current.user?.email||'';
+    }catch(error){status(error.message,true);}
+    bind('.fx3-account-email-form',async form=>{
+     const result=await api('account',formData(form,'profile'));
+     form.querySelector('[name=password]').value='';
+     form.querySelector('[name=code]').value='';
+     status(result.email?'Login email saved. You may now sign in using your username or email.':'Email login removed. You can still sign in using your username.');
+    });
    }
    if(name==='password'){
     content.innerHTML=newForm('Change password',
@@ -152,13 +164,22 @@
     }
    }
    if(name==='sessions'){
-    content.innerHTML='<section class="panel"><h3>Active sessions</h3><p>Only sessions for your own account are shown here. Revoking one signs out anyone using it.</p><div class="fx3-session-list" role="list"></div><button type="button" class="btn outline fx3-revoke-all">Sign out all sessions</button></section>';
+    content.innerHTML='<section class="panel"><h3>Active sessions</h3><p>See your signed-in phones and computers. Locations are shown only when verified; approximate city information is not available without a location provider.</p><div class="fx3-session-list" role="list"></div><button type="button" class="btn outline fx3-revoke-all">Sign out all sessions</button></section>';
     try{
      const list=await api('sessions'),holder=content.querySelector('.fx3-session-list');
      if(!Array.isArray(list)||!list.length)holder.append(node('p','', 'No active sessions found.'));
      else for(const session of list){
       const row=node('div','fx3-session-row');row.setAttribute('role','listitem');
-      row.append(node('span','', 'Started '+date(session.created_at)+' · Expires '+date(session.expires_at)));
+      const info=node('div','fx-session-top'),symbol=node('span','fx-session-device-icon'),label=node('div','fx-session-label');
+      const deviceIcons={
+       phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+       tablet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="18" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+       computer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'
+      };
+      symbol.innerHTML=deviceIcons[session.device_kind]||deviceIcons.computer;
+      label.append(node('strong','fx-session-device-name',session.device_name||'Previous sign-in · Device unknown'),node('span','fx-session-location',session.location_label||'Location unavailable'));
+      info.append(symbol,label);
+      row.append(info,node('span','fx-session-timing','Started '+date(session.created_at)+' · Expires '+date(session.expires_at)));
       row.append(button('Revoke',async()=>{
        if(!confirm('Revoke this session?'))return;
        try{await api('sessions',{action:'revoke',id:session.id});row.remove();status('Session revoked.');}
