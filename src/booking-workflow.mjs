@@ -1,0 +1,201 @@
+/* Single entry point for booking a lead or a phone customer.
+ * A confirmed booking is one transaction: customer, optional vehicle, job,
+ * calendar appointment, optional technician, and lead status.
+ * Financial documents remain separate, immutable business records.
+ */
+import {randomUUID} from 'node:crypto';
+import {can,requirePermission} from './permissions.mjs';
+import {assertScheduleAllowed} from './workspace-operations.mjs';
+
+const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
+const string=(value,max=300)=>String(value??'').trim().slice(0,max+1);
+const emailValid=s=>!s||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const normPhone=value=>String(value||'').replace(/\D/g,'').slice(-10);
+const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
+const fullAccess=user=>{
+ requirePermission(user,'leads.view');
+ if(!user.is_owner&&user.record_scope==='assigned')fail('This workflow requires access to all customer records. Use your assigned jobs workspace.',403);
+};
+const cleanInputs=data=>{
+ const v={
+  name:string(data.name,120),phone:string(data.phone,40),email:string(data.email,180).toLowerCase(),
+  service:string(data.service,140),address:string(data.address,250),city:string(data.city,100),
+  postal_code:string(data.postal_code,20),description:string(data.description,4000),
+  year:string(data.year,4),make:string(data.make,100),model:string(data.model,100),
+  plate:string(data.plate,30),staff_id:string(data.staff_id,100),
+  start_at:Number(data.start_at),end_at:Number(data.end_at)
+ };
+ if(v.name.length<2||v.name.length>120||!v.phone||v.phone.length>40||normPhone(v.phone).length<10||
+   v.email.length>180||!emailValid(v.email)||v.service.length<2||v.service.length>140||
+   v.address.length>250||v.city.length>100||v.postal_code.length>20||v.description.length>4000)
+  fail('Check the customer, phone and service details.');
+ if(!Number.isSafeInteger(v.start_at)||!Number.isSafeInteger(v.end_at)||v.start_at<=0||
+  v.end_at<=v.start_at||v.end_at-v.start_at>86400000)fail('Enter a valid appointment start and end time (maximum 24 hours).');
+ if(v.year||v.make||v.model||v.plate){
+  if(!/^\d{4}$/.test(v.year)||+v.year<1900||+v.year>new Date().getFullYear()+2||
+     !v.make||!v.model||v.make.length>100||v.model.length>100)fail('To save a vehicle, enter year, make and model. Plate is optional.');
+ }
+ return v;
+};
+const chooseCustomer=(db,v,explicitId)=>{
+ if(explicitId){
+  if(!validId(explicitId))fail('Choose a valid customer.');
+  const c=db.prepare('SELECT * FROM customers WHERE id=?').get(explicitId);
+  if(!c||c.deleted_at||c.archived_at)fail('This customer is unavailable. Restore the profile first.',409);
+  return c;
+ }
+ const customers=db.prepare('SELECT * FROM customers').all();
+ const byPhone=customers.filter(c=>normPhone(c.phone)&&normPhone(c.phone)===normPhone(v.phone));
+ const byEmail=v.email?customers.filter(c=>c.email&&c.email.toLowerCase()===v.email):[];
+ const matched=[...new Map([...byPhone,...byEmail].map(c=>[c.id,c])).values()];
+ if(matched.length>1)fail('Contact details match multiple customer profiles. Open the correct profile to book without creating duplicates.',409);
+ if(matched[0]?.deleted_at||matched[0]?.archived_at)fail('A matching customer is archived or in Trash. Restore the profile first.',409);
+ return matched[0]||null;
+};
+const vehicleFor=(db,customerId,v,now)=>{
+ if(!v.year)return null;
+ const existing=db.prepare('SELECT * FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) AND lower(plate)=lower(?) LIMIT 1').get(customerId,v.year,v.make,v.model,v.plate);
+ if(existing)return existing.id;
+ const id=randomUUID();
+ db.prepare('INSERT INTO vehicles(id,customer_id,year,make,model,plate,notes,created_at) VALUES(?,?,?,?,?,?,?,?)')
+  .run(id,customerId,v.year,v.make,v.model,v.plate,'',now);
+ return id;
+};
+const staffFor=(db,id)=>{
+ if(!id)return null;
+ const staff=db.prepare('SELECT id FROM users WHERE id=? AND active=1').get(id);
+ if(!staff)fail('Choose an active technician.');
+ return staff;
+};
+const auditWrite=(db,user,action,target)=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
+const invoiceSummary=(db,jobId)=>{
+ const invoices=db.prepare('SELECT id,status,total_cents,currency,created_at FROM invoices WHERE work_order_id=? ORDER BY created_at DESC').all(jobId);
+ return invoices.map(inv=>{
+  const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS paid FROM payment_records WHERE invoice_id=? AND status='received'").get(inv.id).paid;
+  return {...inv,paid_cents:paid,balance_cents:Math.max(0,inv.total_cents-paid)};
+ });
+};
+const getJob=(db,id,user)=>{
+ if(!validId(id))fail('Choose a valid job.');
+ const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(id);
+ if(!job)fail('Job not found.',404);
+ const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(job.customer_id);
+ const booking=job.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(job.booking_id):null;
+ const vehicle=job.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
+ const staff=db.prepare('SELECT a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id WHERE a.work_order_id=?').all(id);
+ const result={job,customer,booking,vehicle,staff,financial_access:can(user,'finance.view')};
+ if(result.financial_access)result.invoices=invoiceSummary(db,id);
+ return result;
+};
+export function handleBookingWorkflow({db,user,route,method,data={},query=new URLSearchParams()}){
+ if(route!=='booking-workflow')return undefined;
+ fullAccess(user);
+ if(method==='GET'){
+  if(query.get('booking_id')){
+   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=?').get(query.get('booking_id'));
+   if(!match)return {job:null,unlinked_booking:true};
+   return getJob(db,match.id,user);
+  }
+  if(query.get('job_id'))return getJob(db,query.get('job_id'),user);
+  if(query.get('customer_id')){
+   const id=query.get('customer_id');
+   if(!validId(id))fail('Choose a valid customer.');
+   const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(id);
+   if(!customer)fail('Customer not found.',404);
+   const jobs=db.prepare('SELECT w.*,b.start_at,b.end_at,b.status AS booking_status FROM work_orders w LEFT JOIN bookings b ON b.id=w.booking_id WHERE w.customer_id=? ORDER BY w.created_at DESC').all(id);
+   const vehicle=db.prepare('SELECT * FROM vehicles WHERE customer_id=? ORDER BY created_at DESC').all(id);
+   return {customer,jobs,vehicles:vehicle,financial_access:can(user,'finance.view'),
+    invoices:can(user,'finance.view')?jobs.flatMap(job=>invoiceSummary(db,job.id)) : []};
+  }
+  const leadId=query.get('lead_id');
+  const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
+  if(leadId&&!lead)fail('Service request not found.',404);
+  return {
+   lead:lead||null,
+   staff:can(user,'dispatch.manage')?db.prepare('SELECT id,name FROM users WHERE active=1 AND is_owner=0 ORDER BY name').all():[],
+   can_book:can(user,'leads.edit')&&can(user,'bookings.manage'),
+   can_assign:can(user,'dispatch.manage'),
+   can_finance:can(user,'finance.view'),
+   can_manage_finance:can(user,'finance.manage')
+  };
+ }
+ if(method!=='POST')fail('Method not allowed.',405);
+ const action=string(data.action,40);
+ if(action==='book'||action==='modify'){
+  requirePermission(user,'leads.edit');
+  requirePermission(user,'bookings.manage');
+  const v=cleanInputs(data),now=Date.now(),modifying=action==='modify';
+  const prior=modifying?db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id):null;
+  if(modifying&&!prior)fail('Job not found.',404);
+  if(modifying&&['completed','cancelled'].includes(prior.status))fail('Reopen the job before modifying its booking.',409);
+  if(!modifying&&v.start_at<now-3600000)fail('Choose a current or future appointment.');
+  if(v.staff_id&&!can(user,'dispatch.manage'))fail('Assigning a technician requires dispatch permission.',403);
+  const staff=staffFor(db,v.staff_id);
+  const leadId=modifying?prior.lead_id:string(data.lead_id,100);
+  const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
+  if(leadId&&(!lead||lead.archived_at||lead.status==='incomplete'))fail('This service request cannot be booked until it is complete and active.',409);
+  const current=modifying?db.prepare('SELECT * FROM customers WHERE id=?').get(prior.customer_id):null;
+  if(modifying&&(!current||current.deleted_at||current.archived_at))fail('The customer profile must be active.',409);
+  const existing=modifying?current:chooseCustomer(db,v,data.customer_id);
+  if(!modifying&&leadId){
+   const linked=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(leadId);
+   if(linked)fail('This request already has a job. Open that job to change its booking.',409);
+   const calendar=db.prepare("SELECT id FROM bookings WHERE lead_id=? AND kind='job' AND status!='cancelled'").get(leadId);
+   if(calendar)fail('This request already has a calendar booking. Review it before making another.',409);
+  }
+  if(modifying&&existing.id!==prior.customer_id)fail('A job cannot be moved to another customer.',409);
+  // Availability and travel-buffer checks happen before any record is written.
+  const previousBooking=modifying&&prior.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(prior.booking_id):null;
+  assertScheduleAllowed(db,{workOrderId:prior?.id||'',bookingId:previousBooking?.id||'',start:v.start_at,end:v.end_at,
+   staffIds:staff?[staff.id]:modifying?db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(prior.id).map(s=>s.user_id):[]});
+  const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),bookingId=previousBooking?.id||randomUUID();
+  const title=(v.service+' — '+v.name).slice(0,150);
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   if(!existing)db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(customerId,v.name,v.phone,v.email,'',now,now,v.address,v.city,v.postal_code);
+   else if(modifying){
+    db.prepare('UPDATE customers SET name=?,phone=?,email=?,address=?,city=?,postal_code=?,updated_at=? WHERE id=?')
+     .run(v.name,v.phone,v.email,v.address,v.city,v.postal_code,now,customerId);
+   }else{
+    // Booking a returning customer must never overwrite their existing profile.
+    // Any desired contact corrections belong in Modify booking or the profile.
+   }
+   const vehicleId=v.year?vehicleFor(db,customerId,v,now):modifying?prior.vehicle_id:null;
+   db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
+    .run(bookingId,title,leadId||'',v.start_at,v.end_at,'job','confirmed',v.description);
+   if(modifying){
+    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,status='scheduled',description=?,updated_at=? WHERE id=?")
+     .run(title,vehicleId,bookingId,v.description,now,jobId);
+   }else{
+    db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+     .run(jobId,customerId,vehicleId,leadId||'',bookingId,title,'scheduled',v.description,now,now);
+   }
+   if(staff){
+    db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(jobId);
+    db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),jobId,staff.id,now);
+   }
+   if(leadId)db.prepare("UPDATE leads SET status='booked' WHERE id=?").run(leadId);
+   auditWrite(db,user,modifying?'workflow.booking.modified':'workflow.booking.created',jobId);
+   db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error;}
+  return {ok:true,customer_id:customerId,job_id:jobId,booking_id:bookingId,existing_customer:!!existing,modified:modifying};
+ }
+ if(action==='assign'){
+  requirePermission(user,'dispatch.manage');
+  requirePermission(user,'leads.edit');
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id);
+  if(!job)fail('Job not found.',404);
+  const staffId=string(data.staff_id,100);
+  if(staffId)staffFor(db,staffId);
+  const booking=job.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(job.booking_id):null;
+  if(booking&&booking.status==='confirmed')assertScheduleAllowed(db,{workOrderId:job.id,bookingId:booking.id,start:booking.start_at,end:booking.end_at,staffIds:staffId?[staffId]:[]});
+  db.exec('BEGIN IMMEDIATE');try{
+   db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(job.id);
+   if(staffId)db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),job.id,staffId,Date.now());
+   auditWrite(db,user,'workflow.technician.assigned',job.id);db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error;}
+  return {ok:true,job_id:job.id};
+ }
+ fail('Unknown booking workflow action.');
+}
