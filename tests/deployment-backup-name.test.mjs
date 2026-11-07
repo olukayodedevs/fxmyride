@@ -28,7 +28,7 @@ test('backup generator, backup gateway and CI deploy accept the same safe UUID f
   assert.ok(condition,path+' must have a Bash whitelist');
   const check=value=>spawnSync('bash',['-c',variable+'="$1"; '+condition,'bash',value],{encoding:'utf8'});
   for(const value of [actualName,legacyName]){
-   const r=check(value);assert.equal(r.status,0,path+' rejected valid backup '+value+': '+r.stderr);
+   const r=check(value);assert.equal(r.status,0,path+' rejected valid backup '+value+': '+r.stderr+' [bash: '+r.error?.message+'] [condition: '+condition+']');
   }
   for(const value of invalidNames){
    const r=check(value);assert.notEqual(r.status,0,path+' accepted unsafe backup name '+value);
