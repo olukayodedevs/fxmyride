@@ -27,7 +27,7 @@ test('backup generator, backup gateway and CI deploy accept the same safe UUID f
   assert.ok(source,path+' must have a timestamped-name whitelist');
   // The Bash ERE in these scripts is also valid JavaScript RegExp syntax.
   const regex=new RegExp(source);
-  for(const value of [actualName,legacyName])assert.ok(regex.test(value),path+' rejected valid backup '+value);
+  for(const value of [actualName,legacyName])assert.ok(regex.test(value),path+' rejected valid backup '+value+' [regexp: '+source+'] [name: '+JSON.stringify(value)+']');
   for(const value of invalidNames)assert.equal(regex.test(value),false,path+' accepted unsafe backup name '+value);
  }
 });
