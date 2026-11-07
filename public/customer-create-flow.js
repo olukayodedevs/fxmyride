@@ -12,6 +12,7 @@
  function start(requests=[]){
   if(current){current.focus();return;}
   const source=requests.filter(r=>r&&r.id&&r.status!=='incomplete');
+  if(requests.length&&!source.length){window.alert('Finish the service request before creating a customer from it.');return;}
   const fromRequest=source.length>0;
   const opener=document.activeElement;
   const dialog=document.createElement('dialog');dialog.className='fx-customer-dialog';
@@ -94,7 +95,7 @@
      'An existing customer was found. The service request is linked to their profile. Review their saved contact information there.':
      fromRequest?'Their details are saved. The original request remains available, and any linked draft job can be managed later.':
      'Their contact details are saved. Add vehicles, jobs or appointments whenever needed.';
-    dialog.querySelector('.fx-customer-done').onclick=()=>close(true);
+    dialog.querySelector('.fx-customer-done').onclick=()=>{close(true);const customersTab=document.querySelector('[data-tab="customers"][aria-current="true"]');if(customersTab)customersTab.click();};
     dialog.querySelector('.fx-customer-view').onclick=()=>{dialog.close();window.location.assign('/admin?customer='+encodeURIComponent(id));};
     dialog.querySelector('.fx-customer-done').focus({preventScroll:true});
    }catch(error){status.textContent=error.message||'Could not save. Please try again.';submit.disabled=false;}
