@@ -12,10 +12,12 @@ const string=(value,max=300)=>String(value??'').trim().slice(0,max+1);
 const emailValid=s=>!s||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const normPhone=value=>String(value||'').replace(/\D/g,'').slice(-10);
 const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
-const fullAccess=user=>{
- requirePermission(user,'leads.view');
- if(!user.is_owner&&user.record_scope==='assigned')fail('This workflow requires access to all customer records. Use your assigned jobs workspace.',403);
+const scoped=user=>!user.is_owner&&user.record_scope==='assigned';
+const authorizeJob=(db,user,jobId)=>{
+ if(scoped(user)&&!db.prepare('SELECT 1 FROM job_assignments WHERE work_order_id=? AND user_id=?').get(jobId,user.id))
+  fail('This job is outside your assigned work.',403);
 };
+const fullAccess=user=>requirePermission(user,'leads.view');
 const cleanInputs=data=>{
  const v={
   name:string(data.name,120),phone:string(data.phone,40),email:string(data.email,180).toLowerCase(),
@@ -94,34 +96,44 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   if(query.get('booking_id')){
    const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=?').get(query.get('booking_id'));
    if(!match)return {job:null,unlinked_booking:true};
+   authorizeJob(db,user,match.id);
    return getJob(db,match.id,user);
   }
-  if(query.get('job_id'))return getJob(db,query.get('job_id'),user);
+  if(query.get('job_id')){authorizeJob(db,user,query.get('job_id'));return getJob(db,query.get('job_id'),user);}
   if(query.get('customer_id')){
    const id=query.get('customer_id');
    if(!validId(id))fail('Choose a valid customer.');
    const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(id);
    if(!customer)fail('Customer not found.',404);
-   const jobs=db.prepare('SELECT w.*,b.start_at,b.end_at,b.status AS booking_status FROM work_orders w LEFT JOIN bookings b ON b.id=w.booking_id WHERE w.customer_id=? ORDER BY w.created_at DESC').all(id);
-   const vehicle=db.prepare('SELECT * FROM vehicles WHERE customer_id=? ORDER BY created_at DESC').all(id);
+   let jobs=db.prepare('SELECT w.*,b.start_at,b.end_at,b.status AS booking_status FROM work_orders w LEFT JOIN bookings b ON b.id=w.booking_id WHERE w.customer_id=? ORDER BY w.created_at DESC').all(id);
+   if(scoped(user)){
+    const assigned=new Set(db.prepare('SELECT work_order_id FROM job_assignments WHERE user_id=?').all(user.id).map(row=>row.work_order_id));
+    jobs=jobs.filter(job=>assigned.has(job.id));
+    if(!jobs.length)fail('This customer is outside your assigned work.',403);
+   }
+   const vehicle=db.prepare('SELECT * FROM vehicles WHERE customer_id=? ORDER BY created_at DESC').all(id)
+    .filter(v=>!scoped(user)||jobs.some(job=>job.vehicle_id===v.id));
    return {customer,jobs,vehicles:vehicle,financial_access:can(user,'finance.view'),
     invoices:can(user,'finance.view')?jobs.flatMap(job=>invoiceSummary(db,job.id)) : []};
   }
   const leadId=query.get('lead_id');
+  if(scoped(user)&&leadId)fail('Service request is outside your assigned workspace.',403);
   const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
   if(leadId&&!lead)fail('Service request not found.',404);
   return {
    lead:lead||null,
-   staff:can(user,'dispatch.manage')?db.prepare('SELECT id,name FROM users WHERE active=1 AND is_owner=0 ORDER BY name').all():[],
-   can_book:can(user,'leads.edit')&&can(user,'bookings.manage'),
-   can_assign:can(user,'dispatch.manage'),
+   staff:!scoped(user)&&can(user,'dispatch.manage')?db.prepare('SELECT id,name FROM users WHERE active=1 AND is_owner=0 ORDER BY name').all():[],
+   can_book:!scoped(user)&&can(user,'leads.edit')&&can(user,'bookings.manage'),
+   can_assign:!scoped(user)&&can(user,'dispatch.manage'),
+   can_change_status:can(user,'leads.edit'),
    can_finance:can(user,'finance.view'),
-   can_manage_finance:can(user,'finance.manage')
+   can_manage_finance:!scoped(user)&&can(user,'finance.manage')
   };
  }
  if(method!=='POST')fail('Method not allowed.',405);
  const action=string(data.action,40);
  if(action==='book'||action==='modify'){
+  if(scoped(user))fail('Only unrestricted booking staff can create or modify calendar bookings.',403);
   requirePermission(user,'leads.edit');
   requirePermission(user,'bookings.manage');
   const v=cleanInputs(data),now=Date.now(),modifying=action==='modify';
@@ -154,7 +166,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   try{
    if(!existing)db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)')
     .run(customerId,v.name,v.phone,v.email,'',now,now,v.address,v.city,v.postal_code);
-   else if(modifying){
+   else if(modifying||!!data.customer_id){
     db.prepare('UPDATE customers SET name=?,phone=?,email=?,address=?,city=?,postal_code=?,updated_at=? WHERE id=?')
      .run(v.name,v.phone,v.email,v.address,v.city,v.postal_code,now,customerId);
    }else{
@@ -182,6 +194,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   return {ok:true,customer_id:customerId,job_id:jobId,booking_id:bookingId,existing_customer:!!existing,modified:modifying};
  }
  if(action==='assign'){
+  if(scoped(user))fail('Only unrestricted dispatchers can reassign technicians.',403);
   requirePermission(user,'dispatch.manage');
   requirePermission(user,'leads.edit');
   const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id);
