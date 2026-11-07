@@ -82,9 +82,23 @@ test('Booking conflict prevents an orphan customer, job, or calendar event',()=>
  assert.throws(()=>call('POST',input({name:'Another Person',phone:'226-555-0111',email:'another@example.com'})),{status:409});
  assert.deepEqual([count(db,'customers'),count(db,'work_orders'),count(db,'bookings')],before);
 }));
-test('Permissions and assigned-only records cannot open cross-customer workflows',()=>fixture(({db,owner})=>{
- const scoped={...owner,is_owner:0,permissions:'["leads.view","leads.edit","bookings.manage"]',record_scope:'assigned'};
- assert.throws(()=>adminAPI(db,scoped,'booking-workflow','GET',{},new URLSearchParams()),{status:403});
+test('Assigned technicians can see only their jobs; new bookings and other customer details stay restricted',()=>fixture(({db,call,input,start,owner})=>{
+ const first=call('POST',input());
+ const second=call('POST',input({name:'Another Person',phone:'2265550111',email:'another@example.com',
+  start_at:start+86400000,end_at:start+86400000+3600000}));
+ db.prepare("INSERT INTO users(id,username,name,password_hash,permissions,is_owner,active,created_at,record_scope) VALUES(?,?,?,?,?,?,?,?,?)")
+  .run('technician','tech','Technician','unused','["leads.view","leads.edit","bookings.manage"]',0,1,Date.now(),'assigned');
+ call('POST',{action:'assign',job_id:first.job_id,staff_id:'technician'});
+ const tech=db.prepare("SELECT * FROM users WHERE id='technician'").get();
+ const scoped=(method,data={},q={})=>adminAPI(db,tech,'booking-workflow',method,data,new URLSearchParams(q));
+ assert.equal(scoped('GET',{},{}).can_book,false);
+ assert.equal(scoped('GET',{}, {job_id:first.job_id}).job.id,first.job_id);
+ assert.equal(scoped('GET',{}, {booking_id:first.booking_id}).job.id,first.job_id);
+ assert.equal(scoped('GET',{}, {customer_id:first.customer_id}).jobs.length,1);
+ assert.throws(()=>scoped('GET',{}, {job_id:second.job_id}),{status:403});
+ assert.throws(()=>scoped('GET',{}, {customer_id:second.customer_id}),{status:403});
+ assert.throws(()=>scoped('POST',input({start_at:start+3*86400000,end_at:start+3*86400000+3600000})),{status:403});
+ assert.throws(()=>scoped('POST',input({action:'modify',job_id:first.job_id})),{status:403});
  const unprivileged={...owner,is_owner:0,permissions:'[]',record_scope:'all'};
  assert.throws(()=>adminAPI(db,unprivileged,'booking-workflow','GET',{},new URLSearchParams()),{status:403});
 }));
