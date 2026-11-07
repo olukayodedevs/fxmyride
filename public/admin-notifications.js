@@ -34,6 +34,24 @@
   shell.append(toggle,menu);
   actions.insertBefore(shell,actions.firstChild);
   let busy=false,opened=false,latest=null;
+  // Anchor the popover to the bell but clamp it to the visible viewport.
+  // Fixed positioning avoids negative left offsets on narrow iPhone screens.
+  const placeMenu=()=>{
+   if(!opened)return;
+   const viewport=window.visualViewport;
+   const vpLeft=viewport?.offsetLeft||0,vpTop=viewport?.offsetTop||0;
+   const vpWidth=viewport?.width||document.documentElement.clientWidth;
+   const vpHeight=viewport?.height||window.innerHeight;
+   const gutter=12,rect=toggle.getBoundingClientRect();
+   const width=Math.max(0,Math.min(360,vpWidth-2*gutter));
+   const maxLeft=vpLeft+vpWidth-gutter-width;
+   const left=Math.max(vpLeft+gutter,Math.min(rect.right-width+16,maxLeft));
+   const top=Math.min(Math.max(rect.bottom+10,vpTop+gutter),vpTop+Math.max(gutter,vpHeight-120));
+   menu.style.left=left+'px';
+   menu.style.top=top+'px';
+   menu.style.width=width+'px';
+   menu.style.maxHeight=Math.max(100,Math.min(520,vpTop+vpHeight-top-gutter))+'px';
+  };
   const close=()=>{opened=false;menu.hidden=true;toggle.setAttribute('aria-expanded','false');};
   const formatTime=value=>{try{return new Date(value).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'});}catch{return '';}};
   const urlFor=item=>{
@@ -79,10 +97,15 @@
     if(opened){menu.replaceChildren(el('p','fx-notification-error',error.message||'Unable to load notifications.'));}
    }finally{busy=false;}
   }
-  toggle.onclick=()=>{opened=!opened;toggle.setAttribute('aria-expanded',String(opened));menu.hidden=!opened;if(opened){paint(latest||{inbox:[],unread_count:0});void refresh();}};
+  toggle.onclick=()=>{opened=!opened;toggle.setAttribute('aria-expanded',String(opened));menu.hidden=!opened;if(opened){placeMenu();paint(latest||{inbox:[],unread_count:0});void refresh();}};
   document.addEventListener('click',event=>{if(opened&&!shell.contains(event.target))close();});
   document.addEventListener('keydown',event=>{if(opened&&event.key==='Escape'){close();toggle.focus();}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  // Recalculate on orientation changes, Safari zoom/viewport movement and scroll.
+  window.addEventListener('resize',placeMenu,{passive:true});
+  window.addEventListener('scroll',placeMenu,{passive:true});
+  window.visualViewport?.addEventListener('resize',placeMenu,{passive:true});
+  window.visualViewport?.addEventListener('scroll',placeMenu,{passive:true});
   window.addEventListener('fx-notify-preferences-updated',()=>void refresh());
   void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh();},45000);
   window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
