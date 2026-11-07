@@ -20,5 +20,5 @@ export const NON_DELEGABLE_ADMIN_PERMISSIONS=Object.freeze(['users.manage','role
 export const ADMINISTRATOR_PERMISSIONS=Object.freeze(Object.keys(PERMISSIONS).filter(p=>!OWNER_ONLY_PERMISSIONS.includes(p)));
 export function permissionList(user){try{const list=JSON.parse(user?.permissions||'[]');return Array.isArray(list)?list.filter(p=>typeof p==='string'&&Object.hasOwn(PERMISSIONS,p)):[];}catch{return [];}}
 export function can(user,p){return !!user&&user.active!==0&&user.active!==false&&Object.hasOwn(PERMISSIONS,p)&&((user.is_owner===1||user.is_owner===true)||(!OWNER_ONLY_PERMISSIONS.includes(p)&&permissionList(user).includes(p)));}
-export function publicUser(u){return {id:u.id,username:u.username,name:u.name,is_owner:!!u.is_owner,permissions:permissionList(u),active:!!u.active,two_factor:!!u.totp_secret,record_scope:u.record_scope||'all',...(u.role_id?{role_id:u.role_id}:{})};}
+export function publicUser(u){return {id:u.id,username:u.username,name:u.name,email:u.email||'',is_owner:!!u.is_owner,permissions:permissionList(u),active:!!u.active,two_factor:!!u.totp_secret,record_scope:u.record_scope||'all',...(u.role_id?{role_id:u.role_id}:{})};}
 export function requirePermission(u,p){if(!can(u,p))throw Object.assign(Error('You do not have permission for this action.'),{status:403});}
