@@ -11,7 +11,7 @@ const validSubject=s=>/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(String(
 // Report configuration gaps without exposing VAPID private keys or tokens.
 const pushSetupIssues=c=>{
  const issues=[];
- if(c?.production!==true||!String(c?.url||'').startsWith('https://'))issues.push('Production HTTPS SITE_URL is required');
+ if(c?.production!==true||(c?.url&&!String(c.url).startsWith('https://')))issues.push('Production HTTPS SITE_URL is required');
  if(process.env.PUSH_ALERTS_ENABLED!=='true')issues.push('PUSH_ALERTS_ENABLED=true is missing');
  if(!validSubject(process.env.WEB_PUSH_VAPID_SUBJECT))issues.push('WEB_PUSH_VAPID_SUBJECT is missing or invalid');
  if(!keys())issues.push('VAPID key pair is missing or invalid');
