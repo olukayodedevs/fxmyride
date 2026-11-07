@@ -315,16 +315,16 @@
  }
  let pending=false;
  function deduplicateSectionTitle(){
-  // Keep a single page title when the nested section repeats it.
-  // Preserve descriptions and action buttons under that heading.
+  // The main layout already has one H1 and a page description above all tabs.
+  // Keep inner section descriptions and buttons, but not a second page title.
   const page=document.querySelector('#admin-section-title');
-  const section=document.querySelector('[data-tab][aria-current="true"]')?.dataset.tab;
-  if(!page||!section)return;
-  const heading=root.firstElementChild?.querySelector('.fx3-main-head h2,.fx2-main-head h2,.lead-page-title h2,.ops-hero h2,.toolbar > h2');
-  if(!heading)return;
-  const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  if(normalize(heading.textContent)===normalize(page.textContent)||
-   section==='users'&&normalize(heading.textContent)==='staffaccess')heading.remove();
+  const first=root.firstElementChild;
+  if(!page||!first)return;
+  const title=first.matches('h2')?first:
+   first.matches('.fx3-main-head,.fx2-main-head,.toolbar,.lead-page-title,.ops-hero')?
+    first.querySelector('h2'):
+    first.querySelector(':scope > .fx3-main-head h2,:scope > .fx2-main-head h2,:scope > .toolbar > h2,:scope > .ops-hero h2,:scope > .lead-page-title h2');
+  if(title)title.remove();
  }
  function enhance(){
   if(!root.isConnected)return;
