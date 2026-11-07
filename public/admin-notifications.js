@@ -198,7 +198,11 @@
      if(Number.isFinite(instant)&&instant>0)timestamp.dateTime=new Date(instant).toISOString();
      header.append(summary,timestamp);
      const channels=el('div','fx-notify-delivery-list');
-     channels.append(shownStatus('Phone',record.push_status),shownStatus('Email',record.email_status),shownStatus('SMS',record.sms_status));
+     channels.append(shownStatus('Phone',record.push_status));
+    // Do not repeat "Email/SMS not set up" on every single record.
+    // Those channels are already summarized once above the history.
+    if(record.email_status!=='not_configured')channels.append(shownStatus('Email',record.email_status));
+    if(record.sms_status!=='not_configured')channels.append(shownStatus('SMS',record.sms_status));
      item.append(header,channels);
      if(/^[a-f0-9-]{36}$/i.test(String(record.record_id||''))){
       const link=el('a','fx-notify-record-link',request?'Open service request':'Open customer');
