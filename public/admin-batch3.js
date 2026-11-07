@@ -51,13 +51,12 @@
   const identity=existing.match(/Signed in as\s*([^.\n]+)\./)?.[1]?.trim()||'';
   const shell=node('section','fx3-account');
   shell.id='fx3-account';
-  const header=node('header','fx3-main-head');
-  const title=node('div');title.append(node('h2','', 'My account'),node('p','', 'Manage your identity, sign-in security and sessions with separate actions.'));
-  header.append(title);
+  // The persistent page heading above already says My account.
+  // Keep only the navigation and actual settings here.
   const nav=node('nav','fx3-account-tabs');nav.setAttribute('aria-label','Account sections');
   const content=node('div','fx3-account-content');
   const notice=node('p','fx3-account-status');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-  shell.append(header,nav,content,notice);
+  shell.append(nav,content,notice);
   old.replaceWith(shell);
   const choices=[['profile','Profile'],['password','Password'],['twofactor','Two-step verification'],['sessions','Sessions']];
   const tabs=[];
@@ -315,9 +314,22 @@
   }
  }
  let pending=false;
+ function deduplicateSectionTitle(){
+  // The main layout already has one H1 and a page description above all tabs.
+  // Keep inner section descriptions and buttons, but not a second page title.
+  const page=document.querySelector('#admin-section-title');
+  const first=root.firstElementChild;
+  if(!page||!first)return;
+  const title=first.matches('h2')?first:
+   first.matches('.fx3-main-head,.fx2-main-head,.toolbar,.lead-page-title,.ops-hero')?
+    first.querySelector('h2'):
+    first.querySelector(':scope > .fx3-main-head h2,:scope > .fx2-main-head h2,:scope > .toolbar > h2,:scope > .ops-hero h2,:scope > .lead-page-title h2');
+  if(title)title.remove();
+ }
  function enhance(){
   if(!root.isConnected)return;
   enhanceAccount();
+  deduplicateSectionTitle();
   if(tab()!=='manager')return;
   const host=$('#bm-content'),tool=document.querySelector('#bm-tool-nav [data-bm-section][aria-current="true"]')?.dataset.bmSection;
   if(host&&tool&&host.querySelector(':scope > .bm-selected-heading'))addWorkflowGuide(tool,host);
