@@ -225,7 +225,7 @@ export function getInvoiceDocument(db, id, options = {}) {
  // Older issued invoices keep their immutable original snapshots and cached PDF.
  // A separately labelled, audited branding-only copy uses the exact current
  // website SVG without altering any issued amounts, invoice numbers or records.
- if (record && snapshot.schema_version < 2 && options.brandCopy) {
+ if (record && !(Number(snapshot.schema_version)>=2) && options.brandCopy) {
   const live = settings(db);
   const copy = {
    ...snapshot,
@@ -240,7 +240,9 @@ export function getInvoiceDocument(db, id, options = {}) {
   const number=snapshot.invoice.invoice_number||'FX-'+id.slice(0,8).toUpperCase();
   return {pdf,invoice:snapshot.invoice,customer:snapshot.customer,snapshot,filename:customerName+'_'+number+'_BRANDED_COPY.pdf',regenerated:true,issued:true,brandedCopy:true};
  }
- const fingerprint = record?.snapshot_sha256 || hash(JSON.stringify(snapshot));
+ // Rendering changes must invalidate stale pre-logo cached PDFs even when the
+ // legally immutable invoice snapshot has not changed.
+ const fingerprint = hash('fxmyride-invoice-render-v3-logo-black-svg|' + (record?.snapshot_sha256 || hash(JSON.stringify(snapshot))));
  const candidate = db.prepare('SELECT pdf,pdf_sha256,snapshot_sha256 FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
  const cached = candidate && candidate.snapshot_sha256 === fingerprint && candidate.pdf_sha256 === hash(candidate.pdf) ? candidate : null;
  let pdf = cached ? Buffer.from(cached.pdf) : null;
