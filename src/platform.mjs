@@ -7,8 +7,9 @@ import {migrateAutomationPlatform,handleAutomationPlatformAPI} from './automatio
 import {migrateWorkspaceOperations,handleWorkspaceOperationsAPI} from './workspace-operations.mjs';
 import {can} from './permissions.mjs';
 import {migrateAdminNotifications,handleAdminNotificationsAPI} from './admin-notifications.mjs';
+import {handleBookingWorkflow} from './booking-workflow.mjs';
 
-export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','ownership-transfer','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability','admin-notifications'].map(route=>[route,['GET','POST']]));
+export const platformMethods=Object.fromEntries(['governance','roles','staff-invitations','sessions','ownership-transfer','documents','backups','exports','privacy','catalogue','event-operations','blog-editorial','review-requests','growth','media-management','automations','integrations','job-checklists','staff-availability','admin-notifications','booking-workflow'].map(route=>[route,['GET','POST']]));
 Object.assign(platformMethods,{'service-history':['GET'],analytics:['GET'],'system-health':['GET']});
 export function migratePlatform(db){
  db.exec('SAVEPOINT platform_migration');
@@ -18,7 +19,7 @@ export function migratePlatform(db){
  }catch(error){db.exec('ROLLBACK TO platform_migration; RELEASE platform_migration');throw error;}
 }
 export function platformAPI(context){
- for(const handle of [handleGovernanceAPI,handleFinancialDocumentsAPI,handleDataProtectionAPI,handleCommercialEventsAPI,handleGrowthAPI,handleAutomationPlatformAPI,handleWorkspaceOperationsAPI,handleAdminNotificationsAPI]){
+ for(const handle of [handleGovernanceAPI,handleFinancialDocumentsAPI,handleDataProtectionAPI,handleCommercialEventsAPI,handleGrowthAPI,handleAutomationPlatformAPI,handleWorkspaceOperationsAPI,handleAdminNotificationsAPI,handleBookingWorkflow]){
   const result=handle(context);if(result!==undefined)return result;
  }
 }

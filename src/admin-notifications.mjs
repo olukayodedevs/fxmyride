@@ -33,6 +33,10 @@ export function migrateAdminNotifications(db){
  "CREATE TABLE IF NOT EXISTS admin_notification_reads(user_id TEXT NOT NULL REFERENCES users(id),event_id TEXT NOT NULL REFERENCES admin_notification_events(id),read_at INTEGER NOT NULL,PRIMARY KEY(user_id,event_id));"+
  "CREATE INDEX IF NOT EXISTS idx_notification_reads_event ON admin_notification_reads(event_id);"+
  "INSERT OR IGNORE INTO migrations(name) VALUES('admin-notifications-v1');");
+ // Preserve installed subscriptions while adding safe, non-sensitive diagnostics.
+ const cols=new Set(db.prepare('PRAGMA table_info(admin_push_subscriptions)').all().map(col=>col.name));
+ if(!cols.has('last_http_status'))db.exec('ALTER TABLE admin_push_subscriptions ADD COLUMN last_http_status INTEGER');
+ if(!cols.has('last_error_code'))db.exec("ALTER TABLE admin_push_subscriptions ADD COLUMN last_error_code TEXT NOT NULL DEFAULT ''");
 }
 export function handleAdminNotificationsAPI({db,user,route,method,data={},config,audit}){
  if(route!=='admin-notifications')return undefined;
@@ -45,6 +49,7 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
   return {push_configured:pushReady(config),push_setup_issues:user.is_owner?pushSetupIssues(config):[],email_configured:emailReady(config),sms_configured:smsReady(config),
    vapid_public_key:pushReady(config)?process.env.WEB_PUSH_VAPID_PUBLIC_KEY:null,
    subscribed_devices:db.prepare('SELECT COUNT(*) n FROM admin_push_subscriptions WHERE user_id=?').get(user.id).n,
+   device_delivery:db.prepare('SELECT created_at,last_success_at,last_error_at,last_http_status,last_error_code FROM admin_push_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 12').all(user.id),
    records:db.prepare('SELECT kind,record_id,created_at,email_status,sms_status,push_status FROM admin_notification_events ORDER BY created_at DESC LIMIT 30').all(),
    inbox,unread_count,
    notice:'Push delivery continues while you are offline or signed out. Tapping the notification may require a secure sign-in. Lock-screen alerts do not contain phone numbers.'};
@@ -80,7 +85,11 @@ export function handleAdminNotificationsAPI({db,user,route,method,data={},config
   if(!row)fail('Enable notifications on this iPhone before sending a test.',404);
   // A test push uses no customer data, creates no lead, and never sends email/SMS.
   return sendPush(db,row,{kind:'test',id:randomUUID()},keys()).then(accepted=>{
-   if(!accepted)fail('The push service did not accept this test. Try enrolling this device again.',502);
+   if(!accepted){
+    const detail=db.prepare('SELECT last_http_status,last_error_code FROM admin_push_subscriptions WHERE id=?').get(row.id);
+    const reason=detail?.last_http_status?' HTTP '+detail.last_http_status:detail?.last_error_code?' '+detail.last_error_code:'';
+    fail('Push service rejected the test.'+reason+'. Reconnect this iPhone and try again.',502);
+   }
    audit?.('notifications.test_push_accepted',user.id);
    return {ok:true,accepted:true,notice:'Push service accepted the test. Check your iPhone for actual delivery.'};
   });
@@ -115,15 +124,28 @@ export function encryptPush(subscription,text){
  return Buffer.concat([salt,rs,Buffer.from([publicKey.length]),publicKey,encrypted]);
 }
 async function sendPush(db,row,event,vapid){
+ let http=null,reason='network_error';
  try{
-  if(!validEndpoint(row.endpoint))return false;
+  if(!validEndpoint(row.endpoint)){reason='invalid_endpoint';throw Error(reason);}
   const destination=event.kind==='request'?'/admin?lead='+encodeURIComponent(event.id):'/admin';
   const body=encryptPush(row,JSON.stringify({kind:event.kind,reference:event.id,url:destination}));
   const result=await fetch(row.endpoint,{method:'POST',headers:{Authorization:authorization(row.endpoint,vapid),'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',TTL:'3600'},body,signal:AbortSignal.timeout(6500)});
-  if(result.ok){db.prepare('UPDATE admin_push_subscriptions SET last_success_at=?,last_error_at=NULL WHERE id=?').run(Date.now(),row.id);return true;}
-  if([404,410].includes(result.status)){db.prepare('DELETE FROM admin_push_subscriptions WHERE id=?').run(row.id);return false;}
- }catch{}
- db.prepare('UPDATE admin_push_subscriptions SET last_error_at=? WHERE id=?').run(Date.now(),row.id);
+  http=result.status;
+  if(result.ok){
+   db.prepare("UPDATE admin_push_subscriptions SET last_success_at=?,last_error_at=NULL,last_http_status=?,last_error_code='' WHERE id=?").run(Date.now(),http,row.id);
+   return true;
+  }
+  reason='provider_rejected';
+  if([404,410].includes(http)){
+   db.prepare('DELETE FROM admin_push_subscriptions WHERE id=?').run(row.id);
+   return false;
+  }
+ }catch(error){
+  if(error?.name==='TimeoutError'||error?.name==='AbortError')reason='timeout';
+  else if(reason!=='invalid_endpoint')reason='network_or_crypto_error';
+ }
+ db.prepare('UPDATE admin_push_subscriptions SET last_error_at=?,last_http_status=?,last_error_code=? WHERE id=?')
+  .run(Date.now(),http,reason,row.id);
  return false;
 }
 async function sendEmail(event,config){
