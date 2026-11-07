@@ -51,13 +51,12 @@
   const identity=existing.match(/Signed in as\s*([^.\n]+)\./)?.[1]?.trim()||'';
   const shell=node('section','fx3-account');
   shell.id='fx3-account';
-  const header=node('header','fx3-main-head');
-  const title=node('div');title.append(node('h2','', 'My account'),node('p','', 'Manage your identity, sign-in security and sessions with separate actions.'));
-  header.append(title);
+  // The persistent page heading above already says My account.
+  // Keep only the navigation and actual settings here.
   const nav=node('nav','fx3-account-tabs');nav.setAttribute('aria-label','Account sections');
   const content=node('div','fx3-account-content');
   const notice=node('p','fx3-account-status');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-  shell.append(header,nav,content,notice);
+  shell.append(nav,content,notice);
   old.replaceWith(shell);
   const choices=[['profile','Profile'],['password','Password'],['twofactor','Two-step verification'],['sessions','Sessions']];
   const tabs=[];
@@ -315,9 +314,22 @@
   }
  }
  let pending=false;
+ function deduplicateSectionTitle(){
+  // Keep a single page title when the nested section repeats it.
+  // Preserve descriptions and action buttons under that heading.
+  const page=document.querySelector('#admin-section-title');
+  const section=document.querySelector('[data-tab][aria-current="true"]')?.dataset.tab;
+  if(!page||!section)return;
+  const heading=root.firstElementChild?.querySelector('.fx3-main-head h2,.fx2-main-head h2,.lead-page-title h2,.ops-hero h2,.toolbar > h2');
+  if(!heading)return;
+  const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(normalize(heading.textContent)===normalize(page.textContent)||
+   section==='users'&&normalize(heading.textContent)==='staffaccess')heading.remove();
+ }
  function enhance(){
   if(!root.isConnected)return;
   enhanceAccount();
+  deduplicateSectionTitle();
   if(tab()!=='manager')return;
   const host=$('#bm-content'),tool=document.querySelector('#bm-tool-nav [data-bm-section][aria-current="true"]')?.dataset.bmSection;
   if(host&&tool&&host.querySelector(':scope > .bm-selected-heading'))addWorkflowGuide(tool,host);
