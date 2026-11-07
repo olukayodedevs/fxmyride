@@ -120,7 +120,13 @@
     const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
     if(start.value&&!end.value){const t=new Date(start.value).getTime();if(Number.isFinite(t))end.value=local(t+3600000);}
    });
-   d.querySelector('[data-fxw-action="back"]').onclick=()=>jobId?void openJob(jobId):customerId?void openCustomer(customerId):close();
+   d.querySelector('[data-fxw-action="back"]').onclick=()=>{
+    if(dirty&&!confirm('Discard unsaved booking changes?'))return;
+    dirty=false;
+    if(jobId)void openJob(jobId);
+    else if(customerId)void openCustomer(customerId);
+    else close();
+   };
    d.querySelector('#fxw-book-form').onsubmit=event=>{
     event.preventDefault();
     void submit(event.currentTarget,async fd=>{
@@ -212,6 +218,7 @@
      });
      if(d.querySelector('#fxw-checklist-add'))d.querySelector('#fxw-checklist-add').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
       await api('job-checklists',{action:'add',work_order_id:j.id,label:formValue(fd,'label'),required:fd.has('required')});
+      dirty=false;
       await pick('checklist');note('Checklist task added.');
      });};
     }else if(action==='cancel'){
@@ -295,6 +302,8 @@
     const button=event.target.closest('[data-fxw-action]');
     if(!button||!d.contains(button)||/^(email|payment):/.test(button.dataset.fxwAction))return;
     event.preventDefault();
+    if(dirty&&!confirm('Discard unsaved changes in this job section?'))return;
+    dirty=false;
     void pick(button.dataset.fxwAction).catch(showError);
    });
    await pick(initialPanel);
