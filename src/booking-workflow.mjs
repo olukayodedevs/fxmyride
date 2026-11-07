@@ -188,9 +188,11 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
     .run(bookingId,title,leadId||'',v.start_at,v.end_at,'job','confirmed',v.description);
    if(modifying){
-    // Editing the appointment must not reset a job already in progress.
-    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,description=?,updated_at=? WHERE id=?")
-     .run(title,vehicleId,bookingId,v.description,now,jobId);
+    // A converted draft becomes scheduled when first booked; later edits keep
+    // the existing workflow status, including In Progress.
+    const nextStatus=previousBooking?prior.status:'scheduled';
+    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,status=?,description=?,updated_at=? WHERE id=?")
+     .run(title,vehicleId,bookingId,nextStatus,v.description,now,jobId);
    }else{
     db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
      .run(jobId,customerId,vehicleId,leadId||'',bookingId,title,'scheduled',v.description,now,now);
