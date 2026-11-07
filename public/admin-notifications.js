@@ -45,7 +45,9 @@
    const gutter=12,rect=toggle.getBoundingClientRect();
    const width=Math.max(0,Math.min(360,vpWidth-2*gutter));
    const maxLeft=vpLeft+vpWidth-gutter-width;
-   const left=Math.max(vpLeft+gutter,Math.min(rect.right-width+16,maxLeft));
+   const left=vpWidth<=520
+    ?vpLeft+(vpWidth-width)/2
+    :Math.max(vpLeft+gutter,Math.min(rect.right-width+16,maxLeft));
    const top=Math.min(Math.max(rect.bottom+10,vpTop+gutter),vpTop+Math.max(gutter,vpHeight-120));
    menu.style.left=left+'px';
    menu.style.top=top+'px';
