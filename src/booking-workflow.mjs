@@ -33,10 +33,9 @@ const cleanInputs=data=>{
   fail('Check the customer, phone and service details.');
  if(!Number.isSafeInteger(v.start_at)||!Number.isSafeInteger(v.end_at)||v.start_at<=0||
   v.end_at<=v.start_at||v.end_at-v.start_at>86400000)fail('Enter a valid appointment start and end time (maximum 24 hours).');
- if(v.year||v.make||v.model||v.plate){
-  if(!/^\d{4}$/.test(v.year)||+v.year<1900||+v.year>new Date().getFullYear()+2||
-     !v.make||!v.model||v.make.length>100||v.model.length>100)fail('To save a vehicle, enter year, make and model. Plate is optional.');
- }
+ // Vehicle information is optional and may be collected gradually.
+ if(v.year&&(!/^\d{4}$/.test(v.year)||+v.year<1900||+v.year>new Date().getFullYear()+2))
+  fail('Check the vehicle year, or leave it blank.');
  return v;
 };
 const chooseCustomer=(db,v,explicitId)=>{
@@ -55,7 +54,7 @@ const chooseCustomer=(db,v,explicitId)=>{
  return matched[0]||null;
 };
 const vehicleFor=(db,customerId,v,now)=>{
- if(!v.year)return null;
+ if(!v.year&&!v.make&&!v.model&&!v.plate)return null;
  const existing=db.prepare('SELECT * FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) AND lower(plate)=lower(?) LIMIT 1').get(customerId,v.year,v.make,v.model,v.plate);
  if(existing)return existing.id;
  const id=randomUUID();
@@ -146,7 +145,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   const staff=staffFor(db,v.staff_id);
   const leadId=modifying?prior.lead_id:string(data.lead_id,100);
   const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
-  if(leadId&&(!lead||lead.archived_at||lead.status==='incomplete'))fail('This service request cannot be booked until it is complete and active.',409);
+  if(!modifying&&leadId&&(!lead||lead.archived_at))fail('This service request must be active before booking.',409);
   const current=modifying?db.prepare('SELECT * FROM customers WHERE id=?').get(prior.customer_id):null;
   if(modifying&&(!current||current.deleted_at||current.archived_at))fail('The customer profile must be active.',409);
   const existing=modifying?current:chooseCustomer(db,v,data.customer_id);
@@ -188,7 +187,8 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
     .run(bookingId,title,leadId||'',v.start_at,v.end_at,'job','confirmed',v.description);
    if(modifying){
-    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,status='scheduled',description=?,updated_at=? WHERE id=?")
+    // Editing the appointment must not reset a job already in progress.
+    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,description=?,updated_at=? WHERE id=?")
      .run(title,vehicleId,bookingId,v.description,now,jobId);
    }else{
     db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
