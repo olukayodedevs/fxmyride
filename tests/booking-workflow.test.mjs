@@ -123,6 +123,10 @@ test('Unified workflow is mounted on the admin page, and source has no unverifie
  assert.match(app,/booking-workflow\.js/);
  assert.match(page,/booking-workflow\.js/);
  assert.match(ui,/data-fxw-action/);
+ // Menus render actions after the dialog opens; event delegation keeps them working.
+ assert.match(ui,/d\.addEventListener\('click',event=>/);
+ assert.match(ui,/data-fxw-check/);
+ assert.match(ui,/openFromCalendar/);
  assert.match(admin,/data-workflow-lead/);
  assert.match(admin,/data-job-id/);
  assert.match(admin,/data-workflow-customer/);
