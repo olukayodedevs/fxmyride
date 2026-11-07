@@ -33,7 +33,7 @@ Jobs > Manage opens the same shared job workspace. Primary actions are Modify bo
 
 Modify booking opens the original booking form, prefilled with saved data; saving updates the existing job and calendar booking rather than duplicating it. Scheduled times and dispatch constraints are checked. Completed or cancelled work must be reopened according to the existing rules.
 
-Assign technician sets, changes or removes a technician and checks appointment overlap, travel buffer, availability and hours. Change job status uses existing completion-checklist and accounting safeguards.
+Assign technician sets, changes or removes a technician and checks appointment overlap, travel buffer, availability and hours. Job checklist can be reviewed and updated in the same workspace. Change job status uses existing completion-checklist and accounting safeguards; Cancel booking requires confirmation and retains financial history.
 
 ### Calendar
 
@@ -47,7 +47,7 @@ Customer options include job/booking history, invoice history with PDF links, ne
 
 ### Invoices & payments
 
-From a job, Invoices & payments lists invoice numbers, status, totals and balances and links straight to PDF view/download. Authorized staff can create a manually reviewed invoice, prepare an email draft (PDF attached by staff), or record confirmed cash/e-transfer/card/cheque/other payments. Email drafts are NOT sent automatically. Square handoff is not proof of a completed transaction and must be verified before recording payment.
+From a job, Invoices & payments lists invoice numbers, status, totals and balances and links straight to PDF view/download. Authorized staff can create a manually reviewed invoice, prepare an email draft (PDF attached by staff), or record confirmed cash/e-transfer/card/cheque/other payments. Email drafts are NOT sent automatically. When separately configured, a compatible technician phone can open the Square POS app from the invoice; this is a handoff, not automatic payment verification. Square handoff is not proof of a completed transaction and must be verified before recording payment.
 
 ## Permission and safety requirements
 
