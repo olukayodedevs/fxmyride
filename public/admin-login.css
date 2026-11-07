@@ -1,0 +1,48 @@
+/* FxMyRide private sign-in — dedicated, responsive visual surface. */
+.fx-login-scene{padding-block:clamp(24px,5vw,74px);max-width:1180px}
+.fx-login-layout{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);background:#fff;border:1px solid #e4e7ec;border-radius:26px;overflow:hidden;box-shadow:0 26px 70px #141e3020;min-height:620px}
+.fx-login-story{position:relative;isolation:isolate;background:radial-gradient(circle at 104% -1%,#9f384a 0,transparent 42%),radial-gradient(circle at 0% 100%,#2b4162 0,transparent 46%),linear-gradient(155deg,#121b2b,#1b293c 65%,#21293c);color:#fff;padding:clamp(29px,4vw,54px);display:flex;flex-direction:column;justify-content:space-between;gap:70px;overflow:hidden}
+.fx-login-story:after{content:"";position:absolute;z-index:-1;width:460px;height:460px;border:1px solid #ffffff20;border-radius:50%;bottom:-220px;right:-210px;box-shadow:0 0 0 52px #ffffff07,0 0 0 116px #ffffff05;pointer-events:none}
+.fx-login-brand{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}.fx-login-brand img{width:174px;max-height:70px;object-fit:contain;object-position:left center}
+.fx-login-brand span{border:1px solid #ffffff30;border-radius:100px;padding:9px 11px;font-size:10px;font-weight:750;letter-spacing:.13em;color:#d4dce7}
+.fx-login-overline{font-size:11px!important;color:#f1a0a9!important;letter-spacing:.2em;font-weight:850;margin-bottom:17px!important}
+.fx-login-story h1{font-size:clamp(40px,4.3vw,62px);line-height:1.11;letter-spacing:-.055em;color:#fff;margin:0 0 26px;font-weight:850}
+.fx-login-story h1 em{font-style:normal;color:#ff8490}
+.fx-login-story-copy>p:last-child{max-width:400px;color:#d3dce7;font-size:15px;line-height:1.82;margin:0}
+.fx-login-story-foot{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;color:#bfcbd9}.fx-login-dot{width:8px;height:8px;border-radius:50%;background:#75d4a4;box-shadow:0 0 0 5px #75d4a419}
+.fx-login-form{padding:clamp(28px,4vw,62px);display:flex;flex-direction:column;justify-content:center;gap:17px;min-width:0}
+.fx-login-kicker{font-size:10px;font-weight:850;letter-spacing:.19em;color:#b72532}
+.fx-login-greeting h2{font-size:clamp(27px,3.1vw,38px);letter-spacing:-.04em;line-height:1.18;color:#1b2738;margin:12px 0 8px}
+.fx-login-greeting p{margin:0;color:#718093;font-size:14px;line-height:1.6}
+.fx-login-server-message:empty,.fx-login-error:empty{display:none}
+.fx-login-server-message{background:#fff5e8;color:#745322;padding:12px;border-radius:8px;font-size:13px;margin:0}
+.fx-login-field{display:block;min-width:0;font-size:13px;font-weight:750;color:#26354a;margin:2px 0 0}
+.fx-login-field>span:first-child{display:block;margin-bottom:9px}.fx-login-field small{font-size:11px;font-weight:500;color:#86919f}
+.fx-login-field input{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:52px;border-radius:12px;border:1px solid #d9e1eb;background:#fafbfd;color:#17263b;font:inherit;font-size:15px;font-weight:500;padding:13px 15px;transition:border-color .2s,box-shadow .2s}
+.fx-login-field input::placeholder{color:#9aa5b4}.fx-login-field input:focus-visible{border-color:#b72532;outline:3px solid #b725321d;background:#fff}
+.fx-login-password-wrap{display:block;position:relative}.fx-login-password-wrap input{padding-right:80px}
+.fx-login-show-password{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;border-radius:8px;background:transparent;color:#54657a;padding:10px 11px;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.fx-login-show-password:hover,.fx-login-show-password:focus-visible{background:#e9edf4;color:#1d2a3c}
+.fx-login-remember{display:flex;gap:10px;align-items:center;font-size:13px;color:#26354a;font-weight:650;cursor:pointer;margin-top:3px}
+.fx-login-remember input{width:17px;height:17px;min-width:17px;accent-color:#b72532}
+.fx-login-remember-help{font-size:11px;color:#8190a3;line-height:1.6;margin:-12px 0 4px 27px}
+.fx-login-form .fx-login-submit{width:100%;display:flex;align-items:center;justify-content:center;gap:14px;min-height:55px;border-radius:12px;background:#b72532;border-color:#b72532;color:#fff;font-size:14px;font-weight:800;box-shadow:0 12px 25px #b725322b;margin-top:5px}
+.fx-login-form .fx-login-submit:hover{background:#991b27;border-color:#991b27;transform:translateY(-1px)}
+.fx-login-error{border-radius:9px;padding:9px 12px;background:#fff0f0;color:#a51c2d;font-weight:650;font-size:13px;margin:0}
+.fx-login-support{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;border-top:1px solid #e5e9f0;padding-top:23px;margin-top:10px;font-size:11px;color:#8490a2}
+.fx-login-support a{color:#a81e31;text-decoration:underline;font-weight:750}
+.admin-app .admin-logout-icon{width:48px;min-width:48px;height:46px;min-height:46px;display:inline-grid;place-items:center;padding:0;border:1px solid #d9e0e8;border-radius:12px;background:#fff;color:#233044;box-shadow:0 1px 2px #0f172a0a}
+.admin-app .admin-logout-icon:hover,.admin-app .admin-logout-icon:focus-visible{background:#fff1f2;border-color:#b72532;color:#b72532}
+.admin-app .admin-logout-icon svg{display:block;flex:none}
+.fx3-session-row .fx-session-top{display:flex;align-items:center;gap:12px;min-width:0}
+.fx3-session-row .fx-session-device-icon{width:44px;height:44px;display:grid;place-items:center;flex:0 0 44px;border-radius:12px;background:#edf3f9;color:#263b56}
+.fx3-session-row .fx-session-device-icon svg{width:24px;height:24px}
+.fx3-session-row .fx-session-device-name{display:block;font-size:14px;font-weight:800;color:#1e2b3f}
+.fx3-session-row .fx-session-location{display:block;font-size:12px;color:#67778b;margin-top:3px}
+.fx3-session-row .fx-session-timing{display:block;font-size:11px;color:#8490a0;line-height:1.65;margin:10px 0}
+.fx3-account-email-form label{display:block;font-size:12px;font-weight:750;color:#314057;margin-top:16px}
+.fx3-account-email-form input{display:block;width:100%;max-width:490px;border:1px solid #d7e0e9;border-radius:10px;padding:12px;margin-top:6px;background:#fff;color:#172235;font:inherit}
+.fx3-account-email-form .btn{margin-top:15px}
+@media(max-width:850px){.fx-login-layout{grid-template-columns:1fr;min-height:0}.fx-login-story{min-height:200px;gap:28px;padding:30px}.fx-login-story h1{font-size:36px;margin-bottom:10px}.fx-login-story-copy>p:last-child{font-size:13px;line-height:1.5}.fx-login-story-foot{display:none}.fx-login-form{padding:30px 24px;gap:15px}}
+@media(max-width:520px){.fx-login-scene{padding-block:16px}.fx-login-layout{border-radius:17px}.fx-login-story{min-height:0;padding:24px 22px;gap:14px}.fx-login-brand img{max-width:120px;max-height:45px}.fx-login-brand span{font-size:8px;padding:7px 9px}.fx-login-overline{font-size:9px!important;margin:8px 0!important}.fx-login-story h1{font-size:30px}.fx-login-story-copy>p:last-child{display:none}.fx-login-form{padding:28px 21px}.fx-login-greeting h2{font-size:27px}.admin-app .admin-logout-icon{width:44px;min-width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.fx-login-form .fx-login-submit:hover{transform:none}}
