@@ -74,7 +74,7 @@ const invoiceSummary=(db,jobId)=>{
  const invoices=db.prepare('SELECT id,status,total_cents,currency,created_at FROM invoices WHERE work_order_id=? ORDER BY created_at DESC').all(jobId);
  return invoices.map(inv=>{
   const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS paid FROM payment_records WHERE invoice_id=? AND status='received'").get(inv.id).paid;
-  return {...inv,paid_cents:paid,balance_cents:Math.max(0,inv.total_cents-paid)};
+  return {...inv,work_order_id:jobId,paid_cents:paid,balance_cents:Math.max(0,inv.total_cents-paid)};
  });
 };
 const getJob=(db,id,user)=>{
@@ -126,6 +126,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    can_book:!scoped(user)&&can(user,'leads.edit')&&can(user,'bookings.manage'),
    can_assign:!scoped(user)&&can(user,'dispatch.manage'),
    can_change_status:can(user,'leads.edit'),
+   can_delete:!!user.is_owner,
    can_finance:can(user,'finance.view'),
    can_manage_finance:!scoped(user)&&can(user,'finance.manage')
   };
@@ -158,8 +159,10 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   if(modifying&&existing.id!==prior.customer_id)fail('A job cannot be moved to another customer.',409);
   // Availability and travel-buffer checks happen before any record is written.
   const previousBooking=modifying&&prior.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(prior.booking_id):null;
+  const editingStaff=can(user,'dispatch.manage')&&Object.hasOwn(data,'staff_id');
+  const currentStaff=modifying?db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(prior.id).map(s=>s.user_id):[];
   assertScheduleAllowed(db,{workOrderId:prior?.id||'',bookingId:previousBooking?.id||'',start:v.start_at,end:v.end_at,
-   staffIds:staff?[staff.id]:modifying?db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(prior.id).map(s=>s.user_id):[]});
+   staffIds:editingStaff?(staff?[staff.id]:[]):currentStaff});
   const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),bookingId=previousBooking?.id||randomUUID();
   const title=(v.service+' — '+v.name).slice(0,150);
   db.exec('BEGIN IMMEDIATE');
@@ -183,9 +186,9 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
      .run(jobId,customerId,vehicleId,leadId||'',bookingId,title,'scheduled',v.description,now,now);
    }
-   if(staff){
+   if(editingStaff){
     db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(jobId);
-    db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),jobId,staff.id,now);
+    if(staff)db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),jobId,staff.id,now);
    }
    if(leadId)db.prepare("UPDATE leads SET status='booked' WHERE id=?").run(leadId);
    auditWrite(db,user,modifying?'workflow.booking.modified':'workflow.booking.created',jobId);
