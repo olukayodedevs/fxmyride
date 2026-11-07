@@ -42,3 +42,57 @@
 .admin-app .fx-notification-error{color:#9c202a}
 .admin-app .fx-notification-footer{display:block;text-align:center;padding:13px;color:#a52230;font-size:.82rem;font-weight:700;text-decoration:none}
 @media(max-width:520px){.admin-app .fx-notification-menu{right:-80px}.admin-app .fx-notification-toggle{width:42px;height:42px}}
+
+
+/* Notification preferences — quick two-choice settings, saved per user. */
+.admin-app .fx-notify-preferences{margin:20px 0 16px;padding:18px;background:#f8fafc;border:1px solid #dce4ec;border-radius:14px}
+.admin-app .fx-notify-preferences h4,.admin-app .fx-notify-history h4{font-size:1.04rem;color:#1e2d40;margin:0 0 8px}
+.admin-app .fx-notify-preferences-form{display:grid;gap:9px}
+.admin-app .fx-notify-choice{display:flex;align-items:center;gap:13px;border:1px solid #dce4ec;border-radius:11px;background:#fff;padding:13px 14px;cursor:pointer;min-height:66px;box-sizing:border-box}
+.admin-app .fx-notify-choice:focus-within{outline:2px solid #b72532;outline-offset:2px}
+.admin-app .fx-notify-choice input{width:20px;height:20px;flex:none;accent-color:#b72532;margin:0;cursor:pointer}
+.admin-app .fx-notify-choice-copy{display:grid;gap:4px;min-width:0}
+.admin-app .fx-notify-choice-copy strong{font-size:.88rem;color:#253449;line-height:1.35}
+.admin-app .fx-notify-choice-copy small{font-size:.78rem;color:#5f7082;line-height:1.4}
+.admin-app .fx-notify-preference-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:3px 0 8px}
+.admin-app .fx-notify-preference-actions .btn{min-height:42px}
+.admin-app .fx-notify-save-status{font-size:.82rem;color:#375167;margin:0;line-height:1.45;flex:1}
+.admin-app .fx-notify-preferences>.fx-notify-help{margin:8px 0 0}
+
+/* Compact, legible event history rather than raw database status strings. */
+.admin-app .fx-notify-history{padding-top:20px;border-top:1px solid #e1e7ee}
+.admin-app .fx-notify-history-intro{margin-bottom:12px}
+.admin-app .fx-notify-history-intro .fx-notify-help{margin:0 0 10px}
+.admin-app .fx-notify-history-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
+.admin-app .fx-notify-filter{border:1px solid #d2dce6;background:#fff;color:#34485c;border-radius:9px;padding:8px 14px;font-size:.82rem;font-weight:700;cursor:pointer;min-height:40px}
+.admin-app .fx-notify-filter[aria-pressed="true"]{background:#243346;color:#fff;border-color:#243346}
+.admin-app .fx-notify-filter:focus-visible,.admin-app .fx-notify-more:focus-visible,.admin-app .fx-notify-record-link:focus-visible{outline:3px solid #b72532;outline-offset:2px}
+.admin-app .fx-notify-history-list{padding:0;margin:0;list-style:none;display:grid;gap:10px}
+.admin-app .fx-notify-history li.fx-notify-history-card{padding:13px 14px;border:1px solid #dce4ec;border-radius:12px;background:#fff;color:#243346;font-size:.83rem;line-height:1.45}
+.admin-app .fx-notify-history-card-header{display:flex;gap:8px 14px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin:0 0 11px}
+.admin-app .fx-notify-history-card-title{display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0}
+.admin-app .fx-notify-history-card-title strong{font-weight:760;font-size:.89rem}
+.admin-app .fx-notify-kind{display:inline-block;border-radius:6px;background:#e9eef4;color:#304761;padding:3px 7px;font-size:.72rem;font-weight:780}
+.admin-app .fx-notify-kind.lead{background:#f7e9eb;color:#942b36}
+.admin-app .fx-notify-date{color:#66788a;font-size:.73rem;white-space:nowrap}
+.admin-app .fx-notify-delivery-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.admin-app .fx-notify-delivery{display:grid;gap:2px;padding:9px;border-radius:8px;background:#f5f7f9;border:1px solid #ecf0f3;min-width:0;overflow-wrap:anywhere}
+.admin-app .fx-notify-delivery-label{font-size:.69rem;color:#627486;font-weight:750}
+.admin-app .fx-notify-delivery strong{font-size:.76rem;font-weight:750;color:#3f5367}
+.admin-app .fx-notify-delivery.ok{background:#eef8f1;border-color:#d6e9dc}
+.admin-app .fx-notify-delivery.ok strong{color:#256340}
+.admin-app .fx-notify-delivery.error{background:#fff2f1;border-color:#f0dcdb}
+.admin-app .fx-notify-delivery.error strong{color:#8f2a30}
+.admin-app .fx-notify-record-link{display:inline-block;margin-top:10px;font-size:.79rem;font-weight:750;color:#ad2433;text-decoration:underline;text-underline-offset:3px}
+.admin-app .fx-notify-history-empty{color:#637588;font-size:.85rem;padding:18px;border:1px dashed #d9e1e9;border-radius:10px;text-align:center}
+.admin-app .fx-notify-more{border:1px solid #d4dee8;border-radius:9px;padding:9px 16px;margin:14px auto 0;display:block;min-height:40px;background:#fff;color:#334b63;font-size:.83rem;font-weight:750;cursor:pointer}
+.admin-app .fx-notify-more[hidden],.admin-app .fx-notify-history-empty[hidden]{display:none}
+@media(max-width:540px){
+ .admin-app .fx-notify-preferences{padding:14px}
+ .admin-app .fx-notify-history li.fx-notify-history-card{padding:12px}
+ .admin-app .fx-notify-history-card-header{display:grid}
+ .admin-app .fx-notify-delivery-list{gap:5px}
+ .admin-app .fx-notify-delivery{padding:7px 6px}
+ .admin-app .fx-notify-delivery strong{font-size:.71rem}
+ .admin-app .fx-notify-filter{flex:1}
+}
