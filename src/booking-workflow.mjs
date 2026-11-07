@@ -150,6 +150,14 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   const current=modifying?db.prepare('SELECT * FROM customers WHERE id=?').get(prior.customer_id):null;
   if(modifying&&(!current||current.deleted_at||current.archived_at))fail('The customer profile must be active.',409);
   const existing=modifying?current:chooseCustomer(db,v,data.customer_id);
+  // A modification or explicit returning-customer booking must not silently
+  // assign another customer's phone/email to the selected profile.
+  if(existing&&(modifying||data.customer_id)){
+   const other=db.prepare('SELECT id,phone,email FROM customers WHERE id!=? AND deleted_at IS NULL').all(existing.id);
+   if(other.some(row=>(normPhone(v.phone)&&normPhone(row.phone)===normPhone(v.phone))||
+       (v.email&&String(row.email||'').toLowerCase()===v.email)))
+    fail('Those contact details match a different customer. Open the correct profile before booking.',409);
+  }
   if(!modifying&&leadId){
    const linked=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(leadId);
    if(linked)fail('This request already has a job. Open that job to change its booking.',409);
