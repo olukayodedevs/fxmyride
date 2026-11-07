@@ -21,6 +21,6 @@ gh release view "$name" --repo "$BACKUP_REPO" --json assets --jq '.assets[].name
 gh release view "$name" --repo "$BACKUP_REPO" --json assets --jq '.assets[].name' | grep -Fx backup.age.sha256
 # Server gateway remembers exact backup folder for this SSH session? No: retrieve the last successful backup marker.
 backup_name="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@138.197.132.48 backup-name)"
-[[ "$backup_name" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z$ ]]
+[[ "$backup_name" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z(-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$ ]]
 echo "BACKUP_NAME=$backup_name" >> "$GITHUB_ENV"
 echo "Encrypted backup uploaded as release $name to $BACKUP_REPO"
