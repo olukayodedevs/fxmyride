@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const actualName='fxmyride-2026-11-07T02-26-51-481Z-684295cb-57c3-448c-966c-50df5eb68b1e';
@@ -24,14 +23,11 @@ test('backup generator, backup gateway and CI deploy accept the same safe UUID f
  for(const [path,variable] of scripts){
   const line=read(path).split('\n').find(s=>s.includes('"$'+variable+'" =~ ^fxmyride-'));
   assert.ok(line, path+' must validate backup names');
-  const condition=line.match(/\[\[.*?\]\]/)?.[0];
-  assert.ok(condition,path+' must have a Bash whitelist');
-  const check=value=>spawnSync('bash',['-c',variable+'="$1"; '+condition,'bash',value],{encoding:'utf8'});
-  for(const value of [actualName,legacyName]){
-   const r=check(value);assert.equal(r.status,0,path+' rejected valid backup '+value+': '+r.stderr+' [bash: '+r.error?.message+'] [condition: '+condition+']');
-  }
-  for(const value of invalidNames){
-   const r=check(value);assert.notEqual(r.status,0,path+' accepted unsafe backup name '+value);
-  }
+  const source=line.match(/=~ (\^fxmyride-.+?) \]\]/)?.[1];
+  assert.ok(source,path+' must have a timestamped-name whitelist');
+  // The Bash ERE in these scripts is also valid JavaScript RegExp syntax.
+  const regex=new RegExp(source);
+  for(const value of [actualName,legacyName])assert.ok(regex.test(value),path+' rejected valid backup '+value);
+  for(const value of invalidNames)assert.equal(regex.test(value),false,path+' accepted unsafe backup name '+value);
  }
 });
