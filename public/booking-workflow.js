@@ -134,20 +134,26 @@
    };
   }catch(error){if(dialog)showError(error);else alert(error.message);}
  }
- async function openJob(jobId,success=''){
+ async function openJob(jobId,success='',initialPanel='overview'){
   try{
    const [data,opts]=await Promise.all([api('booking-workflow?job_id='+id(jobId)),api('booking-workflow?mode=options')]);
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
    const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
    const actions=[
-    ['Modify booking','edit'],['Assign technician','assign'],['View / create invoice','billing'],
-    ['Change job status','status'],['Customer history','customer'],['Job details','overview']
+    ...(opts.can_book?[['Modify booking','edit']]:[]),
+    ...(opts.can_assign?[['Assign technician','assign']]:[]),
+    ...(data.financial_access?[['View invoices and payments','billing']]:[]),
+    ...(opts.can_change_status?[['Change job status','status']]:[]),
+    ['Customer history','customer'],['Job details','overview']
    ];
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
     overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
-    '<div class="fxw-controls">'+btn('Modify booking','edit')+btn('Invoices & payments','billing','secondary')+btn('Technician','assign','secondary')+'</div>'+
+    '<div class="fxw-controls">'+(opts.can_book?btn('Modify booking','edit'):'')+
+    (data.financial_access?btn('Invoices & payments','billing','secondary'):'')+
+    (opts.can_assign?btn('Technician','assign','secondary'):'')+
+    (!opts.can_book&&opts.can_change_status?btn('Update progress','status','secondary'):'')+'</div>'+
     menu(actions.map(([label,action])=>act(label,action)))+'</div>';
    const d=show(j.title||'Job','Manage this job from Jobs, Calendar or Customer. Everything stays connected.',
     header+'<section id="fxw-job-panel"></section>');
@@ -201,8 +207,7 @@
       const quantity=Number(formValue(fd,'quantity')),unit_cents=Math.round(Number(formValue(fd,'price'))*100),tax_rate=Number(formValue(fd,'tax'))/100;
       if(!Number.isSafeInteger(unit_cents)||unit_cents<0||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(tax_rate))throw Error('Check the invoice quantity and price.');
       const result=await api('finance',{action:'invoice_direct',work_order_id:j.id,lines:[{description:formValue(fd,'description'),quantity,unit_cents}],tax_rate});
-      await openJob(j.id,'Invoice created. It has not been emailed or charged.');
-      state?.view==='job'&&state?.data?.invoices&&void 0;
+      await openJob(j.id,'Invoice created. It has not been emailed or charged.','billing');
      });};
      d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"]').forEach(button=>{
       button.onclick=()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
@@ -224,7 +229,7 @@
          const amt=Math.round(Number(formValue(fd,'amount'))*100);
          if(!Number.isSafeInteger(amt)||amt<=0||amt>i.balance_cents)throw Error('Check the received amount.');
          await api('finance',{action:'payment',invoice_id:i.id,amount_cents:amt,provider:formValue(fd,'provider'),provider_reference:formValue(fd,'provider_reference')});
-         await openJob(j.id,'Payment recorded.');
+         await openJob(j.id,'Payment recorded.','billing');
         });};
        }
       };
@@ -238,7 +243,7 @@
     if(/^(email|payment):/.test(button.dataset.fxwAction))return;
     button.onclick=()=>void pick(button.dataset.fxwAction);
    });
-   await pick('overview');
+   await pick(initialPanel);
    if(success)note(success);
   }catch(error){if(dialog)showError(error);else alert(error.message);}
  }
@@ -254,9 +259,11 @@
    const body='<div class="fxw-facts">'+overviewLink(c.name,'Customer')+overviewLink(c.phone,'Phone')+overviewLink(c.email,'Email')+overviewLink(c.address,'Address')+'</div>'+
     '<div class="fxw-controls">'+(opts.can_book?btn('Book another job','book'):'')+
     btn('Open full profile','full','secondary')+menu([
-     act('View booking history','history'),act('View invoices','invoices'),
-     act('Edit customer information','full'),act('Archive customer','archive'),
-     act('Move customer to Trash','trash')])+'</div>'+
+     act('View booking history','history'),
+     ...(data.financial_access?[act('View invoices','invoices')]:[]),
+     act('Edit customer information','full'),
+     ...(opts.can_book?[act('Archive customer','archive')]:[]),
+     ...(opts.can_delete?[act('Move customer to Trash','trash')]:[])])+'</div>'+
     '<section id="fxw-customer-panel"><h3>Jobs & booking history</h3>'+(jobs||'<p>No jobs booked yet.</p>')+
     (data.financial_access?'<h3>Invoices</h3>'+(docs||'<p>No invoices yet.</p>'):'')+'</section>';
    const d=show(c.name||'Customer','One place for this customer’s bookings, jobs and invoices.',body);
