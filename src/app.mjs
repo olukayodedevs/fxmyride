@@ -37,7 +37,16 @@ if(/^\/uploads\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(route)&&req.method==='GET')
 if(req.method==='GET'&&/^\/(review|staff-invitation)\/[a-f0-9]{64}$/.test(route))return send(res,200,actionPage(route.startsWith('/review/')?'review':'invitation'),'text/html',{'Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow'});
 if(route==='/robots.txt'&&req.method==='GET')return send(res,200,`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${config.url}/sitemap.xml\n`,'text/plain');
 if(route==='/sitemap.xml'&&req.method==='GET'){const posts=db.prepare('SELECT * FROM posts').all().filter(p=>publicPost(p));return send(res,200,'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+publicPaths.map(p=>`<url><loc>${esc(config.url+p)}</loc></url>`).join('')+posts.map(p=>`<url><loc>${esc(config.url+'/blog/'+p.slug)}</loc><lastmod>${new Date(p.updated_at).toISOString()}</lastmod></url>`).join('')+'</urlset>','application/xml');}
-if(route==='/api/login'&&req.method==='POST'){if(!config.passwordHash||!config.sessionSecret)return send(res,503,{error:'Run npm run setup first, then restart.'});const d=await readJson(req),username=String(d.username||'owner').toLowerCase();if(!rateLimit(db,'login-ip:'+digest(ip),12,900)||!rateLimit(db,'login-user:'+digest(username),8,900))return send(res,429,{error:'Too many attempts. Wait 15 minutes.'});const u=db.prepare('SELECT * FROM users WHERE username=? AND active=1').get(username);if(!u||!verifyPassword(d.password,u.password_hash)||!verifySecondFactor(db,u,d.code))return send(res,401,{error:'Check your username, password and authenticator code.'});const token=createSession(db,config.sessionSecret,u.id);return send(res,200,{ok:true},'application/json',{'Set-Cookie':cookie(token)});}
+if(route==='/api/login'&&req.method==='POST'){
+ if(!config.passwordHash||!config.sessionSecret)return send(res,503,{error:'Run npm run setup first, then restart.'});
+ const d=await readJson(req),identifier=String(d.username||'').trim().toLowerCase();
+ if(identifier.length>254)return send(res,401,{error:'Check your username or email and password.'});
+ if(!rateLimit(db,'login-ip:'+digest(ip),12,900)||!rateLimit(db,'login-user:'+digest(identifier),8,900))return send(res,429,{error:'Too many attempts. Wait 15 minutes.'});
+ const u=db.prepare("SELECT * FROM users WHERE active=1 AND (username=? OR (email!='' AND lower(email)=?)) LIMIT 1").get(identifier,identifier);
+ if(!u||!verifyPassword(d.password,u.password_hash)||!verifySecondFactor(db,u,d.code))return send(res,401,{error:'Check your username or email, password and authenticator code.'});
+ const token=createSession(db,config.sessionSecret,u.id,{userAgent:req.headers['user-agent'],ip});
+ return send(res,200,{ok:true},'application/json',{'Set-Cookie':cookie(token)});
+}
 if(route==='/api/staff-invitations/accept'&&req.method==='POST'){
  if(!rateLimit(db,'invite:'+digest(ip),8,900))return send(res,429,{error:'Too many attempts. Try again later.'});
  return send(res,200,acceptStaffInvitation(db,await readJson(req)));
