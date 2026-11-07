@@ -1,0 +1,309 @@
+/* FxMyRide unified workflow — one booking, one job workspace, one customer history.
+ * Uses only same-origin authenticated endpoints; no automatic email or payments.
+ */
+(()=>{
+ 'use strict';
+ const root=document.querySelector('#admin-panel');if(!root)return;
+ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const id=value=>encodeURIComponent(String(value||''));
+ const money=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(cents||0)/100);
+ const fmt=value=>value?new Date(value).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'}):'Not scheduled';
+ const local=value=>{if(!value)return '';const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+ const openUrl=(url)=>window.open(url,'_blank','noopener');
+ const escapeAttr=esc;
+ const api=async(path,data)=>{
+  const r=await fetch('/api/admin/'+path,{method:data?'POST':'GET',credentials:'same-origin',
+   headers:{'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+  const v=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(v.error||'Unable to complete this action.');
+  return v;
+ };
+ let dialog=null,dirty=false,busy=false,previousFocus=null;
+ const note=(message,error=false)=>{
+  const el=dialog?.querySelector('.fxw-message');
+  if(el){el.textContent=message;el.dataset.error=String(error);el.hidden=!message;}
+ };
+ const template=(heading,subtitle,body)=>'<div class="fxw-shell"><header class="fxw-header"><div><p class="fxw-eyebrow">FXMYRIDE / OPERATIONS</p><h2 id="fxw-title">'+esc(heading)+'</h2><p>'+esc(subtitle)+'</p></div><button type="button" class="fxw-close" data-fxw-close aria-label="Close">×</button></header><div class="fxw-message" role="status" aria-live="polite" hidden></div><div class="fxw-body">'+body+'</div></div>';
+ const show=(heading,subtitle,body)=>{
+  if(dialog?.open)dialog.close();
+  previousFocus=document.activeElement;dirty=false;busy=false;
+  dialog=document.createElement('dialog');dialog.className='fxw-dialog';dialog.setAttribute('aria-labelledby','fxw-title');
+  dialog.innerHTML=template(heading,subtitle,body);
+  document.body.append(dialog);
+  const target=dialog;
+  target.querySelector('[data-fxw-close]').onclick=()=>close();
+  target.addEventListener('cancel',event=>{event.preventDefault();close();});
+  target.addEventListener('input',event=>{if(event.target.closest('form'))dirty=true;});
+  target.addEventListener('close',()=>{target.remove();if(dialog===target)dialog=null;previousFocus?.focus?.({preventScroll:true});},{once:true});
+  target.showModal();
+  return target;
+ };
+ const close=()=>{
+  if(busy)return;
+  if(dirty&&!confirm('Discard unsaved changes?'))return;
+  dirty=false;dialog?.close();
+ };
+ const showError=error=>note(error?.message||'Something went wrong.',true);
+ const submit=async(form,callback)=>{
+  if(busy||!form.reportValidity())return;
+  busy=true;note('Saving…');
+  const buttons=[...form.querySelectorAll('[type=submit]')];buttons.forEach(b=>b.disabled=true);
+  try{await callback(new FormData(form));dirty=false;}
+  catch(e){showError(e);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+ };
+ const formValue=(fd,k)=>String(fd.get(k)||'').trim();
+ const formatPhone=record=>[record?.phone,record?.email].filter(Boolean).map(esc).join(' · ');
+ const menu=(items)=>'<details class="fxw-menu"><summary>••• Options</summary><div class="fxw-menu-items">'+items.join('')+'</div></details>';
+ const act=(title,action,extra='')=>'<button type="button" class="fxw-action" data-fxw-action="'+esc(action)+'" '+extra+'>'+esc(title)+'</button>';
+ const btn=(title,action,cls='')=>'<button type="button" class="fxw-btn '+cls+'" data-fxw-action="'+esc(action)+'">'+esc(title)+'</button>';
+ const badge=status=>'<span class="fxw-badge">'+esc(String(status||'draft').replaceAll('_',' '))+'</span>';
+ const choices=(values,selected)=>values.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(selected||'')?' selected':'')+'>'+esc(label)+'</option>').join('');
+ const text=(name,label,value='',attrs='')=>'<label class="fxw-field"><span>'+esc(label)+'</span><input name="'+esc(name)+'" value="'+escapeAttr(value)+'" '+attrs+'></label>';
+ const number=(name,label,value='',attrs='')=>text(name,label,value,'type="number" '+attrs);
+ const formButtons=title=>'<footer class="fxw-form-footer"><button type="button" class="fxw-btn secondary" data-fxw-action="back">Back</button><button type="submit" class="fxw-btn">'+esc(title)+'</button></footer>';
+ const overviewLink=(value,label)=>'<span class="fxw-fact"><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong></span>';
+ let state=null;
+ async function book({leadId='',customerId='',jobId=''}={}){
+  try{
+   const [settings,existing,known]=await Promise.all([
+    api('booking-workflow?'+(leadId?'lead_id='+id(leadId):'mode=options')),
+    jobId?api('booking-workflow?job_id='+id(jobId)):Promise.resolve(null),
+    customerId?api('booking-workflow?customer_id='+id(customerId)):Promise.resolve(null)
+   ]);
+   if(!settings.can_book)throw Error('You need both customer editing and booking permissions.');
+   const lead=settings.lead,details=(()=>{try{return JSON.parse(lead?.details||'{}');}catch{return {};}})();
+   const c=existing?.customer||known?.customer||{};
+   const v=existing?.vehicle||{};
+   const job=existing?.job;
+   const booking=existing?.booking;
+   const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
+    service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
+    address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
+    year:v.year||details['vehicle-year']||'',make:v.make||details['vehicle-make']||'',model:v.model||details['vehicle-model']||'',
+    plate:v.plate||details.plate||'',description:job?.description||details.notes||'',
+    start_at:local(booking?.start_at),end_at:local(booking?.end_at),staff_id:existing?.staff?.[0]?.user_id||''};
+   state={view:'booking',jobId,customerId:customerId||job?.customer_id||'',leadId:leadId||job?.lead_id||'',
+    settings,origin:jobId?'job':customerId?'customer':'new'};
+   const subtitle=jobId?'Edit the original booking. Customer, job and calendar stay linked.':
+    leadId?'Convert this enquiry into a booked job. The original lead is preserved.':
+    customerId?'Book another service for this customer.':'Book a phone enquiry or walk-in in one step.';
+   const member=settings.staff.map(u=>[u.id,u.name]);
+   const body='<form id="fxw-book-form" class="fxw-form">'+
+     (leadId?'<div class="fxw-info">Booking from an existing service request. Nothing becomes a customer until you save this booking.</div>':'')+
+     '<h3>1. Customer & contact</h3><div class="fxw-grid">'+
+     text('name','Full name',value.name,'required maxlength="120" autocomplete="name"')+
+     text('phone','Phone number',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
+     text('email','Email (optional)',value.email,'type="email" maxlength="180" autocomplete="email"')+
+     '</div><h3>2. Service & appointment</h3><div class="fxw-grid">'+
+     text('service','Service / job title',value.service,'required maxlength="140" placeholder="e.g. Tire change"')+
+     text('start_at','Start date & time',value.start_at,'type="datetime-local" required')+
+     text('end_at','End date & time',value.end_at,'type="datetime-local" required')+
+     (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
+     '</div><label class="fxw-field"><span>Job notes (optional)</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label>'+
+     '<details class="fxw-optional"><summary>Optional address & vehicle details</summary><p>Only complete what you already know. Plate number is optional.</p><div class="fxw-grid">'+
+     text('address','Service address',value.address,'maxlength="250" autocomplete="street-address"')+
+     text('city','City / town',value.city,'maxlength="100"')+
+     text('postal_code','Postal code',value.postal_code,'maxlength="20"')+
+     text('year','Vehicle year',value.year,'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 2020"')+
+     text('make','Vehicle make',value.make,'maxlength="100"')+
+     text('model','Vehicle model',value.model,'maxlength="100"')+
+     text('plate','Plate number',value.plate,'maxlength="30"')+'</div></details>'+
+     '<div class="fxw-info">One save creates or updates the customer, job and calendar booking together. It does not send emails, charge payments or create an invoice.</div>'+
+     formButtons(jobId?'Save booking changes':'Book job')+'</form>';
+   const d=show(jobId?'Modify booking':'Book job',subtitle,body);
+   if(!settings.can_assign)d.querySelector('form').insertAdjacentHTML('beforeend','');
+   d.querySelector('[name="start_at"]').addEventListener('change',()=>{
+    const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
+    if(start.value&&!end.value){const t=new Date(start.value).getTime();if(Number.isFinite(t))end.value=local(t+3600000);}
+   });
+   d.querySelector('[data-fxw-action="back"]').onclick=()=>jobId?void openJob(jobId):customerId?void openCustomer(customerId):close();
+   d.querySelector('#fxw-book-form').onsubmit=event=>{
+    event.preventDefault();
+    void submit(event.currentTarget,async fd=>{
+     const payload={action:jobId?'modify':'book',job_id:jobId||undefined,lead_id:state.leadId||undefined,
+      customer_id:jobId?undefined:customerId||undefined,
+      name:formValue(fd,'name'),phone:formValue(fd,'phone'),email:formValue(fd,'email'),
+      service:formValue(fd,'service'),description:formValue(fd,'description'),
+      address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
+      year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
+      staff_id:formValue(fd,'staff_id'),
+      start_at:new Date(formValue(fd,'start_at')).getTime(),end_at:new Date(formValue(fd,'end_at')).getTime()};
+     const result=await api('booking-workflow',payload);
+     await openJob(result.job_id,jobId?'Booking updated.':'Booking confirmed. Customer, job and calendar were linked.');
+    });
+   };
+  }catch(error){if(dialog)showError(error);else alert(error.message);}
+ }
+ async function openJob(jobId,success=''){
+  try{
+   const [data,opts]=await Promise.all([api('booking-workflow?job_id='+id(jobId)),api('booking-workflow?mode=options')]);
+   state={view:'job',jobId,data,opts};
+   const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
+   const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
+   const actions=[
+    ['Modify booking','edit'],['Assign technician','assign'],['View / create invoice','billing'],
+    ['Change job status','status'],['Customer history','customer'],['Job details','overview']
+   ];
+   const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
+    overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
+    overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
+    '<div class="fxw-controls">'+btn('Modify booking','edit')+btn('Invoices & payments','billing','secondary')+btn('Technician','assign','secondary')+'</div>'+
+    menu(actions.map(([label,action])=>act(label,action)))+'</div>';
+   const d=show(j.title||'Job','Manage this job from Jobs, Calendar or Customer. Everything stays connected.',
+    header+'<section id="fxw-job-panel"></section>');
+   const pick=async action=>{
+    if(action==='edit')return book({jobId});
+    if(action==='customer')return openCustomer(j.customer_id);
+    if(action==='overview'){
+     panel('<div class="fxw-facts">'+overviewLink(j.status,'Status')+overviewLink(c.phone,'Phone')+
+      overviewLink(c.address||'Not provided','Address')+overviewLink(data.vehicle?[data.vehicle.year,data.vehicle.make,data.vehicle.model,data.vehicle.plate].filter(Boolean).join(' '):'Not provided','Vehicle')+'</div>'+
+      '<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
+      billing+'<div class="fxw-controls">'+btn('Change status','status','secondary')+btn('Customer profile','customer','secondary')+'</div>');
+    }else if(action==='assign'){
+     if(!opts.can_assign)return panel('<p>You do not have permission to assign technicians.</p>');
+     const selected=staff[0]?.user_id||'';
+     panel('<h3>Assign technician</h3><p>Choose one technician or leave unassigned. The system checks their schedule and travel buffer.</p>'+
+      '<form id="fxw-assign" class="fxw-form"><label class="fxw-field"><span>Assigned technician</span><select name="staff_id">'+
+      choices([['','Unassigned'],...opts.staff.map(x=>[x.id,x.name])],selected)+'</select></label>'+
+      '<button class="fxw-btn" type="submit">Save technician</button></form>');
+     d.querySelector('#fxw-assign').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('booking-workflow',{action:'assign',job_id:j.id,staff_id:formValue(fd,'staff_id')});await openJob(j.id,'Technician updated.');
+     });};
+    }else if(action==='status'){
+     panel('<h3>Job progress</h3><p>Keep the status connected to the calendar. Completing or cancelling may require additional business checks.</p>'+
+      '<form id="fxw-status" class="fxw-form"><label class="fxw-field"><span>Status</span><select name="status">'+
+      choices(['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].map(x=>[x,x.replaceAll('_',' ')]),j.status)+
+      '</select></label><label class="fxw-field"><span>Service notes (optional)</span><textarea rows="3" name="notes" maxlength="5000"></textarea></label>'+
+      '<button type="submit" class="fxw-btn">Update status</button></form>');
+     d.querySelector('#fxw-status').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('crm',{action:'job_progress',id:j.id,status:formValue(fd,'status'),notes:formValue(fd,'notes')});
+      await openJob(j.id,'Job status updated.');
+     });};
+    }else if(action==='billing'){
+     if(!data.financial_access)return panel('<p>Billing access is restricted for this role.</p>');
+     const rows=invoices.map(i=>'<article class="fxw-invoice"><div><strong>Invoice #'+esc(i.id.slice(0,8).toUpperCase())+'</strong>'+
+      '<p>'+badge(i.status)+' · Total '+money(i.total_cents)+' · Remaining '+money(i.balance_cents)+'</p></div>'+
+      '<div class="fxw-controls"><a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a>'+
+      '<a class="fxw-btn secondary" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1&download=1">Download</a>'+
+      btn('Prepare email','email:'+i.id,'secondary')+
+      (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary'):'')+'</div></article>').join('');
+     panel('<h3>Invoices & payments</h3><p>Invoices and payments belong to this job. Payment is never assumed from a Square return or an email draft.</p>'+
+      (rows||'<p class="fxw-info">No invoices yet. Create one for this job below.</p>')+
+      (opts.can_manage_finance?'<details class="fxw-optional"><summary>Create an invoice</summary>'+
+       '<form id="fxw-invoice-form" class="fxw-form"><div class="fxw-grid">'+
+       text('description','Service or item',j.title,'required maxlength="300"')+
+       number('quantity','Quantity','1','required min="1" max="1000" step="1"')+
+       number('price','Unit price (CAD)','','required min="0" max="1000000" step="0.01"')+
+       number('tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+
+       '</div><p>Review the charges and tax before issuing. Creating this invoice will not send it automatically.</p>'+
+       '<button type="submit" class="fxw-btn">Create invoice</button></form></details>':''));
+     if(d.querySelector('#fxw-invoice-form'))d.querySelector('#fxw-invoice-form').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      const quantity=Number(formValue(fd,'quantity')),unit_cents=Math.round(Number(formValue(fd,'price'))*100),tax_rate=Number(formValue(fd,'tax'))/100;
+      if(!Number.isSafeInteger(unit_cents)||unit_cents<0||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(tax_rate))throw Error('Check the invoice quantity and price.');
+      const result=await api('finance',{action:'invoice_direct',work_order_id:j.id,lines:[{description:formValue(fd,'description'),quantity,unit_cents}],tax_rate});
+      await openJob(j.id,'Invoice created. It has not been emailed or charged.');
+      state?.view==='job'&&state?.data?.invoices&&void 0;
+     });};
+     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"]').forEach(button=>{
+      button.onclick=()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
+       if(!i)return;
+       if(kind==='email'){
+        if(!c.email){note('Add an email address to this customer before preparing an invoice email.',true);return;}
+        const sub='FxMyRide invoice FX-'+i.id.slice(0,8).toUpperCase();
+        const body=['Hello '+c.name+',','','Your invoice total is '+money(i.total_cents)+'.',
+         'Please find the invoice attached.','','Thank you,','FxMyRide'].join('\n');
+        window.location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+        note('Email draft opened. Download and attach the PDF manually. Nothing was sent automatically.');
+       }else{
+        panel('<h3>Record a payment</h3><p>Only record a payment after confirming it was received. Remaining balance: '+money(i.balance_cents)+'</p>'+
+         '<form id="fxw-payment" class="fxw-form">'+number('amount','Amount received (CAD)',(i.balance_cents/100).toFixed(2),'required min="0.01" step="0.01" max="'+(i.balance_cents/100).toFixed(2)+'"')+
+         '<label class="fxw-field"><span>Payment method</span><select name="provider">'+choices(['cash','etransfer','card','cheque','other'].map(x=>[x,x]))+'</select></label>'+
+         text('provider_reference','Reference (optional)','','maxlength="150"')+
+         '<button type="submit" class="fxw-btn">Record verified payment</button></form>');
+        d.querySelector('#fxw-payment').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+         const amt=Math.round(Number(formValue(fd,'amount'))*100);
+         if(!Number.isSafeInteger(amt)||amt<=0||amt>i.balance_cents)throw Error('Check the received amount.');
+         await api('finance',{action:'payment',invoice_id:i.id,amount_cents:amt,provider:formValue(fd,'provider'),provider_reference:formValue(fd,'provider_reference')});
+         await openJob(j.id,'Payment recorded.');
+        });};
+       }
+      };
+     });
+    }else{
+     panel('<p>Choose an action to manage this job.</p>');
+    }
+   };
+   const panel=html=>{const node=d.querySelector('#fxw-job-panel');if(node)node.innerHTML=html;};
+   d.querySelectorAll('[data-fxw-action]').forEach(button=>{
+    if(/^(email|payment):/.test(button.dataset.fxwAction))return;
+    button.onclick=()=>void pick(button.dataset.fxwAction);
+   });
+   await pick('overview');
+   if(success)note(success);
+  }catch(error){if(dialog)showError(error);else alert(error.message);}
+ }
+ async function openCustomer(customerId){
+  try{
+   const [data,opts]=await Promise.all([api('booking-workflow?customer_id='+id(customerId)),api('booking-workflow?mode=options')]);
+   const c=data.customer,js=data.jobs||[],invoices=data.invoices||[];
+   state={view:'customer',customerId,opts};
+   const jobs=js.map(j=>'<article class="fxw-record"><div><strong>'+esc(j.title)+'</strong><p>'+badge(j.status)+
+    ' · '+esc(j.start_at?fmt(j.start_at):'Not scheduled')+'</p></div>'+btn('Manage job','job:'+j.id,'secondary')+'</article>').join('');
+   const docs=data.financial_access?invoices.map(i=>'<article class="fxw-record"><div><strong>Invoice #'+esc(i.id.slice(0,8).toUpperCase())+'</strong><p>'+money(i.total_cents)+' · '+money(i.balance_cents)+' remaining</p></div>'+
+    '<a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a></article>').join(''):'';
+   const body='<div class="fxw-facts">'+overviewLink(c.name,'Customer')+overviewLink(c.phone,'Phone')+overviewLink(c.email,'Email')+overviewLink(c.address,'Address')+'</div>'+
+    '<div class="fxw-controls">'+(opts.can_book?btn('Book another job','book'):'')+
+    btn('Open full profile','full','secondary')+menu([
+     act('View booking history','history'),act('View invoices','invoices'),
+     act('Edit customer information','full'),act('Archive customer','archive'),
+     act('Move customer to Trash','trash')])+'</div>'+
+    '<section id="fxw-customer-panel"><h3>Jobs & booking history</h3>'+(jobs||'<p>No jobs booked yet.</p>')+
+    (data.financial_access?'<h3>Invoices</h3>'+(docs||'<p>No invoices yet.</p>'):'')+'</section>';
+   const d=show(c.name||'Customer','One place for this customer’s bookings, jobs and invoices.',body);
+   const panel=d.querySelector('#fxw-customer-panel');
+   d.querySelectorAll('[data-fxw-action]').forEach(b=>b.onclick=async()=>{
+    const action=b.dataset.fxwAction;
+    if(action==='book')return book({customerId});
+    if(action==='full'){window.location.assign('/admin?customer='+id(customerId));return;}
+    if(action.startsWith('job:'))return openJob(action.slice(4));
+    if(action==='history'){panel.innerHTML='<h3>Job & booking history</h3>'+(jobs||'<p>No jobs yet.</p>');return;}
+    if(action==='invoices'){panel.innerHTML='<h3>Customer invoices</h3>'+(docs||'<p>No invoices available.</p>');return;}
+    if(action==='archive'||action==='trash'){
+     if(!opts.can_book){note('This action requires customer management permissions.',true);return;}
+     if(!confirm(action==='trash'?'Move this customer to Trash? Linked invoices are protected.':'Archive this customer? You can restore the profile later.'))return;
+     try{await api('crm',{action:action==='archive'?'bulk_archive_customers':'bulk_trash_customers',ids:[customerId]});
+       dirty=false;d.close();document.querySelector('[data-tab="customers"]')?.click();
+     }catch(err){showError(err);}
+    }
+   });
+  }catch(error){if(dialog)showError(error);else alert(error.message);}
+ }
+ // The old calendar editor remains available for blocked time and legacy unlinked
+ // appointments. Linked job appointments open the exact same job workspace.
+ async function fromCalendar(bookingId,fallback){
+  try{const v=await api('booking-workflow?booking_id='+id(bookingId));if(v.job)return openJob(v.job.id);fallback?.();}
+  catch(e){alert(e.message);}
+ }
+ // Capture job row actions because legacy enhancements install their own handlers.
+ root.addEventListener('click',event=>{
+  const jobButton=event.target.closest('[data-job-id]');
+  if(jobButton){event.preventDefault();event.stopImmediatePropagation();void openJob(jobButton.dataset.jobId);return;}
+  const customerButton=event.target.closest('[data-workflow-customer]');
+  if(customerButton){event.preventDefault();event.stopImmediatePropagation();void openCustomer(customerButton.dataset.workflowCustomer);return;}
+  const requestButton=event.target.closest('[data-workflow-lead]');
+  if(requestButton){event.preventDefault();event.stopImmediatePropagation();void book({leadId:requestButton.dataset.workflowLead});return;}
+ },true);
+ const addGlobalBook=async()=>{
+  const topbar=document.querySelector('.admin-topbar-actions');
+  if(!topbar||document.querySelector('#fxw-global-book'))return;
+  try{
+   const opts=await api('booking-workflow?mode=options');
+   if(!opts.can_book)return;
+   const b=document.createElement('button');b.id='fxw-global-book';b.type='button';b.className='fxw-global-book';
+   b.textContent='+ Book job';b.onclick=()=>void book();
+   topbar.insertBefore(b,topbar.querySelector('#admin-name'));
+  }catch{}
+ };
+ window.FxBooking={open:book,openJob,openCustomer,openFromCalendar:fromCalendar};
+ void addGlobalBook();
+})();
