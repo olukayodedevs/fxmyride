@@ -132,7 +132,14 @@
     enable.disabled=true;
    }else if(notInstalled){
     status.textContent='On iPhone, first add the HTTPS website to the Home Screen, then open it from its Home Screen icon to enable notifications.';
-   }else status.textContent='Notifications must be explicitly enabled on this device. No customer personal details appear on the lock screen.';
+   }else{
+    const latest=(settings.device_delivery||[]).find(row=>row.last_error_at&&(!row.last_success_at||row.last_error_at>row.last_success_at));
+    status.textContent=latest?
+     'Your last push delivery failed'+(latest.last_http_status?' (Apple/provider HTTP '+latest.last_http_status+')':'')+
+     (latest.last_error_code?' — '+latest.last_error_code.replaceAll('_',' '):'')+
+     '. Reconnect this iPhone, then send a test.':
+     'Push is configured on the server. Enable notifications on this Home Screen app, then send a test. No private customer details appear on the lock screen.';
+   }
    let current;
    if(secure()){
     try{
@@ -151,8 +158,18 @@
      const permission=await Notification.requestPermission();
      if(permission!=='granted')throw Error('Device notification permission was not granted.');
      const registration=await navigator.serviceWorker.register('/admin-sw.js',{scope:'/admin'});
-     const existing=await registration.pushManager.getSubscription();
-     const sub=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64urlToBytes(settings.vapid_public_key)});
+     const key=base64urlToBytes(settings.vapid_public_key);
+     let existing=await registration.pushManager.getSubscription();
+     // A previous VAPID key is not reusable after key rotation. Safari can keep
+     // the old subscription even after the backend keys have changed.
+     const previous=existing?.options?.applicationServerKey;
+     const sameKey=previous&&new Uint8Array(previous).length===key.length&&
+      [...new Uint8Array(previous)].every((byte,index)=>byte===key[index]);
+     if(existing&&!sameKey){
+      try{await api({action:'unsubscribe',endpoint:existing.endpoint});}catch{}
+      await existing.unsubscribe();existing=null;
+     }
+     const sub=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
      const json=sub.toJSON();
      await api({action:'subscribe',endpoint:sub.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth});
      current=sub;status.textContent='Push enabled on this iPhone. Tap Send test notification to verify Apple delivery.';
