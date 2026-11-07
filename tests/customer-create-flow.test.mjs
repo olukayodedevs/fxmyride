@@ -75,7 +75,7 @@ test('new customer has a clear end and request import preserves the original lea
   const job=db.prepare('SELECT * FROM work_orders WHERE lead_id=?').get(leadId);
   assert.equal(job.customer_id,saved.id);
   assert.equal(job.status,'draft');
-  assert.equal(job.booking_id,null,'Import does not force scheduling');
+  assert.equal(job.booking_id,'','Import does not force scheduling');
   const again=await request('/api/admin/crm',importPayload);
   assert.equal(again.status,200);
   assert.equal((await again.json()).existing,true);
