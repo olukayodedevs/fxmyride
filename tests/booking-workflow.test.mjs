@@ -61,6 +61,19 @@ test('Phone booking reuses the correct existing customer, creates a separate job
  assert.throws(()=>call('POST',input({phone:'519-555-0198',email:'bad@@',start_at:start+4*3600000,end_at:start+5*3600000})));
  assert.equal(count(db,'customers'),1);
 }));
+test('Selecting a returning customer cannot take contact details already linked to another profile',()=>fixture(({db,call,input,start})=>{
+ const first=call('POST',input());
+ const second=call('POST',input({name:'Avery Example',phone:'2265550123',email:'avery@example.com',
+  start_at:start+86400000,end_at:start+86400000+3600000}));
+ const before=JSON.stringify(db.prepare('SELECT id,name,phone,email FROM customers ORDER BY id').all());
+ assert.throws(()=>call('POST',input({customer_id:first.customer_id,phone:'2265550123',
+  email:'jordan@example.com',start_at:start+2*86400000,end_at:start+2*86400000+3600000})),{status:409});
+ assert.throws(()=>call('POST',input({action:'modify',job_id:first.job_id,phone:'2265550123',
+  start_at:start+2*86400000,end_at:start+2*86400000+3600000})),{status:409});
+ assert.equal(JSON.stringify(db.prepare('SELECT id,name,phone,email FROM customers ORDER BY id').all()),before);
+ assert.equal(count(db,'customers'),2);
+ assert.equal(count(db,'work_orders'),2);
+}));
 test('Modify booking reuses the booking ID, updates calendar and retains invoices',()=>fixture(({db,call,input,start})=>{
  const first=call('POST',input());
  const invoice='00000000-0000-4000-8000-000000000008';
