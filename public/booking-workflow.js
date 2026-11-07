@@ -71,11 +71,15 @@
     customerId?api('booking-workflow?customer_id='+id(customerId)):Promise.resolve(null)
    ]);
    if(!settings.can_book)throw Error('You need both customer editing and booking permissions.');
+   // A lead may already have a historical draft work order. Book that exact
+   // record instead of creating a duplicate customer/job.
+   if(leadId&&!jobId&&settings.linked_job_id)return book({leadId,jobId:settings.linked_job_id});
    const lead=settings.lead,details=(()=>{try{return JSON.parse(lead?.details||'{}');}catch{return {};}})();
    const c=existing?.customer||known?.customer||{};
    const v=existing?.vehicle||{};
    const job=existing?.job;
    const booking=existing?.booking;
+   const scheduled=!!booking;
    const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
     service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
     address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
@@ -84,7 +88,7 @@
     start_at:local(booking?.start_at),end_at:local(booking?.end_at),staff_id:existing?.staff?.[0]?.user_id||''};
    state={view:'booking',jobId,customerId:customerId||job?.customer_id||'',leadId:leadId||job?.lead_id||'',
     settings,origin:jobId?'job':customerId?'customer':'new'};
-   const subtitle=jobId?'Edit the original booking. Customer, job and calendar stay linked.':
+   const subtitle=jobId&&scheduled?'Edit the original booking. Customer, job and calendar stay linked.':
     leadId?'Convert this enquiry into a booked job. The original lead is preserved.':
     customerId?'Book another service for this customer.':'Book a phone enquiry or walk-in in one step.';
    const member=settings.staff.map(u=>[u.id,u.name]);
@@ -109,8 +113,8 @@
      text('model','Vehicle model',value.model,'maxlength="100"')+
      text('plate','Plate number',value.plate,'maxlength="30"')+'</div></details>'+
      '<div class="fxw-info">One save creates or updates the customer, job and calendar booking together. It does not send emails, charge payments or create an invoice.</div>'+
-     formButtons(jobId?'Save booking changes':'Book job')+'</form>';
-   const d=show(jobId?'Modify booking':'Book job',subtitle,body);
+     formButtons(jobId&&scheduled?'Save booking changes':'Book job')+'</form>';
+   const d=show(jobId&&scheduled?'Modify booking':'Book job',subtitle,body);
    if(!settings.can_assign)d.querySelector('form').insertAdjacentHTML('beforeend','');
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
     const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
