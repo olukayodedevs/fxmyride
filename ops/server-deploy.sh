@@ -4,7 +4,7 @@ umask 077
 sha="${1:?commit sha required}"
 backup="${2:?backup name required}"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-[[ "$backup" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z$ ]]
+[[ "$backup" =~ ^fxmyride-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{3}Z(-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$ ]]
 exec 9>/run/lock/fxmyride-deploy.lock
 flock -w 180 9
 [ -s "/opt/fxmyride/backups/$backup/fxmyride.sqlite" ]
