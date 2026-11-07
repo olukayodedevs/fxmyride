@@ -105,6 +105,15 @@ test('Saved user choices appear in the correct UI, and My account no longer repe
  assert.match(client,/aria-pressed/);
  assert.match(styles,/fx-notify-history-card/);
  assert.match(styles,/fx-notify-preferences/);
+ // The phone viewport popover must never be offset left past the screen edge.
+ assert.match(styles,/\.fx-notification-menu\{position:fixed/);
+ assert.match(styles,/max-width:calc\(100vw - 24px\)/);
+ assert.doesNotMatch(styles,/right:-80px/);
+ assert.match(client,/const placeMenu=/);
+ assert.match(client,/vpWidth-2\*gutter/);
+ assert.match(client,/Math\.max\(vpLeft\+gutter,Math\.min\(/);
+ assert.match(client,/menu\.style\.left=left/);
+ assert.match(client,/visualViewport\?\.addEventListener\('resize'/);
  assert.doesNotMatch(account,/title\.append\(node\('h2','', 'My account'\)/);
  assert.match(account,/deduplicateSectionTitle/);
 });
