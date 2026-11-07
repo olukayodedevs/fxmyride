@@ -528,51 +528,46 @@ else if(name==='customers'){
    $('#crm-order').onsubmit=run(async e=>saveAction({action:'order',customer_id:c.id,...fields(e.target)}));
    co.forEach((o,i)=>{const b=$('[data-action="order-'+i+'"]');if(b)b.onclick=()=>{const f=$('#crm-order');f.elements.title.value=o.title;f.elements.status.value=o.status;f.elements.vehicle_id.value=o.vehicle_id||'';f.elements.lead_id.value=o.lead_id||'';f.elements.description.value=o.description;f.querySelector('button').textContent='Update work order';f.onsubmit=run(async e=>saveAction({action:'order',id:o.id,customer_id:c.id,...fields(e.target)}));f.scrollIntoView({behavior:'smooth'});};});
   }
-  // Keep the existing working forms and handlers; present them as a guided horizontal workspace.
+  // Profile sections are independent destinations, NOT steps in customer creation.
   const detailRoot=$('#crm-detail .crm-detail');
   const stepNames=['Customer','Vehicle','Job','Billing','Schedule','History'];
-  const originalChildren=[...detailRoot.children],sections=originalChildren.filter(el=>el.tagName==='H3');
-  const stepPanels=[];
-  sections.forEach((heading,k)=>{
-   const first=originalChildren.indexOf(heading),last=k+1<sections.length?originalChildren.indexOf(sections[k+1]):originalChildren.length;
-   const content=document.createElement('section');content.className='crm-step-panel';content.dataset.step=String(k);
-   originalChildren.slice(first,last).forEach(el=>content.appendChild(el));
-   detailRoot.appendChild(content);stepPanels.push(content);
+  const tabNames=['Profile','Vehicles','Jobs','Billing','Schedule','History'];
+  const children=[...detailRoot.children],headings=children.filter(el=>el.tagName==='H3');
+  const panels=[];
+  headings.forEach((heading,k)=>{
+   const first=children.indexOf(heading),last=k+1<headings.length?children.indexOf(headings[k+1]):children.length;
+   const section=document.createElement('section');section.className='crm-step-panel crm-profile-panel';section.dataset.step=String(k);
+   children.slice(first,last).forEach(el=>section.append(el));
+   detailRoot.append(section);panels.push(section);
   });
-  const nav=document.createElement('nav');nav.className='crm-step-nav';nav.setAttribute('aria-label','Customer profile steps');
-  nav.innerHTML=stepNames.map((name,index)=>'<button type="button" class="crm-step-tab" data-crm-step="'+index+'" aria-label="Step '+(index+1)+': '+name+'"><span class="crm-step-number">'+(index+1)+'</span><span>'+name+'</span></button>').join('');
-  const header=detailRoot.querySelector('.crm-profile-head');header.after(nav);
-  const showStep=(step,scroll=false)=>{
-   const index=Math.max(0,Math.min(stepPanels.length-1,Number(step)||0));
-   crmActiveStep=stepNames[index].toLowerCase();
-   stepPanels.forEach((p,k)=>{p.hidden=k!==index;p.classList.toggle('is-active',k===index);});
-   nav.querySelectorAll('[data-crm-step]').forEach((b,k)=>{b.classList.toggle('is-active',k===index);b.setAttribute('aria-current',k===index?'step':'false');});
-   nav.querySelector('[data-crm-step="'+index+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-   if(scroll)detailRoot.scrollIntoView({behavior:'smooth',block:'start'});
+  const editor=(selector,title,sectionIndex)=>{
+   const formEl=detailRoot.querySelector(selector),section=panels[sectionIndex];
+   if(!formEl||!section)return;
+   const detailsEl=document.createElement('details');detailsEl.className='crm-profile-edit';
+   const summary=document.createElement('summary');summary.textContent=title;
+   formEl.before(detailsEl);detailsEl.append(summary,formEl);
   };
-  nav.querySelectorAll('[data-crm-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.crmStep),true));
-  stepPanels.forEach((panel,k)=>{
-   const controls=document.createElement('div');controls.className='crm-step-actions';
-   if(k>0){const back=document.createElement('button');back.type='button';back.className='btn outline';back.textContent='← Previous';back.onclick=()=>showStep(k-1,true);controls.appendChild(back);}
-   if(k<stepPanels.length-1){const next=document.createElement('button');next.type='button';next.className='btn';next.textContent=k===0?'Continue to vehicle →':k===1?'Continue to job →':'Continue →';next.onclick=async()=>{
-    if(next.disabled)return;
-    const formEl=panel.querySelector(k===0?'#crm-customer':k===1?'#crm-vehicle':k===2?'#crm-order':null);
-    if(!formEl){showStep(k+1,true);return;}
-    const data=fields(formEl),required=k===0?['name','phone']:k===1?['year','make','model']:['title'];
-    const touched=k===0?Object.values(data).some(v=>String(v||'').trim()):k===1?['year','make','model','plate','notes'].some(key=>String(data[key]||'').trim()):['title','description'].some(key=>String(data[key]||'').trim());
-    if(!touched){showStep(k+1,true);return;}
-    if(required.some(key=>!String(data[key]||'').trim())){formEl.reportValidity();msg('Complete the required fields, or clear this step to skip it.');return;}
-    if(!formEl.reportValidity())return;
-    next.disabled=true;next.textContent='Saving…';
-    try{
-     if(k===0)await saveAction({action:'customer',id:c.id,...data});
-     else if(k===1)await saveAction({action:'vehicle',customer_id:c.id,...data});
-     else if(k===2)await saveAction({action:'order',customer_id:c.id,...data});
-    }catch(err){msg(err.message);next.disabled=false;next.textContent='Continue →';}
-   };controls.appendChild(next);}
-   panel.appendChild(controls);
-  });
-  showStep(Math.max(0,stepNames.findIndex(n=>n.toLowerCase()===crmActiveStep)));
+  if(panels[0]){
+   const glance=document.createElement('p');glance.className='crm-profile-glance';
+   glance.textContent=[c.phone,c.email,[c.address,c.city,c.postal_code].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||'No extra contact details yet.';
+   panels[0].querySelector('h3')?.after(glance);
+  }
+  editor('#crm-customer','Edit customer contact',0);
+  editor('#crm-vehicle','Add a vehicle',1);
+  editor('#crm-order','Create a work order',2);
+  editor('#crm-estimate','Create estimate or invoice',3);
+  const nav=document.createElement('nav');nav.className='crm-profile-tabs';nav.setAttribute('aria-label','Customer profile sections');
+  nav.innerHTML=tabNames.map((name,index)=>'<button type="button" class="crm-profile-tab" data-crm-step="'+index+'">'+name+'</button>').join('');
+  detailRoot.querySelector('.crm-profile-head')?.after(nav);
+  const showStep=(step,scroll=false)=>{
+   const index=Math.max(0,Math.min(panels.length-1,Number(step)||0));
+   crmActiveStep=stepNames[index].toLowerCase();
+   panels.forEach((panel,i)=>{panel.hidden=i!==index;});
+   nav.querySelectorAll('[data-crm-step]').forEach((button,i)=>button.setAttribute('aria-current',i===index?'page':'false'));
+   if(scroll)detailRoot.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  };
+  nav.querySelectorAll('[data-crm-step]').forEach(button=>button.onclick=()=>showStep(Number(button.dataset.crmStep),true));
+  showStep(Math.max(0,stepNames.findIndex(name=>name.toLowerCase()===crmActiveStep)));
   $('#crm-detail').scrollIntoView({behavior:'smooth',block:'start'});
  };
  const add=$('[data-action="new"]');if(add)add.onclick=()=>{if(window.FxCustomerCreate)window.FxCustomerCreate.open();else msg('Customer setup is unavailable. Refresh and try again.');};
