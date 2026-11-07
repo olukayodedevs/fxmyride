@@ -18,7 +18,9 @@ test('backup generator, backup gateway and CI deploy accept the same safe UUID f
  const scripts=[
   ['ops/server-backup.sh','name'],
   ['ops/ci-backup.sh','backup_name'],
-  ['ops/server-deploy.sh','backup']
+  ['ops/server-deploy.sh','backup'],
+  ['ops/ci-gateway.sh','name'],
+  ['ops/ci-gateway.sh','backup']
  ];
  for(const [path,variable] of scripts){
   const line=read(path).split('\n').find(s=>s.includes('"$'+variable+'" =~ ^fxmyride-'));
