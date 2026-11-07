@@ -632,7 +632,7 @@ else if(name==='bookings'){const [rows,leadRecords]=await Promise.all([api('admi
  };
  $('#calendar-prev').onclick=()=>navigateCalendar(-1);
  $('#calendar-next').onclick=()=>navigateCalendar(1);
- $('#calendar-today').onclick=()=>{month.setTime(Date.now());month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);drawCalendar();};drawCalendar();edits(rows,edit);$('#new').onclick=()=>edit();}
+ $('#calendar-today').onclick=()=>{month.setTime(Date.now());month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);drawCalendar();};drawCalendar();edits(rows,r=>openCalendarRecord(r.id));$('#new').onclick=()=>edit();}
 else if(name==='posts'){const rows=await api('admin/posts');panel(`<div class="toolbar"><h2>Car care journal</h2>${has('posts.create')?'<button id="new" class="btn">Write an article</button>':''}</div>${list(rows,[['Title','title'],['Author','author_name'],['Category','category'],['Status',r=>r.published?(r.publish_at>Date.now()?'Scheduled':'Published'):r.workflow],['Updated',r=>date(r.updated_at)]])}<div id="edit"></div>`);edits(rows,editPost);
  const requestedPost=window.fx2EditBlogId;window.fx2EditBlogId=null;
  if(requestedPost){const selectedPost=rows.find(post=>post.id===requestedPost);if(selectedPost)editPost(selectedPost);else msg('The selected article is not available in your Blog workspace.');}
