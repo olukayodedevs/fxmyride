@@ -196,8 +196,21 @@ if(route==='crm'){
   if(!lead)fail('Service request not found.',404);
   if(lead.status==='incomplete')fail('Finish the service request before creating a customer.',409);
   let info={};try{info=JSON.parse(lead.details||'{}');}catch{}
+  // Allow a staff member to review and correct customer contact details before
+  // converting a completed request. The original request is never rewritten.
+  const displayName=String(d.name===undefined?lead.name:d.name).trim();
+  const displayPhone=String(d.phone===undefined?lead.phone:d.phone).trim();
+  const displayEmail=String(d.email===undefined?lead.email:d.email).trim().toLowerCase();
+  const displayCity=String(d.city===undefined?lead.city:d.city).trim();
+  const displayAddress=String(d.address||'').trim();
+  const displayPostal=String(d.postal_code||'').trim();
+  const extraNotes=String(d.notes||'').trim();
+  if(displayName.length<2||displayName.length>120||!displayPhone||displayPhone.length>40||displayEmail.length>180
+   ||displayEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(displayEmail)
+   ||displayCity.length>100||displayAddress.length>250||displayPostal.length>20||extraNotes.length>2000)
+   fail('Check the customer contact details.');
   const norm=p=>String(p||'').replace(/\D/g,'').slice(-10);
-  const phone=norm(lead.phone),email=String(lead.email||'').trim().toLowerCase();
+  const phone=norm(displayPhone),email=displayEmail;
   const customers=db.prepare('SELECT * FROM customers WHERE deleted_at IS NULL').all();
   let customer=customers.find(c=>phone&&norm(c.phone)===phone)||customers.find(c=>email&&String(c.email||'').toLowerCase()===email);
   if(customer?.archived_at)fail('A matching customer is archived. Restore the profile first.',409);
@@ -211,7 +224,7 @@ if(route==='crm'){
   const customerId=customer?.id||randomUUID(),jobId=randomUUID();
   let vehicleId=null;
   db.exec('BEGIN');try{
-   if(!customer)db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city) VALUES(?,?,?,?,?,?,?,?,?)').run(customerId,lead.name,lead.phone,lead.email||'',notes,now,now,String(info.address||'').slice(0,250),String(lead.city||'').slice(0,100));
+   if(!customer)db.prepare('INSERT INTO customers(id,name,phone,email,notes,created_at,updated_at,address,city,postal_code) VALUES(?,?,?,?,?,?,?,?,?,?)').run(customerId,displayName,displayPhone,displayEmail,[notes,extraNotes].filter(Boolean).join(' | ').slice(0,2000),now,now,displayAddress||String(info.address||'').slice(0,250),displayCity,displayPostal);
    if(validVehicle){
     const existing=db.prepare('SELECT id FROM vehicles WHERE customer_id=? AND year=? AND lower(make)=lower(?) AND lower(model)=lower(?) LIMIT 1').get(customerId,year,make,model);
     vehicleId=existing?.id||randomUUID();
