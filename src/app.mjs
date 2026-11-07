@@ -146,7 +146,7 @@ if(route==='/api/admin/invoice-pdf'&&req.method==='GET'){
  const invoice=db.prepare('SELECT work_order_id FROM invoices WHERE id=?').get(id);
  if(invoice&&!canAccessWorkOrder(db,user,invoice.work_order_id))return send(res,403,{error:'This record is outside your assigned work.'});
  const download=url.searchParams.get('download')==='1';
- const document=getInvoiceDocument(db,id,{userId:user.id,download});
+ const document=getInvoiceDocument(db,id,{userId:user.id,download,brandCopy:url.searchParams.get('brand_copy')==='1'});
  return send(res,200,document.pdf,'application/pdf',{'Content-Disposition':(download?'attachment':'inline')+'; filename="'+document.filename+'"'});
 }
 if(route.startsWith('/api/admin/')){if(!user)return send(res,401,{error:'Please sign in again.'});const name=route.slice(11);const methods={...platformMethods,'message-templates':['GET','POST'],operations:['GET','POST'],finance:['GET','POST'],crm:['GET','POST'],me:['GET'],leads:['GET','POST','PATCH'],metrics:['GET'],bookings:['GET','POST','PATCH'],posts:['GET','POST','PATCH'],revisions:['GET'],media:['GET','POST'],reviews:['GET','POST','PATCH'],settings:['GET','PATCH'],'business-preferences':['GET','POST'],'apartment-events':['GET','PATCH'],services:['GET','PATCH'],users:['GET','POST','PATCH'],account:['POST'],audit:['GET'],export:['GET']};if(!methods[name]?.includes(req.method))return send(res,405,{error:'Method not allowed.'});const d=mutation?await readJson(req,name==='media'?4300000:100000):{};const result=await adminAPI(db,user,name,req.method,d,url.searchParams,config);
