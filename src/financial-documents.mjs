@@ -348,7 +348,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
      (SELECT COUNT(*) FROM financial_legal_holds h WHERE h.invoice_id=i.id AND h.active=1) legal_holds
      FROM invoices i LEFT JOIN customers customer ON customer.id=i.customer_id
      LEFT JOIN financial_invoice_snapshots s ON s.invoice_id=i.id LEFT JOIN invoice_pdf_cache c ON c.invoice_id=i.id
-     ORDER BY i.created_at DESC LIMIT 2000`).all(), holds: db.prepare('SELECT * FROM financial_legal_holds ORDER BY created_at DESC LIMIT 500').all(), events: db.prepare('SELECT * FROM financial_document_events ORDER BY created_at DESC LIMIT 500').all()};
+     WHERE i.status!='deleted' ORDER BY i.created_at DESC LIMIT 2000`).all(), holds: db.prepare('SELECT * FROM financial_legal_holds ORDER BY created_at DESC LIMIT 500').all(), events: db.prepare('SELECT * FROM financial_document_events ORDER BY created_at DESC LIMIT 500').all()};
   }
   if (method !== 'POST') fail('Method not allowed.', 405);
   requirePermission(user, 'documents.manage');
@@ -382,7 +382,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  requirePermission(user, 'finance.view');
  if (method === 'GET') return {
   estimates: db.prepare('SELECT * FROM estimates ORDER BY created_at DESC LIMIT 2000').all(),
-  invoices: db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 2000').all().map(i => ({...i, ...invoiceBalance(db, i)})),
+  invoices: db.prepare("SELECT * FROM invoices WHERE status!='deleted' ORDER BY created_at DESC LIMIT 2000").all().map(i => ({...i, ...invoiceBalance(db, i), work_order_ids: linkedJobs(db,i)})),
   payments: db.prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 3000').all(),
   credit_notes: db.prepare('SELECT * FROM financial_credit_notes ORDER BY created_at DESC LIMIT 2000').all(),
   corrections: db.prepare('SELECT * FROM financial_invoice_corrections ORDER BY created_at DESC LIMIT 1000').all(),
@@ -393,10 +393,12 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  const now = Date.now(), action = String(data.action || '');
  if (action === 'estimate' || action === 'invoice_direct') {
   const job = selectJob(db, data.work_order_id), totals = totalsFor(db, data), id = randomUUID();
+  const jobIds=action==='invoice_direct'?validatedJobIds(db,data,job):[job.id];
   periodOpen(db, now);
   const table = action === 'estimate' ? 'estimates' : 'invoices';
   return transaction(db, () => {
    db.prepare(`INSERT INTO ${table}(id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,'draft','CAD',?,?,?,?,?,?)`).run(id, job.id, job.customer_id, totals.lines_json, totals.subtotal_cents, totals.tax_cents, totals.total_cents, now, now);
+   if(table==='invoices')linkInvoiceJobs(db,id,jobIds);
    audit(action === 'estimate' ? 'estimate.created' : 'invoice.created', id); return {ok: true, id};
   });
  }
@@ -414,19 +416,41 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
   return transaction(db, () => {
    const estimate = db.prepare('SELECT * FROM estimates WHERE id=?').get(String(data.estimate_id || ''));
    if (!estimate) fail('Estimate not found.', 404);
-   const prior = db.prepare('SELECT id FROM invoices WHERE estimate_id=?').get(estimate.id);
+   const prior = db.prepare("SELECT id FROM invoices WHERE estimate_id=? AND status!='deleted'").get(estimate.id);
    if (prior) return {ok: true, id: prior.id, existing: true};
    if (estimate.status === 'declined') fail('A declined estimate cannot become an invoice.', 409);
    selectJob(db, estimate.work_order_id); periodOpen(db, now);
    const id = randomUUID();
    db.prepare("INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,'draft',?,?,?,?,?,?,?)").run(id, estimate.id, estimate.work_order_id, estimate.customer_id, estimate.currency, estimate.lines_json, estimate.subtotal_cents, estimate.tax_cents, estimate.total_cents, now, now);
+   linkInvoiceJobs(db,id,[estimate.work_order_id]);
    audit('invoice.created', id); return {ok: true, id};
+  });
+ }
+ if(action==='invoice_delete') {
+  // Keep an audit tombstone; issued, paid, credited, corrected and held invoices remain immutable.
+  if(!user.is_owner)fail('Only the owner can delete a draft invoice.',403);
+  return transaction(db,()=>{
+   const invoice=selectInvoice(db,data.id);
+   if(invoice.status!=='draft'||invoice.issued_at||invoice.invoice_number)fail('Only unissued draft invoices can be deleted. Void or correct issued invoices instead.',409);
+   if(db.prepare('SELECT 1 FROM financial_invoice_snapshots WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM payment_records WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_credit_notes WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_legal_holds WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_invoice_corrections WHERE original_invoice_id=? OR replacement_invoice_id=?').get(invoice.id,invoice.id))
+    fail('This invoice has financial history and cannot be deleted.',409);
+   periodOpen(db,now);periodOpen(db,invoice.created_at);
+   db.prepare("UPDATE invoices SET status='deleted',updated_at=? WHERE id=?").run(now,invoice.id);
+   db.prepare('DELETE FROM invoice_pdf_cache WHERE invoice_id=?').run(invoice.id);
+   recordEvent(db,user.id,invoice.id,'invoice.draft_deleted',{previous_status:'draft'});
+   audit('invoice.draft_deleted',invoice.id);
+   return {ok:true,id:invoice.id,deleted:true};
   });
  }
  if (action === 'invoice_issue' || action === 'invoice_status') {
   if (action === 'invoice_issue') requirePermission(user, 'finance.approve');
   return transaction(db, () => {
    const invoice = selectInvoice(db, data.id);
+   if(invoice.status==='deleted')fail('This draft invoice was deleted.',409);
    const status = action === 'invoice_issue' ? 'sent' : data.status;
    if (!['draft', 'sent', 'void'].includes(status)) fail('Invalid invoice status.');
    if (status === 'sent') {
@@ -446,7 +470,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  if (action === 'payment') {
   return transaction(db, () => {
    const invoice = selectInvoice(db, data.invoice_id);
-   if (invoice.status === 'void') fail('Choose an active invoice.');
+   if (invoice.status === 'void' || invoice.status==='deleted') fail('Choose an active invoice.');
    if (!money(data.amount_cents) || data.amount_cents === 0) fail('Enter a valid payment amount.');
    const provider = String(data.provider || '').trim(), reference = String(data.provider_reference || '').trim();
    if (!['cash', 'etransfer', 'card', 'cheque', 'other'].includes(provider) || reference.length > 150) fail('Choose a payment method.');
@@ -480,10 +504,12 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
   const reason = reasonText(data.reason), totals = totalsFor(db, data);
   return transaction(db, () => {
    const original = selectInvoice(db, data.id);
+   if(original.status==='deleted')fail('A deleted draft cannot be corrected.',409);
    if (invoiceBalance(db, original).credited_cents) fail('This invoice already has credits. Review them before creating a correction.', 409);
    const credit = creditNote(db, user, {...data, invoice_id: original.id, amount_cents: original.total_cents, reason}, audit);
    const id = randomUUID();
    db.prepare("INSERT INTO invoices(id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,'draft',?,?,?,?,?,?,?)").run(id, original.work_order_id, original.customer_id, original.currency, totals.lines_json, totals.subtotal_cents, totals.tax_cents, totals.total_cents, now, now);
+   linkInvoiceJobs(db,id,linkedJobs(db,original));
    db.prepare('INSERT INTO financial_invoice_corrections(id,original_invoice_id,replacement_invoice_id,credit_note_id,reason,created_by,created_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), original.id, id, credit.id, reason, user.id, now);
    recordEvent(db, user.id, original.id, 'invoice.corrected', {replacement_invoice_id: id, credit_note_id: credit.id}); audit('invoice.corrected', original.id);
    return {ok: true, id, original_invoice_id: original.id, credit_note_id: credit.id, replacement_status: 'draft', external_refund_processed: false};
