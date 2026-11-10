@@ -356,16 +356,45 @@
        slot.append(link);
       }catch{slot.remove();}
      });
-     if(d.querySelector('#fxw-invoice-form'))d.querySelector('#fxw-invoice-form').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
-      const quantity=Number(formValue(fd,'quantity')),unit_cents=Math.round(Number(formValue(fd,'price'))*100),tax_rate=Number(formValue(fd,'tax'))/100;
-      if(!Number.isSafeInteger(unit_cents)||unit_cents<0||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(tax_rate))throw Error('Check the invoice quantity and price.');
-      const result=await api('finance',{action:'invoice_direct',work_order_id:j.id,lines:[{description:formValue(fd,'description'),quantity,unit_cents}],tax_rate});
-      await openJob(j.id,'Invoice created. It has not been emailed or charged.','billing');
-     });};
-     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"]').forEach(button=>{
+     const invoiceForm=d.querySelector('#fxw-invoice-form');
+     if(invoiceForm){
+      invoiceForm.querySelector('#fxw-add-invoice-line').onclick=()=>{
+       const list=invoiceForm.querySelector('#fxw-invoice-lines');
+       if(list.children.length>=20){note('A maximum of 20 invoice lines is supported.',true);return;}
+       const chosen=new Set([...list.querySelectorAll('[name="invoice_job"]')].map(node=>node.value));
+       const next=customerJobs.find(([jobId])=>!chosen.has(jobId))||customerJobs[0];
+       list.insertAdjacentHTML('beforeend',invoiceLine(next[0],next[1]));dirty=true;
+      };
+      invoiceForm.addEventListener('click',event=>{const remove=event.target.closest('[data-fxw-remove-invoice-line]');if(remove){remove.closest('[data-fxw-invoice-line]').remove();dirty=true;}});
+      invoiceForm.addEventListener('change',event=>{
+       if(event.target.name!=='invoice_job')return;
+       const row=event.target.closest('[data-fxw-invoice-line]');
+       const selected=customerJobs.find(([jobId])=>jobId===event.target.value);
+       if(selected)row.querySelector('[name="invoice_description"]').value=selected[1].split(' — ')[0];
+      });
+      invoiceForm.onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+       const rows=[...invoiceForm.querySelectorAll('[data-fxw-invoice-line]')];
+       const work_order_ids=[...new Set(rows.map(row=>row.querySelector('[name="invoice_job"]').value))];
+       const lines=rows.map(row=>({
+        description:row.querySelector('[name="invoice_description"]').value.trim(),
+        quantity:Number(row.querySelector('[name="invoice_quantity"]').value),
+        unit_cents:Math.round(Number(row.querySelector('[name="invoice_price"]').value)*100)}));
+       const tax_rate=Number(formValue(fd,'invoice_tax'))/100;
+       if(lines.some(l=>!l.description||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unit_cents)||l.unit_cents<0)||!Number.isFinite(tax_rate))
+        throw Error('Check each invoice line, quantity and price.');
+       await api('finance',{action:'invoice_direct',work_order_id:j.id,work_order_ids,lines,tax_rate});
+       await openJob(j.id,'Invoice created for '+work_order_ids.length+' linked job(s). It has not been emailed or charged.','billing');
+      });};
+     }
+     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"],[data-fxw-action^="delete:"]').forEach(button=>{
       button.onclick=()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
        if(!i)return;
-       if(kind==='email'){
+       if(kind==='delete'){
+        if(!opts.can_delete||i.status!=='draft')return;
+        if(!confirm('Delete this unissued draft invoice? It will disappear from active invoice lists, but an audit record will be kept. This cannot be undone.'))return;
+        try{await api('finance',{action:'invoice_delete',id:i.id});await openJob(j.id,'Draft invoice deleted.','billing');}
+        catch(error){showError(error);}
+       }else if(kind==='email'){
         if(!c.email){note('Add an email address to this customer before preparing an invoice email.',true);return;}
         const sub='FxMyRide invoice FX-'+i.id.slice(0,8).toUpperCase();
         const body=['Hello '+c.name+',','','Your invoice total is '+money(i.total_cents)+'.',
@@ -396,7 +425,7 @@
    // remain clickable. Payment and email buttons have their own handlers.
    d.addEventListener('click',event=>{
     const button=event.target.closest('[data-fxw-action]');
-    if(!button||!d.contains(button)||/^(email|payment):/.test(button.dataset.fxwAction))return;
+    if(!button||!d.contains(button)||/^(email|payment|delete):/.test(button.dataset.fxwAction))return;
     event.preventDefault();
     if(dirty&&!confirm('Discard unsaved changes in this job section?'))return;
     dirty=false;
