@@ -84,6 +84,15 @@ function init(root=document){
   }
  });
 }
+// Reuse the exact public-booking fallback catalog in dynamically rendered
+// admin forms. The same live /api/vehicle-catalog endpoint augments both.
+window.fxVehiclePickerFallback=()=>({
+ makes:names.map(item=>item.label),
+ modelsFor:make=>{
+  const match=names.find(item=>item.label===make);
+  return match?[...catalog[match.key]]:[];
+ }
+});
 window.initFxVehiclePickers=init;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>init());else init();
 })();
