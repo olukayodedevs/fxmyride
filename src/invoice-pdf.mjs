@@ -36,6 +36,16 @@ export function invoicePdf({invoice,customer,vehicle,job,jobs=[],payments=[],bus
  text('VEHICLE',57,y+8,8,true,111,124,139);text('SERVICE',318,y+8,8,true,111,124,139);
  text(safe(vehicleName).slice(0,42),57,y+25,11,true);
  text(safe(jobs.length>1?`${jobs.length} linked jobs — ${jobs.map(x=>x.title.split(' — ')[0]).join(', ')}`:(job?.title||'Automotive service')).slice(0,35),318,y+25,11,true);y+=79;
+ if(jobs.length>1){
+  ensure(38);
+  text('JOBS INCLUDED ('+jobs.length+')',43,y,9,true,183,40,52);y+=18;
+  jobs.forEach((entry,index)=>{
+   for(const line of split((index+1)+'. '+(entry.title||'Service'),74)){
+    ensure(16);text(line,52,y,8,false,68,81,96);y+=13;
+   }
+  });
+  y+=15;
+ }
  const header=()=>{rect(43,y,W-86,29,29,38,51);text('SERVICE DESCRIPTION',55,y+8,8,true,255,255,255);text('QTY',378,y+8,8,true,255,255,255);right('AMOUNT',W-54,y+8,8,true,255,255,255);y+=36;};
  header();
  for(const item of items){
