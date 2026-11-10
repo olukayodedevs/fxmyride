@@ -91,7 +91,8 @@ const invoiceSummary=(db,jobId)=>{
  return invoices.map(inv=>{
   const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS paid FROM payment_records WHERE invoice_id=? AND status='received'").get(inv.id).paid;
   const credited=db.prepare('SELECT COALESCE(SUM(total_cents),0) AS total FROM financial_credit_notes WHERE invoice_id=?').get(inv.id).total;
-  return {...inv,paid_cents:paid,credited_cents:credited,balance_cents:Math.max(0,inv.total_cents-paid-credited)};
+  const jobCount=db.prepare('SELECT COUNT(*) n FROM invoice_work_orders WHERE invoice_id=?').get(inv.id).n;
+  return {...inv,job_count:Math.max(1,jobCount),paid_cents:paid,credited_cents:credited,balance_cents:Math.max(0,inv.total_cents-paid-credited)};
  });
 };
 const getJob=(db,id,user)=>{
