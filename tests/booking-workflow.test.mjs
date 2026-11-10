@@ -68,6 +68,86 @@ test('A previously imported lead with a draft job is reused rather than duplicat
  assert.equal(count(db,'bookings'),1);
  assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
 }));
+test('Only name, phone and job type are needed to book immediately without creating a fake appointment',()=>fixture(({db,call,input,owner})=>{
+ const saved=call('POST',{action:'book',name:'Jordan Example',phone:'5195550199',service:'Tire change'});
+ assert.equal(saved.ok,true);
+ assert.equal(saved.scheduled,false);
+ assert.equal(saved.booking_id,null);
+ assert.equal(saved.existing_customer,false);
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'work_orders'),1);
+ assert.equal(count(db,'bookings'),0);
+ const job=call('GET',{}, {job_id:saved.job_id});
+ assert.equal(job.job.status,'confirmed');
+ assert.equal(job.job.booking_id,'');
+ assert.equal(job.customer.name,'Jordan Example');
+ assert.equal(job.booking,null);
+ assert.equal(job.vehicle,null);
+ assert.equal(job.invoices.length,0);
+ const again=call('POST',{action:'book',name:'Jordan Example',phone:'(519) 555-0199',service:'Battery assistance'});
+ assert.equal(again.customer_id,saved.customer_id);
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'work_orders'),2);
+ assert.equal(count(db,'bookings'),0);
+}));
+
+test('Unscheduled lead becomes a customer/job and may be scheduled later without duplication',()=>fixture(({db,call,input,start,owner})=>{
+ const leadId='00000000-0000-4000-8000-000000000020';
+ insertLead(db,leadId);
+ const saved=call('POST',{action:'book',lead_id:leadId,name:'Jordan Example',phone:'5195550199',service:'Tire change'});
+ assert.equal(saved.scheduled,false);
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'work_orders'),1);
+ assert.equal(count(db,'bookings'),0);
+ assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
+ assert.equal(adminAPI(db,owner,'leads','PATCH',{id:leadId,status:'booked',notes:'',follow_up_at:null}).ok,true);
+ assert.throws(()=>call('POST',{action:'book',lead_id:leadId,name:'Jordan Example',phone:'5195550199',service:'Tire change'}),{status:409});
+ const updated=call('POST',{action:'modify',job_id:saved.job_id,name:'Jordan Example',phone:'5195550199',service:'Tire change',start_at:start,end_at:start+3600000});
+ assert.equal(updated.job_id,saved.job_id);
+ assert.equal(updated.scheduled,true);
+ assert.ok(updated.booking_id);
+ assert.equal(count(db,'customers'),1);
+ assert.equal(count(db,'work_orders'),1);
+ assert.equal(count(db,'bookings'),1);
+ assert.equal(call('GET',{}, {job_id:saved.job_id}).job.status,'scheduled');
+ assert.equal(db.prepare('SELECT status FROM leads WHERE id=?').get(leadId).status,'booked');
+}));
+
+test('Date range is optional as a pair; one timestamp, invalid range or past dates cannot create partial records',()=>fixture(({db,call,input,start})=>{
+ const minimal={action:'book',name:'Taylor Sample',phone:'2265550100',service:'Oil change'};
+ for(const invalid of [
+  {start_at:start},{end_at:start+3600000},
+  {start_at:0,end_at:start},{start_at:start,end_at:start},
+  {start_at:start,end_at:start+25*3600000},
+  {start_at:Date.now()-3*86400000,end_at:Date.now()-3*86400000+3600000}
+ ]){
+  assert.throws(()=>call('POST',{...minimal,...invalid}),error=>error.status===400||error.status===409);
+  assert.equal(count(db,'customers'),0);
+  assert.equal(count(db,'work_orders'),0);
+  assert.equal(count(db,'bookings'),0);
+ }
+ const draft=call('POST',minimal);
+ const future=call('POST',{...minimal,action:'modify',job_id:draft.job_id,start_at:start,end_at:start+3600000});
+ assert.equal(future.scheduled,true);
+ assert.equal(count(db,'bookings'),1);
+ assert.throws(()=>call('POST',{...minimal,action:'modify',job_id:draft.job_id}),{status:409},
+  'Editing a scheduled job cannot silently remove its appointment');
+ assert.equal(count(db,'bookings'),1);
+}));
+
+test('Optional vehicle make/model picker values and plate are preserved when appointment date is omitted',()=>fixture(({db,call})=>{
+ const saved=call('POST',{action:'book',name:'Vehicle Owner',phone:'5195550199',service:'Tire change',
+  year:'2025',make:'Bugatti',model:'EB110',plate:'ONT123'});
+ assert.equal(saved.scheduled,false);
+ assert.equal(count(db,'vehicles'),1);
+ const details=call('GET',{}, {job_id:saved.job_id});
+ assert.equal(details.vehicle.year,'2025');
+ assert.equal(details.vehicle.make,'Bugatti');
+ assert.equal(details.vehicle.model,'EB110');
+ assert.equal(details.vehicle.plate,'ONT123');
+ assert.equal(count(db,'bookings'),0);
+}));
+
 test('Phone booking reuses the correct existing customer, creates a separate job and avoids duplicates',()=>fixture(({db,call,input,start})=>{
  const first=call('POST',input());
  const second=call('POST',input({phone:'(519) 555-0199',start_at:start+7200000,end_at:start+10800000}));
@@ -172,4 +252,16 @@ test('Unified workflow is mounted on the admin page, and source has no unverifie
  assert.match(admin,/data-job-id/);
  assert.match(admin,/data-workflow-customer/);
  assert.match(ui,/Never|never|does not send|does not.*charge/i);
+ const picker=read('public/vehicle-picker.js'),css=read('public/booking-workflow.css');
+ assert.match(ui,/vehicleFields\(value\)/);
+ assert.match(ui,/initFxVehiclePickers\?\.\(d\)/);
+ assert.match(ui,/initFxVehicleSearches\?\.\(d\)/);
+ assert.match(ui,/novalidate/);
+ assert.match(ui,/form\.checkValidity\(\)/);
+ assert.match(ui,/data-fxw-feedback/);
+ assert.match(ui,/type="datetime-local"[^\n]*\)/);
+ assert.doesNotMatch(ui,/type="datetime-local" required/);
+ assert.match(picker,/window\.fxVehiclePickerFallback/);
+ assert.match(css,/\.fxw-form-feedback/);
+ assert.match(page,/20261110-mobile-form/);
 });
