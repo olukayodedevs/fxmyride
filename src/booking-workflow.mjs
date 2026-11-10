@@ -25,14 +25,20 @@ const cleanInputs=data=>{
   postal_code:string(data.postal_code,20),description:string(data.description,4000),
   year:string(data.year,4),make:string(data.make,100),model:string(data.model,100),
   plate:string(data.plate,30),staff_id:string(data.staff_id,100),
-  start_at:Number(data.start_at),end_at:Number(data.end_at)
+  start_at:data.start_at===undefined||data.start_at===null||data.start_at===''?null:Number(data.start_at),
+  end_at:data.end_at===undefined||data.end_at===null||data.end_at===''?null:Number(data.end_at)
  };
  if(v.name.length<2||v.name.length>120||!v.phone||v.phone.length>40||normPhone(v.phone).length<10||
    v.email.length>180||!emailValid(v.email)||v.service.length<2||v.service.length>140||
    v.address.length>250||v.city.length>100||v.postal_code.length>20||v.description.length>4000)
   fail('Check the customer, phone and service details.');
- if(!Number.isSafeInteger(v.start_at)||!Number.isSafeInteger(v.end_at)||v.start_at<=0||
-  v.end_at<=v.start_at||v.end_at-v.start_at>86400000)fail('Enter a valid appointment start and end time (maximum 24 hours).');
+ // A customer and job can be confirmed without choosing a calendar slot.
+ // If a time is supplied, both dates must be valid; no half-booked records.
+ if((v.start_at===null)!==(v.end_at===null))
+  fail('Enter both appointment times, or leave both blank to schedule later.');
+ if(v.start_at!==null&&(!Number.isSafeInteger(v.start_at)||!Number.isSafeInteger(v.end_at)||v.start_at<=0||
+  v.end_at<=v.start_at||v.end_at-v.start_at>86400000))
+  fail('Enter a valid start and end time (maximum 24 hours), or leave them blank.');
  // Vehicle information is optional and may be collected gradually.
  if(v.year&&(!/^\d{4}$/.test(v.year)||+v.year<1900||+v.year>new Date().getFullYear()+2))
   fail('Check the vehicle year, or leave it blank.');
@@ -141,7 +147,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   const prior=modifying?db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id):null;
   if(modifying&&!prior)fail('Job not found.',404);
   if(modifying&&['completed','cancelled'].includes(prior.status))fail('Reopen the job before modifying its booking.',409);
-  if(!modifying&&v.start_at<now-3600000)fail('Choose a current or future appointment.');
+  if(!modifying&&v.start_at!==null&&v.start_at<now-3600000)fail('Choose a current or future appointment.');
   if(v.staff_id&&!can(user,'dispatch.manage'))fail('Assigning a technician requires dispatch permission.',403);
   const staff=staffFor(db,v.staff_id);
   const leadId=modifying?prior.lead_id:string(data.lead_id,100);
@@ -165,13 +171,18 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    if(calendar)fail('This request already has a calendar booking. Review it before making another.',409);
   }
   if(modifying&&existing.id!==prior.customer_id)fail('A job cannot be moved to another customer.',409);
-  // Availability and travel-buffer checks happen before any record is written.
+  // A time is optional on first booking. Preserve existing confirmed calendar
+  // appointments unless a replacement time is explicitly supplied.
   const previousBooking=modifying&&prior.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(prior.booking_id):null;
+  const scheduled=v.start_at!==null;
+  if(previousBooking&&!scheduled)
+   fail('This job already has a calendar appointment. Enter its start and end times to modify it.',409);
   const editingStaff=can(user,'dispatch.manage')&&Object.hasOwn(data,'staff_id');
   const currentStaff=modifying?db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(prior.id).map(s=>s.user_id):[];
-  assertScheduleAllowed(db,{workOrderId:prior?.id||'',bookingId:previousBooking?.id||'',start:v.start_at,end:v.end_at,
+  if(scheduled)assertScheduleAllowed(db,{workOrderId:prior?.id||'',bookingId:previousBooking?.id||'',start:v.start_at,end:v.end_at,
    staffIds:editingStaff?(staff?[staff.id]:[]):currentStaff});
-  const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),bookingId=previousBooking?.id||randomUUID();
+  const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),
+   bookingId=scheduled?(previousBooking?.id||randomUUID()):null;
   const title=(v.service+' — '+v.name).slice(0,150);
   db.exec('BEGIN IMMEDIATE');
   try{
@@ -185,17 +196,19 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     // Any desired contact corrections belong in Modify booking or the profile.
    }
    const vehicleId=v.year||v.make||v.model||v.plate?vehicleFor(db,customerId,v,now):modifying?prior.vehicle_id:null;
-   db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
+   if(scheduled)db.prepare('INSERT INTO bookings(id,title,lead_id,start_at,end_at,kind,status,notes) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start_at=excluded.start_at,end_at=excluded.end_at,status=excluded.status,notes=excluded.notes')
     .run(bookingId,title,leadId||'',v.start_at,v.end_at,'job','confirmed',v.description);
    if(modifying){
-    // A converted draft becomes scheduled when first booked; later edits keep
-    // the existing workflow status, including In Progress.
-    const nextStatus=previousBooking?prior.status:'scheduled';
+    // A previously imported draft is confirmed when staff books it; only a
+    // real calendar time changes its status to scheduled. Never reset a job
+    // already in progress when details are edited.
+    const nextStatus=previousBooking?prior.status:prior.status==='draft'?(scheduled?'scheduled':'confirmed'):
+     scheduled&&prior.status==='confirmed'?'scheduled':prior.status;
     db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,status=?,description=?,updated_at=? WHERE id=?")
-     .run(title,vehicleId,bookingId,nextStatus,v.description,now,jobId);
+     .run(title,vehicleId,bookingId||'',nextStatus,v.description,now,jobId);
    }else{
     db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-     .run(jobId,customerId,vehicleId,leadId||'',bookingId,title,'scheduled',v.description,now,now);
+     .run(jobId,customerId,vehicleId,leadId||'',bookingId||'',title,scheduled?'scheduled':'confirmed',v.description,now,now);
    }
    if(editingStaff){
     db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(jobId);
@@ -205,7 +218,8 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    auditWrite(db,user,modifying?'workflow.booking.modified':'workflow.booking.created',jobId);
    db.exec('COMMIT');
   }catch(error){db.exec('ROLLBACK');throw error;}
-  return {ok:true,customer_id:customerId,job_id:jobId,booking_id:bookingId,existing_customer:!!existing,modified:modifying};
+  return {ok:true,customer_id:customerId,job_id:jobId,booking_id:bookingId,
+   scheduled,existing_customer:!!existing,modified:modifying};
  }
  if(action==='assign'){
   if(scoped(user))fail('Only unrestricted dispatchers can reassign technicians.',403);
