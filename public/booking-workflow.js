@@ -133,7 +133,7 @@
     start_at:local(booking?.start_at),end_at:local(booking?.end_at),staff_id:existing?.staff?.[0]?.user_id||''};
    state={view:'booking',jobId,customerId:customerId||job?.customer_id||'',leadId:leadId||job?.lead_id||'',
     settings,origin:jobId?'job':customerId?'customer':'new'};
-   const subtitle=jobId&&scheduled?'Edit the original booking. Customer, job and calendar stay linked.':
+   const subtitle=jobId?(scheduled?'Edit the existing job and calendar appointment.':'Update this job or add an appointment whenever the customer is ready.'):
     leadId?'Convert this enquiry into a booked job. The original lead is preserved.':
     customerId?'Book another service for this customer.':'Book a phone enquiry or walk-in in one step.';
    const member=settings.staff.map(u=>[u.id,u.name]);
@@ -171,7 +171,7 @@
     '<label class="fxw-field"><span>Additional instructions</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label></details>'+
     '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
     formButtons(jobId?'Save job changes':'Book job')+'</form>';
-   const d=show(jobId&&scheduled?'Modify booking':'Book job',subtitle,body);
+   const d=show(jobId?(scheduled?'Modify booking':'Update job / schedule'):'Book job',subtitle,body);
    window.initFxVehiclePickers?.(d);
    window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
@@ -227,7 +227,7 @@
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
     overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
-    '<div class="fxw-controls">'+(opts.can_book?btn('Modify booking','edit'):'')+
+    '<div class="fxw-controls">'+(opts.can_book?btn(data.booking?'Modify booking':'Schedule job','edit'):'')+
     (data.financial_access?btn('Invoices & payments','billing','secondary'):'')+
     (opts.can_assign?btn('Technician','assign','secondary'):'')+
     (!opts.can_book&&opts.can_change_status?btn('Update progress','status','secondary'):'')+'</div>'+
