@@ -60,7 +60,35 @@
  const choices=(values,selected)=>values.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(selected||'')?' selected':'')+'>'+esc(label)+'</option>').join('');
  const text=(name,label,value='',attrs='')=>'<label class="fxw-field"><span>'+esc(label)+'</span><input name="'+esc(name)+'" value="'+escapeAttr(value)+'" '+attrs+'></label>';
  const number=(name,label,value='',attrs='')=>text(name,label,value,'type="number" '+attrs);
- const formButtons=title=>'<footer class="fxw-form-footer"><button type="button" class="fxw-btn secondary" data-fxw-action="back">Back</button><button type="submit" class="fxw-btn">'+esc(title)+'</button></footer>';
+ const formButtons=title=>'<div class="fxw-form-feedback" data-fxw-feedback role="status" aria-live="polite" hidden></div>'+
+  '<footer class="fxw-form-footer"><button type="button" class="fxw-btn secondary" data-fxw-action="back">Back</button><button type="submit" class="fxw-btn">'+esc(title)+'</button></footer>';
+ // Use the same fallback values and live NHTSA-backed picker as the public
+ // booking form. The standalone dialog is created after DOMContentLoaded.
+ const vehicleFields=values=>{
+  const catalog=window.fxVehiclePickerFallback?.()||{makes:[],modelsFor:()=>[]};
+  const year=String(values.year||''),make=String(values.make||''),model=String(values.model||'');
+  const makes=catalog.makes||[];
+  const knownMake=makes.includes(make),makeValue=make?(knownMake?make:'Other'):'';
+  const models=knownMake?catalog.modelsFor(make):[];
+  const knownModel=models.includes(model),modelValue=model?(knownModel?model:'Other'):'';
+  const years=Array.from({length:new Date().getFullYear()+2-1950+1},(_,i)=>String(new Date().getFullYear()+2-i));
+  if(year&&!years.includes(year))years.unshift(year);
+  const selectedOptions=(items,value,label)=>choices([['',label],...items.map(item=>[item,item]),['Other','Other / not listed']],value);
+  const optionYear=choices([['','Choose year'],...years.map(item=>[item,item])],year);
+  const makeOptions=selectedOptions(makes,makeValue,'Choose make');
+  const modelOptions=selectedOptions(models,modelValue,'Choose model');
+  return '<div data-vehicle-picker class="fxw-grid fxw-vehicle-picker">'+
+   '<div class="fxw-field"><label for="fxw-vehicle-year">Vehicle year (optional)</label>'+
+    '<select name="year" id="fxw-vehicle-year" data-vehicle-year>'+optionYear+'</select></div>'+
+   '<div class="fxw-field" data-vehicle-step="make"><label for="fxw-vehicle-make">Make (optional)</label>'+
+    '<select name="make" id="fxw-vehicle-make" data-vehicle-make>'+makeOptions+'</select>'+
+    '<input data-vehicle-other-make aria-label="Enter another vehicle make" maxlength="100" placeholder="Enter unlisted make" value="'+esc(knownMake?'':make)+'" hidden disabled></div>'+
+   '<div class="fxw-field" data-vehicle-step="model"><label for="fxw-vehicle-model">Model (optional)</label>'+
+    '<select name="model" id="fxw-vehicle-model" data-vehicle-model>'+modelOptions+'</select>'+
+    '<input data-vehicle-other-model aria-label="Enter another vehicle model" maxlength="100" placeholder="Enter unlisted model" value="'+esc(knownModel?'':model)+'" hidden disabled></div>'+
+   text('plate','Plate number (optional)',values.plate||'','maxlength="30"')+
+   '</div>';
+ };
  const overviewLink=(value,label)=>'<span class="fxw-fact"><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong></span>';
  let state=null;
  async function book({leadId='',customerId='',jobId=''}={}){
