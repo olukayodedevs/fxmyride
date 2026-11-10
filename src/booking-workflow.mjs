@@ -246,6 +246,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    }
    if(leadId)db.prepare("UPDATE leads SET status='booked' WHERE id=?").run(leadId);
    auditWrite(db,user,modifying?'workflow.booking.modified':'workflow.booking.created',jobId);
+   for(const extraId of addedJobIds)auditWrite(db,user,'workflow.booking.extra_job_created',extraId);
    db.exec('COMMIT');
   }catch(error){db.exec('ROLLBACK');throw error;}
   return {ok:true,customer_id:customerId,job_id:jobId,job_ids:[jobId,...addedJobIds],booking_id:bookingId,
