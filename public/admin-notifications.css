@@ -41,4 +41,27 @@
 .admin-app .fx-notification-empty,.admin-app .fx-notification-error{padding:14px 17px;font-size:.83rem;color:#5e6e80}
 .admin-app .fx-notification-error{color:#9c202a}
 .admin-app .fx-notification-footer{display:block;text-align:center;padding:13px;color:#a52230;font-size:.82rem;font-weight:700;text-decoration:none}
-@media(max-width:520px){.admin-app .fx-notification-menu{right:-80px}.admin-app .fx-notification-toggle{width:42px;height:42px}}
+/* On phones the bell can sit in the middle of a crowded toolbar. A dropdown
+   positioned relative to the bell can extend past the left edge of the screen.
+   Use the *viewport* as the positioning reference instead. */
+@media(max-width:520px){
+ .admin-app .fx-notification-toggle{width:42px;height:42px}
+ .admin-app .fx-notification-menu{
+  position:fixed;
+  top:var(--fx-notification-top,80px);
+  left:max(12px,env(safe-area-inset-left));
+  right:max(12px,env(safe-area-inset-right));
+  width:auto;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  max-height:min(520px,calc(100dvh - var(--fx-notification-top,80px) - max(12px,env(safe-area-inset-bottom))));
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+ }
+ .admin-app .fx-notification-head>*{min-width:0}
+ .admin-app .fx-notification-link,
+ .admin-app .fx-notification-title,
+ .admin-app .fx-notification-date{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
