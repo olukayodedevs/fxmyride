@@ -387,7 +387,7 @@
       });};
      }
      d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"],[data-fxw-action^="delete:"]').forEach(button=>{
-      button.onclick=()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
+      button.onclick=async()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
        if(!i)return;
        if(kind==='delete'){
         if(!opts.can_delete||i.status!=='draft')return;
