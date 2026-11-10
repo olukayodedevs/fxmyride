@@ -45,11 +45,28 @@
  };
  const showError=error=>note(error?.message||'Something went wrong.',true);
  const submit=async(form,callback)=>{
-  if(busy||!form.reportValidity())return;
-  busy=true;note('Saving…');
-  const buttons=[...form.querySelectorAll('[type=submit]')];buttons.forEach(b=>b.disabled=true);
+  if(busy)return;
+  const feedback=form.querySelector('[data-fxw-feedback]');
+  const update=(message,error=false)=>{
+   if(feedback){feedback.hidden=!message;feedback.dataset.error=String(error);feedback.textContent=message;}
+   else note(message,error);
+  };
+  // The old native required date fields made Safari scroll to the top with
+  // no explanation. Explain the actual invalid field beside the save button.
+  if(!form.checkValidity()){
+   const invalid=[...form.elements].find(field=>field.willValidate&&!field.checkValidity());
+   invalid?.closest('details')?.setAttribute('open','');
+   const label=invalid?.labels?.[0]?.textContent?.trim()?.replace(/\s*\*$/,'')||'the highlighted field';
+   update('Please check '+label+'. '+(invalid?.validity?.valueMissing?'This is required.':'Enter a valid value.'),true);
+   invalid?.focus({preventScroll:true});
+   invalid?.scrollIntoView({block:'center',behavior:'smooth'});
+   return;
+  }
+  busy=true;update('Saving job…');
+  const buttons=[...form.querySelectorAll('[type=submit]')];buttons.forEach(button=>button.disabled=true);
   try{await callback(new FormData(form));dirty=false;}
-  catch(e){showError(e);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+  catch(error){update(error?.message||'Unable to save this job. Please try again.',true);}
+  finally{busy=false;buttons.forEach(button=>button.disabled=false);}
  };
  const formValue=(fd,k)=>String(fd.get(k)||'').trim();
  const formatPhone=record=>[record?.phone,record?.email].filter(Boolean).map(esc).join(' · ');
@@ -60,7 +77,35 @@
  const choices=(values,selected)=>values.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(selected||'')?' selected':'')+'>'+esc(label)+'</option>').join('');
  const text=(name,label,value='',attrs='')=>'<label class="fxw-field"><span>'+esc(label)+'</span><input name="'+esc(name)+'" value="'+escapeAttr(value)+'" '+attrs+'></label>';
  const number=(name,label,value='',attrs='')=>text(name,label,value,'type="number" '+attrs);
- const formButtons=title=>'<footer class="fxw-form-footer"><button type="button" class="fxw-btn secondary" data-fxw-action="back">Back</button><button type="submit" class="fxw-btn">'+esc(title)+'</button></footer>';
+ const formButtons=title=>'<div class="fxw-form-feedback" data-fxw-feedback role="status" aria-live="polite" hidden></div>'+
+  '<footer class="fxw-form-footer"><button type="button" class="fxw-btn secondary" data-fxw-action="back">Back</button><button type="submit" class="fxw-btn">'+esc(title)+'</button></footer>';
+ // Use the same fallback values and live NHTSA-backed picker as the public
+ // booking form. The standalone dialog is created after DOMContentLoaded.
+ const vehicleFields=values=>{
+  const catalog=window.fxVehiclePickerFallback?.()||{makes:[],modelsFor:()=>[]};
+  const year=String(values.year||''),make=String(values.make||''),model=String(values.model||'');
+  const makes=catalog.makes||[];
+  const knownMake=makes.includes(make),makeValue=make?(knownMake?make:'Other'):'';
+  const models=knownMake?catalog.modelsFor(make):[];
+  const knownModel=models.includes(model),modelValue=model?(knownModel?model:'Other'):'';
+  const years=Array.from({length:new Date().getFullYear()+2-1950+1},(_,i)=>String(new Date().getFullYear()+2-i));
+  if(year&&!years.includes(year))years.unshift(year);
+  const selectedOptions=(items,value,label)=>choices([['',label],...items.map(item=>[item,item]),['Other','Other / not listed']],value);
+  const optionYear=choices([['','Choose year'],...years.map(item=>[item,item])],year);
+  const makeOptions=selectedOptions(makes,makeValue,'Choose make');
+  const modelOptions=selectedOptions(models,modelValue,'Choose model');
+  return '<div data-vehicle-picker class="fxw-grid fxw-vehicle-picker">'+
+   '<div class="fxw-field"><label for="fxw-vehicle-year">Vehicle year (optional)</label>'+
+    '<select name="year" id="fxw-vehicle-year" data-vehicle-year>'+optionYear+'</select></div>'+
+   '<div class="fxw-field" data-vehicle-step="make"><label for="fxw-vehicle-make">Make (optional)</label>'+
+    '<select name="make" id="fxw-vehicle-make" data-vehicle-make>'+makeOptions+'</select>'+
+    '<input data-vehicle-other-make aria-label="Enter another vehicle make" maxlength="100" placeholder="Enter unlisted make" value="'+esc(knownMake?'':make)+'" hidden disabled></div>'+
+   '<div class="fxw-field" data-vehicle-step="model"><label for="fxw-vehicle-model">Model (optional)</label>'+
+    '<select name="model" id="fxw-vehicle-model" data-vehicle-model>'+modelOptions+'</select>'+
+    '<input data-vehicle-other-model aria-label="Enter another vehicle model" maxlength="100" placeholder="Enter unlisted model" value="'+esc(knownModel?'':model)+'" hidden disabled></div>'+
+   text('plate','Plate number (optional)',values.plate||'','maxlength="30"')+
+   '</div>';
+ };
  const overviewLink=(value,label)=>'<span class="fxw-fact"><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong></span>';
  let state=null;
  async function book({leadId='',customerId='',jobId=''}={}){
@@ -88,37 +133,53 @@
     start_at:local(booking?.start_at),end_at:local(booking?.end_at),staff_id:existing?.staff?.[0]?.user_id||''};
    state={view:'booking',jobId,customerId:customerId||job?.customer_id||'',leadId:leadId||job?.lead_id||'',
     settings,origin:jobId?'job':customerId?'customer':'new'};
-   const subtitle=jobId&&scheduled?'Edit the original booking. Customer, job and calendar stay linked.':
+   const subtitle=jobId?(scheduled?'Edit the existing job and calendar appointment.':'Update this job or add an appointment whenever the customer is ready.'):
     leadId?'Convert this enquiry into a booked job. The original lead is preserved.':
     customerId?'Book another service for this customer.':'Book a phone enquiry or walk-in in one step.';
    const member=settings.staff.map(u=>[u.id,u.name]);
-   const body='<form id="fxw-book-form" class="fxw-form">'+
-     (leadId?'<div class="fxw-info">Booking from an existing service request. Nothing becomes a customer until you save this booking.</div>':'')+
-     '<h3>1. Customer & contact</h3><div class="fxw-grid">'+
-     text('name','Full name',value.name,'required maxlength="120" autocomplete="name"')+
-     text('phone','Phone number',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
-     text('email','Email (optional)',value.email,'type="email" maxlength="180" autocomplete="email"')+
-     '</div><h3>2. Service & appointment</h3><div class="fxw-grid">'+
-     text('service','Service / job title',value.service,'required maxlength="140" placeholder="e.g. Tire change"')+
-     text('start_at','Start date & time',value.start_at,'type="datetime-local" required')+
-     text('end_at','End date & time',value.end_at,'type="datetime-local" required')+
-     (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
-     '</div><label class="fxw-field"><span>Job notes (optional)</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label>'+
-     '<details class="fxw-optional"><summary>Optional address & vehicle details</summary><p>Only complete what you already know. Plate number is optional.</p><div class="fxw-grid">'+
-     text('address','Service address',value.address,'maxlength="250" autocomplete="street-address"')+
-     text('city','City / town',value.city,'maxlength="100"')+
-     text('postal_code','Postal code',value.postal_code,'maxlength="20"')+
-     text('year','Vehicle year',value.year,'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 2020"')+
-     text('make','Vehicle make',value.make,'maxlength="100"')+
-     text('model','Vehicle model',value.model,'maxlength="100"')+
-     text('plate','Plate number',value.plate,'maxlength="30"')+'</div></details>'+
-     '<div class="fxw-info">One save creates or updates the customer, job and calendar booking together. It does not send emails, charge payments or create an invoice.</div>'+
-     formButtons(jobId&&scheduled?'Save booking changes':'Book job')+'</form>';
-   const d=show(jobId&&scheduled?'Modify booking':'Book job',subtitle,body);
-   if(!settings.can_assign)d.querySelector('form').insertAdjacentHTML('beforeend','');
+   // Only name, phone and job type are required. A job can be scheduled later.
+   const dateFields='<details class="fxw-optional fxw-schedule" '+(scheduled?'open':'')+'>'+
+    '<summary>Appointment date & time (optional)</summary>'+
+    '<p>Leave both blank to confirm the job now and schedule it later from Jobs or Calendar.</p><div class="fxw-grid">'+
+    text('start_at','Start date & time',value.start_at,'type="datetime-local"')+
+    text('end_at','End date & time',value.end_at,'type="datetime-local"')+'</div></details>';
+   const hasExtras=Boolean(value.address||value.city||value.postal_code||value.year||value.make||value.model||value.plate);
+   const body='<form id="fxw-book-form" class="fxw-form" novalidate>'+
+    (leadId?'<div class="fxw-info">Service request selected. Saving links it to the customer and job.</div>':'')+
+    '<h3>1. Customer & contact</h3><p class="fxw-step-note">Just the essentials. Other information can be added later.</p>'+
+    '<div class="fxw-grid">'+
+    text('name','Full name *',value.name,'required maxlength="120" autocomplete="name"')+
+    text('phone','Phone number *',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
+    '</div><h3>2. Job details</h3><div class="fxw-grid">'+
+    text('service','Job type *',value.service,'required maxlength="140" list="fxw-job-types" placeholder="Select or type a service"')+
+    (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+
+     choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
+    '</div><datalist id="fxw-job-types">'+
+    ['Tire change','Tire mounting','Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Other service'].map(x=>'<option value="'+esc(x)+'"></option>').join('')+
+    '</datalist>'+
+    dateFields+
+    '<details class="fxw-optional" '+(hasExtras?'open':'')+'><summary>Vehicle & service address (optional)</summary>'+
+    '<p>Choose the vehicle year, make and model from the same searchable list used on the website. Plate number can be left blank.</p>'+
+    vehicleFields(value)+
+    '<div class="fxw-grid fxw-address-grid">'+
+    text('address','Service address',value.address,'maxlength="250" autocomplete="street-address"')+
+    text('city','City / town',value.city,'maxlength="100"')+
+    text('postal_code','Postal code',value.postal_code,'maxlength="20"')+
+    text('email','Customer email',value.email,'type="email" maxlength="180" autocomplete="email"')+
+    '</div></details>'+
+    '<details class="fxw-optional"><summary>Job notes (optional)</summary>'+
+    '<label class="fxw-field"><span>Additional instructions</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label></details>'+
+    '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
+    formButtons(jobId?'Save job changes':'Book job')+'</form>';
+   const d=show(jobId?(scheduled?'Modify booking':'Update job / schedule'):'Book job',subtitle,body);
+   window.initFxVehiclePickers?.(d);
+   window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
     const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
-    if(start.value&&!end.value){const t=new Date(start.value).getTime();if(Number.isFinite(t))end.value=local(t+3600000);}
+    if(start.value&&!end.value){
+     const t=new Date(start.value).getTime();
+     if(Number.isFinite(t))end.value=local(t+3600000);
+    }
    });
    d.querySelector('[data-fxw-action="back"]').onclick=()=>{
     if(dirty&&!confirm('Discard unsaved booking changes?'))return;
@@ -137,9 +198,13 @@
       address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
       year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
       staff_id:formValue(fd,'staff_id'),
-      start_at:new Date(formValue(fd,'start_at')).getTime(),end_at:new Date(formValue(fd,'end_at')).getTime()};
+      start_at:formValue(fd,'start_at')?new Date(formValue(fd,'start_at')).getTime():null,
+      end_at:formValue(fd,'end_at')?new Date(formValue(fd,'end_at')).getTime():null};
+     if((payload.start_at===null)!==(payload.end_at===null))
+      throw Error('Enter both appointment times, or leave both blank to schedule later.');
      const result=await api('booking-workflow',payload);
-     await openJob(result.job_id,jobId?'Booking updated.':'Booking confirmed. Customer, job and calendar were linked.');
+     await openJob(result.job_id,jobId?'Job updated.':
+      result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.');
     });
    };
   }catch(error){if(dialog)showError(error);else alert(error.message);}
@@ -162,7 +227,7 @@
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
     overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
-    '<div class="fxw-controls">'+(opts.can_book?btn('Modify booking','edit'):'')+
+    '<div class="fxw-controls">'+(opts.can_book?btn(data.booking?'Modify booking':'Schedule job','edit'):'')+
     (data.financial_access?btn('Invoices & payments','billing','secondary'):'')+
     (opts.can_assign?btn('Technician','assign','secondary'):'')+
     (!opts.can_book&&opts.can_change_status?btn('Update progress','status','secondary'):'')+'</div>'+

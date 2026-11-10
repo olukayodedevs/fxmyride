@@ -51,9 +51,10 @@ if(route==='leads'){
  if(method!=='PATCH')fail('Method not allowed.',405);
  if(!['incomplete','new','contacted','booked','completed','closed'].includes(d.status)||typeof d.notes!=='string'||d.notes.length>5000)fail('Invalid status or notes.');
  if(d.status==='booked'){
-  const linked=db.prepare('SELECT booking_id FROM work_orders WHERE lead_id=? LIMIT 1').get(d.id);
-  if(!linked?.booking_id||!db.prepare("SELECT 1 FROM bookings WHERE id=? AND status!='cancelled'").get(linked.booking_id))
-   fail('Use Book job to confirm an appointment before marking this lead as booked.',409);
+  // Booking a lead creates a confirmed work order even when the appointment
+  // date is still pending. Do not require a calendar event for that job.
+  const linked=db.prepare("SELECT id FROM work_orders WHERE lead_id=? AND status NOT IN ('draft','cancelled') LIMIT 1").get(d.id);
+  if(!linked)fail('Use Book job to confirm the customer and job before marking this lead as booked.',409);
  }
  if(d.follow_up_at!==null&&(!Number.isFinite(d.follow_up_at)||d.follow_up_at<0))fail('Invalid reminder.');
  const update=db.prepare('UPDATE leads SET status=?,notes=?,follow_up_at=? WHERE id=? AND deleted_at IS NULL AND archived_at IS NULL').run(d.status,d.notes,d.follow_up_at,d.id);

@@ -60,3 +60,33 @@
 .fxw-check-item{display:flex;align-items:center;gap:.7rem;padding:.7rem .8rem;border:1px solid #dce2e9;border-radius:10px;cursor:pointer;color:#253241;font-weight:550}
 .fxw-check-item input{width:1.2rem;height:1.2rem;flex-shrink:0;accent-color:#b72532}
 .fxw-check-item:has(input:disabled){opacity:.7;cursor:default}
+
+
+/* Mobile booking form: no sideways scroll, no oversized Safari date controls. */
+.fxw-dialog,.fxw-dialog *{box-sizing:border-box}
+.fxw-dialog .fxw-body{min-width:0;max-width:100%;overflow-x:hidden;overflow-y:auto}
+.fxw-dialog .fxw-form,.fxw-dialog .fxw-grid,.fxw-dialog .fxw-optional{min-width:0;max-width:100%}
+.fxw-dialog .fxw-grid>*{min-width:0;max-width:100%}
+.fxw-dialog .fxw-field{min-width:0;max-width:100%}
+.fxw-dialog .fxw-field input,.fxw-dialog .fxw-field select,
+.fxw-dialog .fxw-field textarea{min-width:0;max-width:100%;width:100%;font-size:max(16px,1rem)}
+.fxw-dialog .fxw-field input[type="datetime-local"]{-webkit-appearance:auto;appearance:auto;min-width:0;width:100%;max-width:100%;font-variant-numeric:tabular-nums}
+.fxw-dialog .fxw-step-note{margin:0 0 .25rem;font-size:.9rem}
+.fxw-dialog .fxw-schedule>p{font-size:.85rem;margin:.3rem 0 .85rem}
+.fxw-dialog .fxw-vehicle-picker{margin:.9rem 0}
+.fxw-dialog .fxw-vehicle-picker .fx-vehicle-combo{width:100%;min-width:0;max-width:100%}
+.fxw-dialog .fxw-vehicle-picker .fx-vehicle-combo>input[type="search"]{width:100%;min-width:0;max-width:100%}
+.fxw-dialog .fxw-vehicle-picker [data-vehicle-other-make]:not([hidden]),
+.fxw-dialog .fxw-vehicle-picker [data-vehicle-other-model]:not([hidden]){margin-top:.55rem}
+.fxw-dialog .fxw-address-grid{margin:.9rem 0}
+.fxw-form-feedback{border:1px solid #cfdded;border-radius:9px;background:#f2f7fc;color:#26435d;padding:.85rem 1rem;font-size:.88rem;line-height:1.5}
+.fxw-form-feedback[data-error="true"]{border-color:#efcbce;background:#fff2f2;color:#87272e}
+.fxw-form-feedback[hidden]{display:none}
+@media(max-width:620px){
+ .fxw-dialog .fxw-form{gap:.75rem}
+ .fxw-dialog .fxw-form h3{margin:1rem 0 .25rem}
+ .fxw-dialog .fxw-field{gap:.35rem}
+ .fxw-dialog .fxw-form-footer{position:sticky;bottom:0;background:#fff;padding:.8rem 0;z-index:3}
+ .fxw-dialog .fxw-form-footer .fxw-btn{min-height:46px;flex:1}
+ .fxw-dialog .fxw-grid{gap:.7rem}
+}

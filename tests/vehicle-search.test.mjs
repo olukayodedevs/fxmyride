@@ -16,7 +16,7 @@ test('shared vehicle search is loaded on public booking and apartment event page
  for(const route of ['/booknow','/booknow/tires','/booknow/oil-change','/booknow/battery'])assert.ok(publicPaths.includes(route));
  assert.ok(publicPaths.some(path=>path.startsWith('/services/')));
  const flyer=publicHtml.slice(publicHtml.indexOf('function flyerBookingPage('),publicHtml.indexOf('export function publicPage('));
- assert.match(flyer,/vehicle-picker\.js\?v=nhtsa-20261030/);
+ assert.match(flyer,/vehicle-picker\.js\?v=20261110-bookjob-catalog/);
  assert.match(flyer,/vehicle-search\.js\?v=20261105-shared/);
  assert.match(flyer,/vehicle-search\.css\?v=20261105-shared/);
 });
