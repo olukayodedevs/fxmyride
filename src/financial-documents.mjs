@@ -26,6 +26,11 @@ export function migrateFinancialDocuments(db) {
  if (!cacheColumns.includes('pdf_sha256')) db.exec("ALTER TABLE invoice_pdf_cache ADD COLUMN pdf_sha256 TEXT NOT NULL DEFAULT ''");
  if (!cacheColumns.includes('snapshot_sha256')) db.exec("ALTER TABLE invoice_pdf_cache ADD COLUMN snapshot_sha256 TEXT NOT NULL DEFAULT ''");
  db.exec(`
+  CREATE TABLE IF NOT EXISTS invoice_work_orders(
+   invoice_id TEXT NOT NULL REFERENCES invoices(id),work_order_id TEXT NOT NULL REFERENCES work_orders(id),
+   PRIMARY KEY(invoice_id,work_order_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_work_orders_job ON invoice_work_orders(work_order_id,invoice_id);
   CREATE TABLE IF NOT EXISTS financial_number_sequences(year INTEGER PRIMARY KEY,next_number INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS financial_invoice_snapshots(
    invoice_id TEXT PRIMARY KEY REFERENCES invoices(id),invoice_number TEXT NOT NULL UNIQUE,
@@ -89,6 +94,9 @@ export function migrateFinancialDocuments(db) {
   CREATE TRIGGER IF NOT EXISTS immutable_document_event_delete BEFORE DELETE ON financial_document_events
    BEGIN SELECT RAISE(ABORT,'Document history is append-only'); END;
  `);
+ // Additive, repeatable backfill: existing PDFs keep their primary work order.
+ db.exec(`INSERT OR IGNORE INTO invoice_work_orders(invoice_id,work_order_id)
+  SELECT id,work_order_id FROM invoices WHERE work_order_id IS NOT NULL AND work_order_id!=''`);
  // Preserve existing issued records before any subsequent customer/brand edits.
  // The origin distinguishes a preserved legacy state from a historical original.
  if (!db.prepare('SELECT name FROM migrations WHERE name=?').get('financial-documents-v1')) {
@@ -149,6 +157,22 @@ function selectInvoice(db, id) {
  if (!invoice) fail('Invoice not found.', 404);
  return invoice;
 }
+function linkedJobs(db, invoice) {
+ const ids=db.prepare('SELECT work_order_id FROM invoice_work_orders WHERE invoice_id=? ORDER BY rowid').all(invoice.id).map(row=>row.work_order_id);
+ return ids.length?ids:[invoice.work_order_id];
+}
+function validatedJobIds(db,data,primary) {
+ const values=data.work_order_ids===undefined?[primary.id]:data.work_order_ids;
+ if(!Array.isArray(values)||!values.length||values.length>20||values.some(id=>typeof id!=='string'||!id))fail('Select between 1 and 20 jobs for the invoice.');
+ const ids=[...new Set(values)];
+ if(!ids.includes(primary.id))fail('The current job must be included on the invoice.');
+ for(const id of ids){const job=selectJob(db,id);if(job.customer_id!==primary.customer_id)fail('All invoice jobs must belong to this customer.',409);}
+ return ids;
+}
+function linkInvoiceJobs(db,invoiceId,ids){
+ const insert=db.prepare('INSERT OR IGNORE INTO invoice_work_orders(invoice_id,work_order_id) VALUES(?,?)');
+ for(const id of ids)insert.run(invoiceId,id);
+}
 function selectJob(db, id) {
  const job = db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(id || ''));
  if (!job) fail('Choose a valid work order.');
@@ -179,11 +203,13 @@ function snapshotParts(db, invoice) {
  const customer = db.prepare('SELECT * FROM customers WHERE id=?').get(invoice.customer_id);
  const job = db.prepare('SELECT * FROM work_orders WHERE id=?').get(invoice.work_order_id);
  const vehicle = job?.vehicle_id ? db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id) : null;
+ const jobs=linkedJobs(db,invoice).map(id=>db.prepare('SELECT id,title,vehicle_id FROM work_orders WHERE id=?').get(id)).filter(Boolean);
  const keep = (value, keys) => value ? Object.fromEntries(keys.map(key => [key, value[key] ?? ''])) : null;
  return {
-  schema_version: 2, invoice: {...invoice},
+  schema_version: 3, invoice: {...invoice},
   customer: keep(customer, ['id', 'name', 'email', 'phone', 'address', 'city', 'postal_code']),
-  job: keep(job, ['id', 'title', 'vehicle_id']), vehicle: keep(vehicle, ['id', 'year', 'make', 'model', 'plate']),
+  job: keep(job, ['id', 'title', 'vehicle_id']), jobs:jobs.map(row=>keep(row,['id','title','vehicle_id'])),
+  vehicle: keep(vehicle, ['id', 'year', 'make', 'model', 'plate']),
   business: {name: identity.legal_name || 'FxMyRide', address: identity.address || '', tax_registration: identity.tax_registration || '', email: current.email, phone: current.phoneLive?current.phone:'', service_areas: current.areas, website: 'fxmyride.ca'},
   // The original invoice is reproducible. Later receipts/credits are separate records.
   payments: []
@@ -193,7 +219,7 @@ function issueInvoice(db, id, userId, origin = 'issued', legacy = false) {
  const invoice = selectInvoice(db, id);
  const prior = db.prepare('SELECT * FROM financial_invoice_snapshots WHERE invoice_id=?').get(invoice.id);
  if (prior) return {invoice, snapshot: parse(prior.snapshot_json), existing: true};
- if (!legacy && invoice.status === 'void') fail('A void invoice cannot be issued.', 409);
+ if (!legacy && ['void','deleted'].includes(invoice.status)) fail('A void or deleted invoice cannot be issued.', 409);
  if (!legacy) { selectJob(db, invoice.work_order_id); periodOpen(db, Date.now()); periodOpen(db, invoice.created_at); }
  const now = Date.now();
  const invoice_number = invoice.invoice_number || nextInvoiceNumber(db, new Date(now).getUTCFullYear());
@@ -214,6 +240,7 @@ function invoiceBalance(db, invoice) {
 
 export function getInvoiceDocument(db, id, options = {}) {
  const invoice = selectInvoice(db, id), now = options.now ?? Date.now();
+ if(invoice.status==='deleted')fail('This draft invoice was deleted.',404);
  pruneInvoiceDocumentCache(db, now);
  const record = db.prepare('SELECT * FROM financial_invoice_snapshots WHERE invoice_id=?').get(id);
  let snapshot;
@@ -321,7 +348,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
      (SELECT COUNT(*) FROM financial_legal_holds h WHERE h.invoice_id=i.id AND h.active=1) legal_holds
      FROM invoices i LEFT JOIN customers customer ON customer.id=i.customer_id
      LEFT JOIN financial_invoice_snapshots s ON s.invoice_id=i.id LEFT JOIN invoice_pdf_cache c ON c.invoice_id=i.id
-     ORDER BY i.created_at DESC LIMIT 2000`).all(), holds: db.prepare('SELECT * FROM financial_legal_holds ORDER BY created_at DESC LIMIT 500').all(), events: db.prepare('SELECT * FROM financial_document_events ORDER BY created_at DESC LIMIT 500').all()};
+     WHERE i.status!='deleted' ORDER BY i.created_at DESC LIMIT 2000`).all(), holds: db.prepare('SELECT * FROM financial_legal_holds ORDER BY created_at DESC LIMIT 500').all(), events: db.prepare('SELECT * FROM financial_document_events ORDER BY created_at DESC LIMIT 500').all()};
   }
   if (method !== 'POST') fail('Method not allowed.', 405);
   requirePermission(user, 'documents.manage');
@@ -355,7 +382,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  requirePermission(user, 'finance.view');
  if (method === 'GET') return {
   estimates: db.prepare('SELECT * FROM estimates ORDER BY created_at DESC LIMIT 2000').all(),
-  invoices: db.prepare('SELECT * FROM invoices ORDER BY created_at DESC LIMIT 2000').all().map(i => ({...i, ...invoiceBalance(db, i)})),
+  invoices: db.prepare("SELECT * FROM invoices WHERE status!='deleted' ORDER BY created_at DESC LIMIT 2000").all().map(i => ({...i, ...invoiceBalance(db, i), work_order_ids: linkedJobs(db,i)})),
   payments: db.prepare('SELECT * FROM payment_records ORDER BY created_at DESC LIMIT 3000').all(),
   credit_notes: db.prepare('SELECT * FROM financial_credit_notes ORDER BY created_at DESC LIMIT 2000').all(),
   corrections: db.prepare('SELECT * FROM financial_invoice_corrections ORDER BY created_at DESC LIMIT 1000').all(),
@@ -366,10 +393,12 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  const now = Date.now(), action = String(data.action || '');
  if (action === 'estimate' || action === 'invoice_direct') {
   const job = selectJob(db, data.work_order_id), totals = totalsFor(db, data), id = randomUUID();
+  const jobIds=action==='invoice_direct'?validatedJobIds(db,data,job):[job.id];
   periodOpen(db, now);
   const table = action === 'estimate' ? 'estimates' : 'invoices';
   return transaction(db, () => {
    db.prepare(`INSERT INTO ${table}(id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,'draft','CAD',?,?,?,?,?,?)`).run(id, job.id, job.customer_id, totals.lines_json, totals.subtotal_cents, totals.tax_cents, totals.total_cents, now, now);
+   if(table==='invoices')linkInvoiceJobs(db,id,jobIds);
    audit(action === 'estimate' ? 'estimate.created' : 'invoice.created', id); return {ok: true, id};
   });
  }
@@ -387,19 +416,41 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
   return transaction(db, () => {
    const estimate = db.prepare('SELECT * FROM estimates WHERE id=?').get(String(data.estimate_id || ''));
    if (!estimate) fail('Estimate not found.', 404);
-   const prior = db.prepare('SELECT id FROM invoices WHERE estimate_id=?').get(estimate.id);
+   const prior = db.prepare("SELECT id FROM invoices WHERE estimate_id=? AND status!='deleted'").get(estimate.id);
    if (prior) return {ok: true, id: prior.id, existing: true};
    if (estimate.status === 'declined') fail('A declined estimate cannot become an invoice.', 409);
    selectJob(db, estimate.work_order_id); periodOpen(db, now);
    const id = randomUUID();
    db.prepare("INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,'draft',?,?,?,?,?,?,?)").run(id, estimate.id, estimate.work_order_id, estimate.customer_id, estimate.currency, estimate.lines_json, estimate.subtotal_cents, estimate.tax_cents, estimate.total_cents, now, now);
+   linkInvoiceJobs(db,id,[estimate.work_order_id]);
    audit('invoice.created', id); return {ok: true, id};
+  });
+ }
+ if(action==='invoice_delete') {
+  // Keep an audit tombstone; issued, paid, credited, corrected and held invoices remain immutable.
+  if(!user.is_owner)fail('Only the owner can delete a draft invoice.',403);
+  return transaction(db,()=>{
+   const invoice=selectInvoice(db,data.id);
+   if(invoice.status!=='draft'||invoice.issued_at||invoice.invoice_number)fail('Only unissued draft invoices can be deleted. Void or correct issued invoices instead.',409);
+   if(db.prepare('SELECT 1 FROM financial_invoice_snapshots WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM payment_records WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_credit_notes WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_legal_holds WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_invoice_corrections WHERE original_invoice_id=? OR replacement_invoice_id=?').get(invoice.id,invoice.id))
+    fail('This invoice has financial history and cannot be deleted.',409);
+   periodOpen(db,now);periodOpen(db,invoice.created_at);
+   db.prepare("UPDATE invoices SET status='deleted',updated_at=? WHERE id=?").run(now,invoice.id);
+   db.prepare('DELETE FROM invoice_pdf_cache WHERE invoice_id=?').run(invoice.id);
+   recordEvent(db,user.id,invoice.id,'invoice.draft_deleted',{previous_status:'draft'});
+   audit('invoice.draft_deleted',invoice.id);
+   return {ok:true,id:invoice.id,deleted:true};
   });
  }
  if (action === 'invoice_issue' || action === 'invoice_status') {
   if (action === 'invoice_issue') requirePermission(user, 'finance.approve');
   return transaction(db, () => {
    const invoice = selectInvoice(db, data.id);
+   if(invoice.status==='deleted')fail('This draft invoice was deleted.',409);
    const status = action === 'invoice_issue' ? 'sent' : data.status;
    if (!['draft', 'sent', 'void'].includes(status)) fail('Invalid invoice status.');
    if (status === 'sent') {
@@ -419,7 +470,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  if (action === 'payment') {
   return transaction(db, () => {
    const invoice = selectInvoice(db, data.invoice_id);
-   if (invoice.status === 'void') fail('Choose an active invoice.');
+   if (invoice.status === 'void' || invoice.status==='deleted') fail('Choose an active invoice.');
    if (!money(data.amount_cents) || data.amount_cents === 0) fail('Enter a valid payment amount.');
    const provider = String(data.provider || '').trim(), reference = String(data.provider_reference || '').trim();
    if (!['cash', 'etransfer', 'card', 'cheque', 'other'].includes(provider) || reference.length > 150) fail('Choose a payment method.');
@@ -453,10 +504,12 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
   const reason = reasonText(data.reason), totals = totalsFor(db, data);
   return transaction(db, () => {
    const original = selectInvoice(db, data.id);
+   if(original.status==='deleted')fail('A deleted draft cannot be corrected.',409);
    if (invoiceBalance(db, original).credited_cents) fail('This invoice already has credits. Review them before creating a correction.', 409);
    const credit = creditNote(db, user, {...data, invoice_id: original.id, amount_cents: original.total_cents, reason}, audit);
    const id = randomUUID();
    db.prepare("INSERT INTO invoices(id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,'draft',?,?,?,?,?,?,?)").run(id, original.work_order_id, original.customer_id, original.currency, totals.lines_json, totals.subtotal_cents, totals.tax_cents, totals.total_cents, now, now);
+   linkInvoiceJobs(db,id,linkedJobs(db,original));
    db.prepare('INSERT INTO financial_invoice_corrections(id,original_invoice_id,replacement_invoice_id,credit_note_id,reason,created_by,created_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(), original.id, id, credit.id, reason, user.id, now);
    recordEvent(db, user.id, original.id, 'invoice.corrected', {replacement_invoice_id: id, credit_note_id: credit.id}); audit('invoice.corrected', original.id);
    return {ok: true, id, original_invoice_id: original.id, credit_note_id: credit.id, replacement_status: 'draft', external_refund_processed: false};

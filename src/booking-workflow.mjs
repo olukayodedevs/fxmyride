@@ -25,6 +25,7 @@ const cleanInputs=data=>{
   postal_code:string(data.postal_code,20),description:string(data.description,4000),
   year:string(data.year,4),make:string(data.make,100),model:string(data.model,100),
   plate:string(data.plate,30),staff_id:string(data.staff_id,100),
+  extra_jobs:data.extra_jobs===undefined?[]:data.extra_jobs,
   start_at:data.start_at===undefined||data.start_at===null||data.start_at===''?null:Number(data.start_at),
   end_at:data.end_at===undefined||data.end_at===null||data.end_at===''?null:Number(data.end_at)
  };
@@ -32,6 +33,14 @@ const cleanInputs=data=>{
    v.email.length>180||!emailValid(v.email)||v.service.length<2||v.service.length>140||
    v.address.length>250||v.city.length>100||v.postal_code.length>20||v.description.length>4000)
   fail('Check the customer, phone and service details.');
+ if(!Array.isArray(v.extra_jobs)||v.extra_jobs.length>10)fail('Choose no more than 10 additional jobs.');
+ v.extra_jobs=v.extra_jobs.map(item=>{
+  if(!item||typeof item!=='object'||typeof item.service!=='string'||typeof (item.description??'')!=='string')
+   fail('Check the additional jobs.');
+  const service=item.service.trim(),description=(item.description??'').trim();
+  if(service.length<2||service.length>140||description.length>4000)fail('Check each additional job type and notes.');
+  return {service,description};
+ });
  // A customer and job can be confirmed without choosing a calendar slot.
  // If a time is supplied, both dates must be valid; no half-booked records.
  if((v.start_at===null)!==(v.end_at===null))
@@ -76,10 +85,14 @@ const staffFor=(db,id)=>{
 };
 const auditWrite=(db,user,action,target)=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
 const invoiceSummary=(db,jobId)=>{
- const invoices=db.prepare('SELECT id,status,total_cents,currency,created_at FROM invoices WHERE work_order_id=? ORDER BY created_at DESC').all(jobId);
+ const invoices=db.prepare(`SELECT DISTINCT i.id,i.status,i.total_cents,i.currency,i.created_at,i.work_order_id
+  FROM invoices i LEFT JOIN invoice_work_orders link ON link.invoice_id=i.id
+  WHERE (i.work_order_id=? OR link.work_order_id=?) AND i.status!='deleted' ORDER BY i.created_at DESC`).all(jobId,jobId);
  return invoices.map(inv=>{
   const paid=db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS paid FROM payment_records WHERE invoice_id=? AND status='received'").get(inv.id).paid;
-  return {...inv,work_order_id:jobId,paid_cents:paid,balance_cents:Math.max(0,inv.total_cents-paid)};
+  const credited=db.prepare('SELECT COALESCE(SUM(total_cents),0) AS total FROM financial_credit_notes WHERE invoice_id=?').get(inv.id).total;
+  const jobCount=db.prepare('SELECT COUNT(*) n FROM invoice_work_orders WHERE invoice_id=?').get(inv.id).n;
+  return {...inv,job_count:Math.max(1,jobCount),paid_cents:paid,credited_cents:credited,balance_cents:Math.max(0,inv.total_cents-paid-credited)};
  });
 };
 const getJob=(db,id,user)=>{
@@ -90,7 +103,11 @@ const getJob=(db,id,user)=>{
  const booking=job.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(job.booking_id):null;
  const vehicle=job.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
  const staff=db.prepare('SELECT a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id WHERE a.work_order_id=?').all(id);
- const result={job,customer,booking,vehicle,staff,financial_access:can(user,'finance.view')};
+ const groupId=job.booking_group_id||job.id;
+ let related=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE booking_group_id=? OR id=? ORDER BY created_at,id").all(groupId,groupId);
+ if(scoped(user))related=related.filter(row=>row.id===job.id||db.prepare('SELECT 1 FROM job_assignments WHERE work_order_id=? AND user_id=?').get(row.id,user.id));
+ const result={job,customer,booking,vehicle,staff,related_jobs:related,financial_access:can(user,'finance.view')};
+ if(can(user,'finance.manage')&&!scoped(user))result.customer_jobs=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE customer_id=? AND status!='cancelled' ORDER BY created_at DESC,id").all(job.customer_id);
  if(result.financial_access)result.invoices=invoiceSummary(db,id);
  return result;
 };
@@ -99,7 +116,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
  fullAccess(user);
  if(method==='GET'){
   if(query.get('booking_id')){
-   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=?').get(query.get('booking_id'));
+   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=? ORDER BY created_at,id LIMIT 1').get(query.get('booking_id'));
    if(!match)return {job:null,unlinked_booking:true};
    authorizeJob(db,user,match.id);
    return getJob(db,match.id,user);
@@ -181,8 +198,9 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   const currentStaff=modifying?db.prepare('SELECT user_id FROM job_assignments WHERE work_order_id=?').all(prior.id).map(s=>s.user_id):[];
   if(scheduled)assertScheduleAllowed(db,{workOrderId:prior?.id||'',bookingId:previousBooking?.id||'',start:v.start_at,end:v.end_at,
    staffIds:editingStaff?(staff?[staff.id]:[]):currentStaff});
-  const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),
+  const customerId=existing?.id||randomUUID(),jobId=prior?.id||randomUUID(),groupId=prior?.booking_group_id||jobId,
    bookingId=scheduled?(previousBooking?.id||randomUUID()):null;
+  const addedJobIds=v.extra_jobs.map(()=>randomUUID());
   const title=(v.service+' — '+v.name).slice(0,150);
   db.exec('BEGIN IMMEDIATE');
   try{
@@ -204,11 +222,23 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     // already in progress when details are edited.
     const nextStatus=previousBooking?prior.status:prior.status==='draft'?(scheduled?'scheduled':'confirmed'):
      scheduled&&prior.status==='confirmed'?'scheduled':prior.status;
-    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,status=?,description=?,updated_at=? WHERE id=?")
-     .run(title,vehicleId,bookingId||'',nextStatus,v.description,now,jobId);
+    db.prepare("UPDATE work_orders SET title=?,vehicle_id=?,booking_id=?,booking_group_id=?,status=?,description=?,updated_at=? WHERE id=?")
+     .run(title,vehicleId,bookingId||'',groupId,nextStatus,v.description,now,jobId);
    }else{
-    db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-     .run(jobId,customerId,vehicleId,leadId||'',bookingId||'',title,scheduled?'scheduled':'confirmed',v.description,now,now);
+    db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,booking_group_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+     .run(jobId,customerId,vehicleId,leadId||'',bookingId||'',groupId,title,scheduled?'scheduled':'confirmed',v.description,now,now);
+   }
+   // New appointment dates apply to all services from this visit, not just
+   // whichever service card happened to open the booking form.
+   if(modifying&&scheduled)db.prepare(`UPDATE work_orders SET booking_id=?,updated_at=?,
+    status=CASE WHEN status='confirmed' OR status='draft' THEN 'scheduled' ELSE status END
+    WHERE booking_group_id=? AND id!=?`).run(bookingId,now,groupId,jobId);
+   for(let index=0;index<v.extra_jobs.length;index++){
+    const extra=v.extra_jobs[index],extraId=addedJobIds[index];
+    db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,booking_group_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+     .run(extraId,customerId,vehicleId,'',bookingId||'',groupId,(extra.service+' — '+v.name).slice(0,150),scheduled?'scheduled':'confirmed',extra.description,now,now);
+    const techId=editingStaff?staff?.id:(currentStaff[0]||null);
+    if(techId)db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),extraId,techId,now);
    }
    if(editingStaff){
     db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(jobId);
@@ -216,9 +246,10 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    }
    if(leadId)db.prepare("UPDATE leads SET status='booked' WHERE id=?").run(leadId);
    auditWrite(db,user,modifying?'workflow.booking.modified':'workflow.booking.created',jobId);
+   for(const extraId of addedJobIds)auditWrite(db,user,'workflow.booking.extra_job_created',extraId);
    db.exec('COMMIT');
   }catch(error){db.exec('ROLLBACK');throw error;}
-  return {ok:true,customer_id:customerId,job_id:jobId,booking_id:bookingId,
+  return {ok:true,customer_id:customerId,job_id:jobId,job_ids:[jobId,...addedJobIds],booking_id:bookingId,
    scheduled,existing_customer:!!existing,modified:modifying};
  }
  if(action==='assign'){

@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
  CREATE TABLE IF NOT EXISTS url_redirects(old_path TEXT PRIMARY KEY,new_path TEXT NOT NULL,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS maintenance_reminders(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),vehicle_id TEXT REFERENCES vehicles(id),description TEXT NOT NULL,due_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'draft',created_at INTEGER NOT NULL);
  `);
+// Several services can share one confirmed booking, even before they are scheduled.
+// Legacy work orders without a group ID remain valid single-job bookings.
+add('work_orders','booking_group_id',"TEXT NOT NULL DEFAULT ''");
+db.exec('CREATE INDEX IF NOT EXISTS idx_work_orders_booking_group ON work_orders(booking_group_id)');
 // Business Manager lifecycle and customer contact migrations are additive.
 for(const [table,fields] of [
  ['leads',[['archived_at','INTEGER'],['deleted_at','INTEGER']]],

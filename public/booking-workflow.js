@@ -125,6 +125,7 @@
    const job=existing?.job;
    const booking=existing?.booking;
    const scheduled=!!booking;
+   const related=(existing?.related_jobs||[]).filter(x=>x.id!==jobId);
    const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
     service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
     address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
@@ -157,6 +158,10 @@
     '</div><datalist id="fxw-job-types">'+
     ['Tire change','Tire mounting','Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Other service'].map(x=>'<option value="'+esc(x)+'"></option>').join('')+
     '</datalist>'+
+    (related.length?'<div class="fxw-info"><strong>Other jobs already in this booking:</strong> '+related.map(x=>esc(x.title)).join(' · ')+'. These are preserved when you save.</div>':'')+
+    '<div id="fxw-extra-jobs" class="fxw-extra-jobs"></div>'+
+    '<button type="button" class="fxw-btn secondary" id="fxw-add-job">+ Add another job to this booking</button>'+
+    '<p class="fxw-step-note">Each extra service becomes its own job under the same customer and appointment. Add up to 10 here.</p>'+
     dateFields+
     '<details class="fxw-optional" '+(hasExtras?'open':'')+'><summary>Vehicle & service address (optional)</summary>'+
     '<p>Choose the vehicle year, make and model from the same searchable list used on the website. Plate number can be left blank.</p>'+
@@ -172,6 +177,19 @@
     '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
     formButtons(jobId?'Save job changes':'Book job')+'</form>';
    const d=show(jobId?(scheduled?'Modify booking':'Update job / schedule'):'Book job',subtitle,body);
+   const extraSlot=d.querySelector('#fxw-extra-jobs');
+   d.querySelector('#fxw-add-job').onclick=()=>{
+    if(extraSlot.children.length>=10){note('Maximum of 10 extra jobs per booking.',true);return;}
+    const n=extraSlot.children.length+1;
+    const row=document.createElement('div');row.className='fxw-extra-job';row.dataset.fxwExtraJob='';
+    row.innerHTML='<strong>Additional job '+n+'</strong><div class="fxw-grid">'+
+     text('extra_job_service','Job type *','','required maxlength="140" list="fxw-job-types" placeholder="Choose or type another service"')+
+     '<label class="fxw-field"><span>Job notes (optional)</span><textarea name="extra_job_notes" rows="2" maxlength="4000"></textarea></label></div>'+
+     '<button type="button" class="fxw-btn secondary" data-fxw-remove-job>Remove this job</button>';
+    extraSlot.append(row);dirty=true;
+    row.querySelector('[name="extra_job_service"]').focus({preventScroll:true});
+   };
+   extraSlot.addEventListener('click',ev=>{if(!ev.target.closest('[data-fxw-remove-job]'))return;ev.target.closest('[data-fxw-extra-job]').remove();dirty=true;});
    window.initFxVehiclePickers?.(d);
    window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
@@ -195,6 +213,9 @@
       customer_id:jobId?undefined:customerId||undefined,
       name:formValue(fd,'name'),phone:formValue(fd,'phone'),email:formValue(fd,'email'),
       service:formValue(fd,'service'),description:formValue(fd,'description'),
+      extra_jobs:[...d.querySelectorAll('[data-fxw-extra-job]')].map(row=>({
+       service:row.querySelector('[name="extra_job_service"]').value.trim(),
+       description:row.querySelector('[name="extra_job_notes"]').value.trim()})),
       address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
       year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
       staff_id:formValue(fd,'staff_id'),
@@ -203,8 +224,8 @@
      if((payload.start_at===null)!==(payload.end_at===null))
       throw Error('Enter both appointment times, or leave both blank to schedule later.');
      const result=await api('booking-workflow',payload);
-     await openJob(result.job_id,jobId?'Job updated.':
-      result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.');
+     const multiple=result.job_ids?.length>1?' '+result.job_ids.length+' jobs are linked to this booking.':'';
+     await openJob(result.job_id,(jobId?'Job updated.':result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.')+multiple);
     });
    };
   }catch(error){if(dialog)showError(error);else alert(error.message);}
@@ -214,6 +235,7 @@
    const [data,opts]=await Promise.all([api('booking-workflow?job_id='+id(jobId)),api('booking-workflow?mode=options')]);
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
+   const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
    const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
    const actions=[
     ...(opts.can_book?[['Modify booking','edit']]:[]),
@@ -236,11 +258,13 @@
     header+'<section id="fxw-job-panel"></section>');
    const pick=async action=>{
     if(action==='edit')return book({jobId});
+    if(action.startsWith('job:'))return openJob(action.slice(4));
     if(action==='customer')return openCustomer(j.customer_id);
     if(action==='overview'){
      panel('<div class="fxw-facts">'+overviewLink(j.status,'Status')+overviewLink(c.phone,'Phone')+
       overviewLink(c.address||'Not provided','Address')+overviewLink(data.vehicle?[data.vehicle.year,data.vehicle.make,data.vehicle.model,data.vehicle.plate].filter(Boolean).join(' '):'Not provided','Vehicle')+'</div>'+
       '<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
+      (related.length?'<h3>Other jobs in this booking</h3><div class="fxw-controls">'+related.map(x=>btn(x.title+' · '+x.status,'job:'+x.id,'secondary')).join('')+'</div>':'')+
       billing+'<div class="fxw-controls">'+btn('Change status','status','secondary')+btn('Customer profile','customer','secondary')+'</div>');
     }else if(action==='assign'){
      if(!opts.can_assign)return panel('<p>You do not have permission to assign technicians.</p>');
@@ -293,22 +317,29 @@
      catch(error){showError(error);}
     }else if(action==='billing'){
      if(!data.financial_access)return panel('<p>Billing access is restricted for this role.</p>');
+     const customerJobs=(data.customer_jobs?.length?data.customer_jobs:[j]).map(job=>[job.id,job.title]);
+     const invoiceLine=(jobId,title,locked=false)=>'<div class="fxw-invoice-line" data-fxw-invoice-line><div class="fxw-grid">'+
+      '<label class="fxw-field"><span>Job to invoice</span><select name="invoice_job" required'+(locked?' disabled':'')+'>'+choices(customerJobs,jobId)+'</select></label>'+
+      text('invoice_description','Service or item',title.split(' — ')[0],'required maxlength="250"')+
+      number('invoice_quantity','Quantity','1','required min="1" max="10000" step="1"')+
+      number('invoice_price','Unit price (CAD)','','required min="0" max="1000000" step="0.01"')+
+      '</div>'+(locked?'':'<button type="button" class="fxw-btn secondary" data-fxw-remove-invoice-line>Remove line</button>')+'</div>';
      const rows=invoices.map(i=>'<article class="fxw-invoice"><div><strong>Invoice #'+esc(i.id.slice(0,8).toUpperCase())+'</strong>'+
-      '<p>'+badge(i.status)+' · Total '+money(i.total_cents)+' · Remaining '+money(i.balance_cents)+'</p></div>'+
+      '<p>'+badge(i.status)+' · Total '+money(i.total_cents)+' · Remaining '+money(i.balance_cents)+(i.job_count>1?' · '+i.job_count+' linked jobs':'')+'</p></div>'+
       '<div class="fxw-controls"><a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a>'+
       '<a class="fxw-btn secondary" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1&download=1">Download</a>'+
       btn('Prepare email','email:'+i.id,'secondary')+
+      (opts.can_delete&&opts.can_manage_finance&&i.status==='draft'?btn('Delete draft','delete:'+i.id,'secondary'):'')+
       (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary')+
        '<span data-fxw-square="'+esc(i.id)+'"></span>':'')+'</div></article>').join('');
-     panel('<h3>Invoices & payments</h3><p>Invoices and payments belong to this job. Payment is never assumed from a Square return or an email draft.</p>'+
+     panel('<h3>Invoices & payments</h3><p>One invoice can include several of this customer’s jobs. The owner can delete unissued drafts; issued and paid records are retained. Payment is never assumed from an email or Square return.</p>'+
       (rows||'<p class="fxw-info">No invoices yet. Create one for this job below.</p>')+
       (opts.can_manage_finance?'<details class="fxw-optional"><summary>Create an invoice</summary>'+
-       '<form id="fxw-invoice-form" class="fxw-form"><div class="fxw-grid">'+
-       text('description','Service or item',j.title,'required maxlength="300"')+
-       number('quantity','Quantity','1','required min="1" max="1000" step="1"')+
-       number('price','Unit price (CAD)','','required min="0" max="1000000" step="0.01"')+
-       number('tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+
-       '</div><p>Review the charges and tax before issuing. Creating this invoice will not send it automatically.</p>'+
+       '<form id="fxw-invoice-form" class="fxw-form"><p>Add a charge for every job on this invoice. All jobs must belong to this customer.</p>'+
+       '<div id="fxw-invoice-lines">'+invoiceLine(j.id,j.title,true)+'</div>'+
+       '<button type="button" class="fxw-btn secondary" id="fxw-add-invoice-line">+ Add another job / charge</button>'+
+       '<div class="fxw-grid">'+number('invoice_tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+'</div>'+
+       '<p>Review all charges and tax. Creating an invoice does not issue, email or charge it automatically.</p>'+
        '<button type="submit" class="fxw-btn">Create invoice</button></form></details>':''));
      // Square app handoff is offered only when separately configured; it NEVER
      // marks an invoice paid. Confirm receipt independently in Square.
@@ -325,16 +356,45 @@
        slot.append(link);
       }catch{slot.remove();}
      });
-     if(d.querySelector('#fxw-invoice-form'))d.querySelector('#fxw-invoice-form').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
-      const quantity=Number(formValue(fd,'quantity')),unit_cents=Math.round(Number(formValue(fd,'price'))*100),tax_rate=Number(formValue(fd,'tax'))/100;
-      if(!Number.isSafeInteger(unit_cents)||unit_cents<0||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(tax_rate))throw Error('Check the invoice quantity and price.');
-      const result=await api('finance',{action:'invoice_direct',work_order_id:j.id,lines:[{description:formValue(fd,'description'),quantity,unit_cents}],tax_rate});
-      await openJob(j.id,'Invoice created. It has not been emailed or charged.','billing');
-     });};
-     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"]').forEach(button=>{
-      button.onclick=()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
+     const invoiceForm=d.querySelector('#fxw-invoice-form');
+     if(invoiceForm){
+      invoiceForm.querySelector('#fxw-add-invoice-line').onclick=()=>{
+       const list=invoiceForm.querySelector('#fxw-invoice-lines');
+       if(list.children.length>=20){note('A maximum of 20 invoice lines is supported.',true);return;}
+       const chosen=new Set([...list.querySelectorAll('[name="invoice_job"]')].map(node=>node.value));
+       const next=customerJobs.find(([jobId])=>!chosen.has(jobId))||customerJobs[0];
+       list.insertAdjacentHTML('beforeend',invoiceLine(next[0],next[1]));dirty=true;
+      };
+      invoiceForm.addEventListener('click',event=>{const remove=event.target.closest('[data-fxw-remove-invoice-line]');if(remove){remove.closest('[data-fxw-invoice-line]').remove();dirty=true;}});
+      invoiceForm.addEventListener('change',event=>{
+       if(event.target.name!=='invoice_job')return;
+       const row=event.target.closest('[data-fxw-invoice-line]');
+       const selected=customerJobs.find(([jobId])=>jobId===event.target.value);
+       if(selected)row.querySelector('[name="invoice_description"]').value=selected[1].split(' — ')[0];
+      });
+      invoiceForm.onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+       const rows=[...invoiceForm.querySelectorAll('[data-fxw-invoice-line]')];
+       const work_order_ids=[...new Set(rows.map(row=>row.querySelector('[name="invoice_job"]').value))];
+       const lines=rows.map(row=>({
+        description:row.querySelector('[name="invoice_description"]').value.trim(),
+        quantity:Number(row.querySelector('[name="invoice_quantity"]').value),
+        unit_cents:Math.round(Number(row.querySelector('[name="invoice_price"]').value)*100)}));
+       const tax_rate=Number(formValue(fd,'invoice_tax'))/100;
+       if(lines.some(l=>!l.description||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unit_cents)||l.unit_cents<0)||!Number.isFinite(tax_rate))
+        throw Error('Check each invoice line, quantity and price.');
+       await api('finance',{action:'invoice_direct',work_order_id:j.id,work_order_ids,lines,tax_rate});
+       await openJob(j.id,'Invoice created for '+work_order_ids.length+' linked job(s). It has not been emailed or charged.','billing');
+      });};
+     }
+     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"],[data-fxw-action^="delete:"]').forEach(button=>{
+      button.onclick=async()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
        if(!i)return;
-       if(kind==='email'){
+       if(kind==='delete'){
+        if(!opts.can_delete||i.status!=='draft')return;
+        if(!confirm('Delete this unissued draft invoice? It will disappear from active invoice lists, but an audit record will be kept. This cannot be undone.'))return;
+        try{await api('finance',{action:'invoice_delete',id:i.id});await openJob(j.id,'Draft invoice deleted.','billing');}
+        catch(error){showError(error);}
+       }else if(kind==='email'){
         if(!c.email){note('Add an email address to this customer before preparing an invoice email.',true);return;}
         const sub='FxMyRide invoice FX-'+i.id.slice(0,8).toUpperCase();
         const body=['Hello '+c.name+',','','Your invoice total is '+money(i.total_cents)+'.',
@@ -365,7 +425,7 @@
    // remain clickable. Payment and email buttons have their own handlers.
    d.addEventListener('click',event=>{
     const button=event.target.closest('[data-fxw-action]');
-    if(!button||!d.contains(button)||/^(email|payment):/.test(button.dataset.fxwAction))return;
+    if(!button||!d.contains(button)||/^(email|payment|delete):/.test(button.dataset.fxwAction))return;
     event.preventDefault();
     if(dirty&&!confirm('Discard unsaved changes in this job section?'))return;
     dirty=false;
