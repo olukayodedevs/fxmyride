@@ -45,11 +45,28 @@
  };
  const showError=error=>note(error?.message||'Something went wrong.',true);
  const submit=async(form,callback)=>{
-  if(busy||!form.reportValidity())return;
-  busy=true;note('Saving…');
-  const buttons=[...form.querySelectorAll('[type=submit]')];buttons.forEach(b=>b.disabled=true);
+  if(busy)return;
+  const feedback=form.querySelector('[data-fxw-feedback]');
+  const update=(message,error=false)=>{
+   if(feedback){feedback.hidden=!message;feedback.dataset.error=String(error);feedback.textContent=message;}
+   else note(message,error);
+  };
+  // The old native required date fields made Safari scroll to the top with
+  // no explanation. Explain the actual invalid field beside the save button.
+  if(!form.checkValidity()){
+   const invalid=[...form.elements].find(field=>field.willValidate&&!field.checkValidity());
+   invalid?.closest('details')?.setAttribute('open','');
+   const label=invalid?.labels?.[0]?.textContent?.trim()?.replace(/\s*\*$/,'')||'the highlighted field';
+   update('Please check '+label+'. '+(invalid?.validity?.valueMissing?'This is required.':'Enter a valid value.'),true);
+   invalid?.focus({preventScroll:true});
+   invalid?.scrollIntoView({block:'center',behavior:'smooth'});
+   return;
+  }
+  busy=true;update('Saving job…');
+  const buttons=[...form.querySelectorAll('[type=submit]')];buttons.forEach(button=>button.disabled=true);
   try{await callback(new FormData(form));dirty=false;}
-  catch(e){showError(e);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+  catch(error){update(error?.message||'Unable to save this job. Please try again.',true);}
+  finally{busy=false;buttons.forEach(button=>button.disabled=false);}
  };
  const formValue=(fd,k)=>String(fd.get(k)||'').trim();
  const formatPhone=record=>[record?.phone,record?.email].filter(Boolean).map(esc).join(' · ');
