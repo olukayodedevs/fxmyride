@@ -34,6 +34,14 @@
   shell.append(toggle,menu);
   actions.insertBefore(shell,actions.firstChild);
   let busy=false,opened=false,latest=null;
+  // The mobile menu uses viewport-based positioning; measure the bell so the
+  // panel stays directly below the toolbar on iPhone, including after rotation.
+  const positionMenu=()=>{
+   if(window.matchMedia('(max-width: 520px)').matches){
+    const top=Math.max(8,Math.round(toggle.getBoundingClientRect().bottom+10));
+    menu.style.setProperty('--fx-notification-top',top+'px');
+   }else menu.style.removeProperty('--fx-notification-top');
+  };
   const close=()=>{opened=false;menu.hidden=true;toggle.setAttribute('aria-expanded','false');};
   const formatTime=value=>{try{return new Date(value).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'});}catch{return '';}};
   const urlFor=item=>{
@@ -79,7 +87,14 @@
     if(opened){menu.replaceChildren(el('p','fx-notification-error',error.message||'Unable to load notifications.'));}
    }finally{busy=false;}
   }
-  toggle.onclick=()=>{opened=!opened;toggle.setAttribute('aria-expanded',String(opened));menu.hidden=!opened;if(opened){paint(latest||{inbox:[],unread_count:0});void refresh();}};
+  toggle.onclick=()=>{
+   opened=!opened;toggle.setAttribute('aria-expanded',String(opened));menu.hidden=!opened;
+   if(opened){positionMenu();paint(latest||{inbox:[],unread_count:0});void refresh();}
+  };
+  const repositionIfOpen=()=>{if(opened)positionMenu();};
+  window.addEventListener('resize',repositionIfOpen);
+  window.addEventListener('scroll',repositionIfOpen,{passive:true});
+  window.visualViewport?.addEventListener('resize',repositionIfOpen);
   document.addEventListener('click',event=>{if(opened&&!shell.contains(event.target))close();});
   document.addEventListener('keydown',event=>{if(opened&&event.key==='Escape'){close();toggle.focus();}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
