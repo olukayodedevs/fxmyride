@@ -134,7 +134,7 @@ function eventContext(db,event){
   if(!job||job.status!=='completed')fail('Choose a completed job.',409);customerId=job.customer_id;
  }else if(event.kind==='invoice_issued'){
   invoice=one(db,'SELECT * FROM invoices WHERE id=?',event.source_id);
-  if(!invoice||['draft','void'].includes(invoice.status))fail('Choose an issued invoice.',409);customerId=invoice.customer_id;
+  if(!invoice||['draft','void','deleted'].includes(invoice.status))fail('Choose an issued invoice.',409);customerId=invoice.customer_id;
  }else if(event.kind==='estimate_created'){
   estimate=one(db,'SELECT * FROM estimates WHERE id=?',event.source_id);
   if(!estimate)fail('Estimate not found.',404);customerId=estimate.customer_id;
@@ -350,12 +350,12 @@ function analytics(db,user,query){
  result.automations=rows(db,'SELECT status,COUNT(*) count FROM platform_automation_runs WHERE created_at>=? AND created_at<? GROUP BY status',from,to);
  result.integrations=rows(db,'SELECT provider,status,COUNT(*) count FROM integration_logs WHERE created_at>=? AND created_at<? GROUP BY provider,status',from,to);
  if(can(user,'finance.view')){
-  result.finance={invoiced_subtotal_cents:one(db,"SELECT COALESCE(SUM(subtotal_cents),0) value FROM invoices WHERE status NOT IN ('draft','void') AND created_at>=? AND created_at<?",from,to).value,
-   invoice_tax_cents:one(db,"SELECT COALESCE(SUM(tax_cents),0) value FROM invoices WHERE status NOT IN ('draft','void') AND created_at>=? AND created_at<?",from,to).value,
+  result.finance={invoiced_subtotal_cents:one(db,"SELECT COALESCE(SUM(subtotal_cents),0) value FROM invoices WHERE status NOT IN ('draft','void','deleted') AND created_at>=? AND created_at<?",from,to).value,
+   invoice_tax_cents:one(db,"SELECT COALESCE(SUM(tax_cents),0) value FROM invoices WHERE status NOT IN ('draft','void','deleted') AND created_at>=? AND created_at<?",from,to).value,
    payments_received_cents:one(db,"SELECT COALESCE(SUM(amount_cents),0) value FROM payment_records WHERE status='received' AND created_at>=? AND created_at<?",from,to).value,
    inventory_cost_cents:one(db,'SELECT COALESCE(SUM(quantity*unit_cost_cents),0) value FROM inventory_usage WHERE created_at>=? AND created_at<?',from,to).value};
   result.service_profitability=rows(db,`SELECT w.title,COUNT(DISTINCT w.id) jobs,
-   COALESCE(SUM((SELECT COALESCE(SUM(i.subtotal_cents),0) FROM invoices i WHERE i.work_order_id=w.id AND i.status NOT IN ('draft','void'))),0) invoiced_subtotal_cents,
+   COALESCE(SUM((SELECT COALESCE(SUM(i.subtotal_cents),0) FROM invoices i WHERE i.work_order_id=w.id AND i.status NOT IN ('draft','void','deleted'))),0) invoiced_subtotal_cents,
    COALESCE(SUM((SELECT COALESCE(SUM(s.quantity*s.unit_cost_cents),0) FROM inventory_usage s WHERE s.work_order_id=w.id)),0) recorded_material_cost_cents
    FROM work_orders w WHERE w.created_at>=? AND w.created_at<? GROUP BY w.title ORDER BY invoiced_subtotal_cents DESC LIMIT 100`,from,to).map(row=>({...row,contribution_before_labour_cents:row.invoiced_subtotal_cents-row.recorded_material_cost_cents,labour_cost_complete:false}));
   result.finance.definition='Issued invoice amounts and received manual payment records; draft invoices excluded. Material contribution excludes unrecorded labour and overhead.';
