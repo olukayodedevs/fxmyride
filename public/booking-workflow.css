@@ -90,3 +90,11 @@
  .fxw-dialog .fxw-form-footer .fxw-btn{min-height:46px;flex:1}
  .fxw-dialog .fxw-grid{gap:.7rem}
 }
+
+/* Additional booked services and invoice lines remain legible on mobile. */
+.fxw-extra-jobs,.fxw-invoice-lines{display:grid;gap:.8rem;min-width:0}
+.fxw-extra-job,.fxw-invoice-line{border:1px solid #dce2e9;border-radius:10px;padding:1rem;min-width:0;display:grid;gap:.75rem;background:#fbfcfd}
+.fxw-extra-job>strong{font-size:.9rem;color:#263547}
+.fxw-extra-job>.fxw-btn,.fxw-invoice-line>.fxw-btn{justify-self:start}
+#fxw-invoice-lines{display:grid;gap:.85rem;min-width:0}
+@media(max-width:620px){.fxw-extra-job,.fxw-invoice-line{padding:.7rem}.fxw-extra-job>.fxw-btn,.fxw-invoice-line>.fxw-btn{width:100%}}
