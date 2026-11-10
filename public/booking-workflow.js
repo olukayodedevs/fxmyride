@@ -317,22 +317,29 @@
      catch(error){showError(error);}
     }else if(action==='billing'){
      if(!data.financial_access)return panel('<p>Billing access is restricted for this role.</p>');
+     const customerJobs=(data.customer_jobs?.length?data.customer_jobs:[j]).map(job=>[job.id,job.title]);
+     const invoiceLine=(jobId,title,locked=false)=>'<div class="fxw-invoice-line" data-fxw-invoice-line><div class="fxw-grid">'+
+      '<label class="fxw-field"><span>Job to invoice</span><select name="invoice_job" required'+(locked?' disabled':'')+'>'+choices(customerJobs,jobId)+'</select></label>'+
+      text('invoice_description','Service or item',title.split(' — ')[0],'required maxlength="250"')+
+      number('invoice_quantity','Quantity','1','required min="1" max="10000" step="1"')+
+      number('invoice_price','Unit price (CAD)','','required min="0" max="1000000" step="0.01"')+
+      '</div>'+(locked?'':'<button type="button" class="fxw-btn secondary" data-fxw-remove-invoice-line>Remove line</button>')+'</div>';
      const rows=invoices.map(i=>'<article class="fxw-invoice"><div><strong>Invoice #'+esc(i.id.slice(0,8).toUpperCase())+'</strong>'+
-      '<p>'+badge(i.status)+' · Total '+money(i.total_cents)+' · Remaining '+money(i.balance_cents)+'</p></div>'+
+      '<p>'+badge(i.status)+' · Total '+money(i.total_cents)+' · Remaining '+money(i.balance_cents)+(i.job_count>1?' · '+i.job_count+' linked jobs':'')+'</p></div>'+
       '<div class="fxw-controls"><a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a>'+
       '<a class="fxw-btn secondary" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1&download=1">Download</a>'+
       btn('Prepare email','email:'+i.id,'secondary')+
+      (opts.can_delete&&opts.can_manage_finance&&i.status==='draft'?btn('Delete draft','delete:'+i.id,'secondary'):'')+
       (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary')+
        '<span data-fxw-square="'+esc(i.id)+'"></span>':'')+'</div></article>').join('');
-     panel('<h3>Invoices & payments</h3><p>Invoices and payments belong to this job. Payment is never assumed from a Square return or an email draft.</p>'+
+     panel('<h3>Invoices & payments</h3><p>One invoice can include several of this customer’s jobs. The owner can delete unissued drafts; issued and paid records are retained. Payment is never assumed from an email or Square return.</p>'+
       (rows||'<p class="fxw-info">No invoices yet. Create one for this job below.</p>')+
       (opts.can_manage_finance?'<details class="fxw-optional"><summary>Create an invoice</summary>'+
-       '<form id="fxw-invoice-form" class="fxw-form"><div class="fxw-grid">'+
-       text('description','Service or item',j.title,'required maxlength="300"')+
-       number('quantity','Quantity','1','required min="1" max="1000" step="1"')+
-       number('price','Unit price (CAD)','','required min="0" max="1000000" step="0.01"')+
-       number('tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+
-       '</div><p>Review the charges and tax before issuing. Creating this invoice will not send it automatically.</p>'+
+       '<form id="fxw-invoice-form" class="fxw-form"><p>Add a charge for every job on this invoice. All jobs must belong to this customer.</p>'+
+       '<div id="fxw-invoice-lines">'+invoiceLine(j.id,j.title,true)+'</div>'+
+       '<button type="button" class="fxw-btn secondary" id="fxw-add-invoice-line">+ Add another job / charge</button>'+
+       '<div class="fxw-grid">'+number('invoice_tax','Tax rate (%)','13','required min="0" max="30" step="0.01"')+'</div>'+
+       '<p>Review all charges and tax. Creating an invoice does not issue, email or charge it automatically.</p>'+
        '<button type="submit" class="fxw-btn">Create invoice</button></form></details>':''));
      // Square app handoff is offered only when separately configured; it NEVER
      // marks an invoice paid. Confirm receipt independently in Square.
