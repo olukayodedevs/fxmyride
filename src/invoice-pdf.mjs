@@ -5,7 +5,7 @@ const safe=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').rep
 const esc=s=>safe(s).replaceAll('\\','\\\\').replaceAll('(','\\(').replaceAll(')','\\)');
 const dollars=n=>'$'+(Number(n||0)/100).toFixed(2);
 const split=(value,max=78)=>{const words=safe(value).split(/\s+/),out=[];let line='';for(const word of words){if((line+' '+word).trim().length>max&&line){out.push(line);line='';}if(word.length>max){if(line){out.push(line);line='';}for(let k=0;k<word.length;k+=max)out.push(word.slice(k,k+max));}else line+=(line?' ':'')+word;}if(line)out.push(line);return out.length?out:[''];};
-export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={},draft=false,documentTitle='INVOICE',note='',logoBranding=true}){
+export function invoicePdf({invoice,customer,vehicle,job,jobs=[],payments=[],business={},draft=false,documentTitle='INVOICE',note='',logoBranding=true}){
  const lines=JSON.parse(invoice.lines_json||'[]');const items=Array.isArray(lines)?lines:lines.items||[];
  const received=payments.filter(p=>p.status==='received').reduce((n,p)=>n+Number(p.amount_cents||0),0);
  const balance=Math.max(0,invoice.total_cents-received);
@@ -35,7 +35,7 @@ export function invoicePdf({invoice,customer,vehicle,job,payments=[],business={}
  rect(43,y,W-86,58,246,248,251);rect(43,y,3,58,237,185,52);
  text('VEHICLE',57,y+8,8,true,111,124,139);text('SERVICE',318,y+8,8,true,111,124,139);
  text(safe(vehicleName).slice(0,42),57,y+25,11,true);
- text(safe(job?.title||'Automotive service').slice(0,35),318,y+25,11,true);y+=79;
+ text(safe(jobs.length>1?`${jobs.length} linked jobs — ${jobs.map(x=>x.title.split(' — ')[0]).join(', ')}`:(job?.title||'Automotive service')).slice(0,35),318,y+25,11,true);y+=79;
  const header=()=>{rect(43,y,W-86,29,29,38,51);text('SERVICE DESCRIPTION',55,y+8,8,true,255,255,255);text('QTY',378,y+8,8,true,255,255,255);right('AMOUNT',W-54,y+8,8,true,255,255,255);y+=36;};
  header();
  for(const item of items){
