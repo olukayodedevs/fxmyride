@@ -120,28 +120,40 @@
     leadId?'Convert this enquiry into a booked job. The original lead is preserved.':
     customerId?'Book another service for this customer.':'Book a phone enquiry or walk-in in one step.';
    const member=settings.staff.map(u=>[u.id,u.name]);
-   const body='<form id="fxw-book-form" class="fxw-form">'+
-     (leadId?'<div class="fxw-info">Booking from an existing service request. Nothing becomes a customer until you save this booking.</div>':'')+
-     '<h3>1. Customer & contact</h3><div class="fxw-grid">'+
-     text('name','Full name',value.name,'required maxlength="120" autocomplete="name"')+
-     text('phone','Phone number',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
-     text('email','Email (optional)',value.email,'type="email" maxlength="180" autocomplete="email"')+
-     '</div><h3>2. Service & appointment</h3><div class="fxw-grid">'+
-     text('service','Service / job title',value.service,'required maxlength="140" placeholder="e.g. Tire change"')+
-     text('start_at','Start date & time',value.start_at,'type="datetime-local" required')+
-     text('end_at','End date & time',value.end_at,'type="datetime-local" required')+
-     (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
-     '</div><label class="fxw-field"><span>Job notes (optional)</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label>'+
-     '<details class="fxw-optional"><summary>Optional address & vehicle details</summary><p>Only complete what you already know. Plate number is optional.</p><div class="fxw-grid">'+
-     text('address','Service address',value.address,'maxlength="250" autocomplete="street-address"')+
-     text('city','City / town',value.city,'maxlength="100"')+
-     text('postal_code','Postal code',value.postal_code,'maxlength="20"')+
-     text('year','Vehicle year',value.year,'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 2020"')+
-     text('make','Vehicle make',value.make,'maxlength="100"')+
-     text('model','Vehicle model',value.model,'maxlength="100"')+
-     text('plate','Plate number',value.plate,'maxlength="30"')+'</div></details>'+
-     '<div class="fxw-info">One save creates or updates the customer, job and calendar booking together. It does not send emails, charge payments or create an invoice.</div>'+
-     formButtons(jobId&&scheduled?'Save booking changes':'Book job')+'</form>';
+   // Only name, phone and job type are required. A job can be scheduled later.
+   const dateFields='<details class="fxw-optional fxw-schedule" '+(scheduled?'open':'')+'>'+
+    '<summary>Appointment date & time (optional)</summary>'+
+    '<p>Leave both blank to confirm the job now and schedule it later from Jobs or Calendar.</p><div class="fxw-grid">'+
+    text('start_at','Start date & time',value.start_at,'type="datetime-local"')+
+    text('end_at','End date & time',value.end_at,'type="datetime-local"')+'</div></details>';
+   const hasExtras=Boolean(value.address||value.city||value.postal_code||value.year||value.make||value.model||value.plate);
+   const body='<form id="fxw-book-form" class="fxw-form" novalidate>'+
+    (leadId?'<div class="fxw-info">Service request selected. Saving links it to the customer and job.</div>':'')+
+    '<h3>1. Customer & contact</h3><p class="fxw-step-note">Just the essentials. Other information can be added later.</p>'+
+    '<div class="fxw-grid">'+
+    text('name','Full name *',value.name,'required maxlength="120" autocomplete="name"')+
+    text('phone','Phone number *',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
+    '</div><h3>2. Job details</h3><div class="fxw-grid">'+
+    text('service','Job type *',value.service,'required maxlength="140" list="fxw-job-types" placeholder="Select or type a service"')+
+    (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+
+     choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
+    '</div><datalist id="fxw-job-types">'+
+    ['Tire change','Tire mounting','Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Other service'].map(x=>'<option value="'+esc(x)+'"></option>').join('')+
+    '</datalist>'+
+    dateFields+
+    '<details class="fxw-optional" '+(hasExtras?'open':'')+'><summary>Vehicle & service address (optional)</summary>'+
+    '<p>Choose the vehicle year, make and model from the same searchable list used on the website. Plate number can be left blank.</p>'+
+    vehicleFields(value)+
+    '<div class="fxw-grid fxw-address-grid">'+
+    text('address','Service address',value.address,'maxlength="250" autocomplete="street-address"')+
+    text('city','City / town',value.city,'maxlength="100"')+
+    text('postal_code','Postal code',value.postal_code,'maxlength="20"')+
+    text('email','Customer email',value.email,'type="email" maxlength="180" autocomplete="email"')+
+    '</div></details>'+
+    '<details class="fxw-optional"><summary>Job notes (optional)</summary>'+
+    '<label class="fxw-field"><span>Additional instructions</span><textarea name="description" rows="2" maxlength="4000">'+esc(value.description)+'</textarea></label></details>'+
+    '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
+    formButtons(jobId?'Save job changes':'Book job')+'</form>';
    const d=show(jobId&&scheduled?'Modify booking':'Book job',subtitle,body);
    if(!settings.can_assign)d.querySelector('form').insertAdjacentHTML('beforeend','');
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
