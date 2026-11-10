@@ -125,6 +125,7 @@
    const job=existing?.job;
    const booking=existing?.booking;
    const scheduled=!!booking;
+   const related=(existing?.related_jobs||[]).filter(x=>x.id!==jobId);
    const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
     service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
     address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
@@ -157,6 +158,10 @@
     '</div><datalist id="fxw-job-types">'+
     ['Tire change','Tire mounting','Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Other service'].map(x=>'<option value="'+esc(x)+'"></option>').join('')+
     '</datalist>'+
+    (related.length?'<div class="fxw-info"><strong>Other jobs already in this booking:</strong> '+related.map(x=>esc(x.title)).join(' · ')+'. These are preserved when you save.</div>':'')+
+    '<div id="fxw-extra-jobs" class="fxw-extra-jobs"></div>'+
+    '<button type="button" class="fxw-btn secondary" id="fxw-add-job">+ Add another job to this booking</button>'+
+    '<p class="fxw-step-note">Each extra service becomes its own job under the same customer and appointment. Add up to 10 here.</p>'+
     dateFields+
     '<details class="fxw-optional" '+(hasExtras?'open':'')+'><summary>Vehicle & service address (optional)</summary>'+
     '<p>Choose the vehicle year, make and model from the same searchable list used on the website. Plate number can be left blank.</p>'+
@@ -172,6 +177,19 @@
     '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
     formButtons(jobId?'Save job changes':'Book job')+'</form>';
    const d=show(jobId?(scheduled?'Modify booking':'Update job / schedule'):'Book job',subtitle,body);
+   const extraSlot=d.querySelector('#fxw-extra-jobs');
+   d.querySelector('#fxw-add-job').onclick=()=>{
+    if(extraSlot.children.length>=10){note('Maximum of 10 extra jobs per booking.',true);return;}
+    const n=extraSlot.children.length+1;
+    const row=document.createElement('div');row.className='fxw-extra-job';row.dataset.fxwExtraJob='';
+    row.innerHTML='<strong>Additional job '+n+'</strong><div class="fxw-grid">'+
+     text('extra_job_service','Job type *','','required maxlength="140" list="fxw-job-types" placeholder="Choose or type another service"')+
+     '<label class="fxw-field"><span>Job notes (optional)</span><textarea name="extra_job_notes" rows="2" maxlength="4000"></textarea></label></div>'+
+     '<button type="button" class="fxw-btn secondary" data-fxw-remove-job>Remove this job</button>';
+    extraSlot.append(row);dirty=true;
+    row.querySelector('[name="extra_job_service"]').focus({preventScroll:true});
+   };
+   extraSlot.addEventListener('click',ev=>{if(!ev.target.closest('[data-fxw-remove-job]'))return;ev.target.closest('[data-fxw-extra-job]').remove();dirty=true;});
    window.initFxVehiclePickers?.(d);
    window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
@@ -195,6 +213,9 @@
       customer_id:jobId?undefined:customerId||undefined,
       name:formValue(fd,'name'),phone:formValue(fd,'phone'),email:formValue(fd,'email'),
       service:formValue(fd,'service'),description:formValue(fd,'description'),
+      extra_jobs:[...d.querySelectorAll('[data-fxw-extra-job]')].map(row=>({
+       service:row.querySelector('[name="extra_job_service"]').value.trim(),
+       description:row.querySelector('[name="extra_job_notes"]').value.trim()})),
       address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
       year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
       staff_id:formValue(fd,'staff_id'),
@@ -203,8 +224,8 @@
      if((payload.start_at===null)!==(payload.end_at===null))
       throw Error('Enter both appointment times, or leave both blank to schedule later.');
      const result=await api('booking-workflow',payload);
-     await openJob(result.job_id,jobId?'Job updated.':
-      result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.');
+     const multiple=result.job_ids?.length>1?' '+result.job_ids.length+' jobs are linked to this booking.':'';
+     await openJob(result.job_id,(jobId?'Job updated.':result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.')+multiple);
     });
    };
   }catch(error){if(dialog)showError(error);else alert(error.message);}
@@ -214,6 +235,7 @@
    const [data,opts]=await Promise.all([api('booking-workflow?job_id='+id(jobId)),api('booking-workflow?mode=options')]);
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
+   const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
    const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
    const actions=[
     ...(opts.can_book?[['Modify booking','edit']]:[]),
@@ -236,11 +258,13 @@
     header+'<section id="fxw-job-panel"></section>');
    const pick=async action=>{
     if(action==='edit')return book({jobId});
+    if(action.startsWith('job:'))return openJob(action.slice(4));
     if(action==='customer')return openCustomer(j.customer_id);
     if(action==='overview'){
      panel('<div class="fxw-facts">'+overviewLink(j.status,'Status')+overviewLink(c.phone,'Phone')+
       overviewLink(c.address||'Not provided','Address')+overviewLink(data.vehicle?[data.vehicle.year,data.vehicle.make,data.vehicle.model,data.vehicle.plate].filter(Boolean).join(' '):'Not provided','Vehicle')+'</div>'+
       '<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
+      (related.length?'<h3>Other jobs in this booking</h3><div class="fxw-controls">'+related.map(x=>btn(x.title+' · '+x.status,'job:'+x.id,'secondary')).join('')+'</div>':'')+
       billing+'<div class="fxw-controls">'+btn('Change status','status','secondary')+btn('Customer profile','customer','secondary')+'</div>');
     }else if(action==='assign'){
      if(!opts.can_assign)return panel('<p>You do not have permission to assign technicians.</p>');
