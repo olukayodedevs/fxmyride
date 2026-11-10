@@ -155,10 +155,14 @@
     '<div class="fxw-info">Saving confirms the customer and job. If you add both appointment times, the job also appears on the calendar. No emails, invoices or payments are sent automatically.</div>'+
     formButtons(jobId?'Save job changes':'Book job')+'</form>';
    const d=show(jobId&&scheduled?'Modify booking':'Book job',subtitle,body);
-   if(!settings.can_assign)d.querySelector('form').insertAdjacentHTML('beforeend','');
+   window.initFxVehiclePickers?.(d);
+   window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
     const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
-    if(start.value&&!end.value){const t=new Date(start.value).getTime();if(Number.isFinite(t))end.value=local(t+3600000);}
+    if(start.value&&!end.value){
+     const t=new Date(start.value).getTime();
+     if(Number.isFinite(t))end.value=local(t+3600000);
+    }
    });
    d.querySelector('[data-fxw-action="back"]').onclick=()=>{
     if(dirty&&!confirm('Discard unsaved booking changes?'))return;
@@ -177,9 +181,13 @@
       address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
       year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
       staff_id:formValue(fd,'staff_id'),
-      start_at:new Date(formValue(fd,'start_at')).getTime(),end_at:new Date(formValue(fd,'end_at')).getTime()};
+      start_at:formValue(fd,'start_at')?new Date(formValue(fd,'start_at')).getTime():null,
+      end_at:formValue(fd,'end_at')?new Date(formValue(fd,'end_at')).getTime():null};
+     if((payload.start_at===null)!==(payload.end_at===null))
+      throw Error('Enter both appointment times, or leave both blank to schedule later.');
      const result=await api('booking-workflow',payload);
-     await openJob(result.job_id,jobId?'Booking updated.':'Booking confirmed. Customer, job and calendar were linked.');
+     await openJob(result.job_id,jobId?'Job updated.':
+      result.scheduled?'Job booked successfully and added to Calendar.':'Job booked successfully. You can schedule it later from Jobs.');
     });
    };
   }catch(error){if(dialog)showError(error);else alert(error.message);}
