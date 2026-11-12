@@ -341,6 +341,28 @@
     header+'<section id="fxw-job-panel"></section>');
    const pick=async action=>{
     if(action==='edit')return book({jobId});
+    if(action==='invoice-from-booking'){
+     if(!opts.can_manage_finance||!completePrices||data.group_invoice_count)return note('Review booking prices and existing invoices first.',true);
+     if(!confirm('Create one draft invoice using all '+quoteRows.length+' booked service prices? No payment or email will be sent.'))return;
+     try{
+      await api('finance',{action:'invoice_from_booking',work_order_id:j.id});
+      await openJob(j.id,'Draft invoice created from the saved service prices.','billing');
+     }catch(error){showError(error);}
+     return;
+    }
+    if(action==='complete'){
+     if(!canFinish)return note('Mark complete becomes available after this appointment ends.',true);
+     panel('<h3>Complete this service</h3><p>Confirm the work is finished. This saves a completion time for reports, but does not record a payment.</p>'+
+      '<form id="fxw-complete" class="fxw-form">'+
+      '<label class="fxw-field"><span>Completion notes (if required)</span><textarea name="notes" rows="3" maxlength="5000" placeholder="Optional service notes"></textarea></label>'+
+      '<p class="fxw-step-note">Required checklist items must be finished before completion.</p>'+
+      '<button type="submit" class="fxw-btn">Confirm job completed</button></form>');
+     d.querySelector('#fxw-complete').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('crm',{action:'job_progress',id:j.id,status:'completed',notes:formValue(fd,'notes')});
+      await openJob(j.id,'Job completed and saved to your business history.');
+     });};
+     return;
+    }
     if(action==='job-edit'){
      panel('<h3>Edit job details</h3><p>Change this job without creating another booking or invoice.</p>'+
       '<form id="fxw-job-edit" class="fxw-form">'+
@@ -625,8 +647,8 @@
  }
  // The old calendar editor remains available for blocked time and legacy unlinked
  // appointments. Linked job appointments open the exact same job workspace.
- async function fromCalendar(bookingId,fallback){
-  try{const v=await api('booking-workflow?booking_id='+id(bookingId));if(v.job)return openJob(v.job.id);fallback?.();}
+ async function fromCalendar(bookingId,fallback,initialPanel='overview'){
+  try{const v=await api('booking-workflow?booking_id='+id(bookingId));if(v.job)return openJob(v.job.id,'',initialPanel);fallback?.();}
   catch(e){alert(e.message);}
  }
  // Capture job row actions because legacy enhancements install their own handlers.
