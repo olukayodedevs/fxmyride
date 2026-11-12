@@ -259,7 +259,9 @@ test('Unified workflow is mounted on the admin page, and source has no unverifie
  assert.match(ui,/novalidate/);
  assert.match(ui,/form\.checkValidity\(\)/);
  assert.match(ui,/data-fxw-feedback/);
- assert.match(ui,/text\('start_at',[^\n]*datetime-local/);
+ assert.match(ui,/id="fxw-appointment-picker"/);
+ assert.match(ui,/name="start_at"/);
+ assert.match(ui,/name="end_at"/);
  assert.doesNotMatch(ui,/type="datetime-local" required/);
  assert.match(picker,/window\.fxVehiclePickerFallback/);
  assert.match(css,/\.fxw-form-feedback/);
