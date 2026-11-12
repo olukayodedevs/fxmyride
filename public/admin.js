@@ -214,38 +214,117 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
    kpi('Request conversion',data.requests_total?Math.round(100*data.converted_requests/data.requests_total)+'%':'—','Requests linked to work orders')
   ];
   const metricGrid=items=>'<div class="ops-grid">'+items.join('')+'</div>';
+  let setupEarnings=()=>{};
   const earnings=data.earnings?(()=>{
-   const report=data.earnings,m=report.current||{},months=report.months||[];
-   const monthLabel=v=>new Date(v+'-01T12:00:00Z').toLocaleDateString('en-CA',{month:'short',year:'numeric',timeZone:'UTC'});
-   const maxReceipts=Math.max(1,...months.map(x=>x.received_cents));
-   const bars=months.map(x=>'<div class="ops-earnings-bar-row"><span>'+E(monthLabel(x.month))+'</span>'+
-    '<div class="ops-earnings-track"><span style="width:'+Math.round(x.received_cents/maxReceipts*100)+'%"></span></div>'+
-    '<strong>'+cash(x.received_cents)+'</strong></div>').join('');
-   const services=(report.top_services||[]).length?report.top_services.map(x=>'<div class="ops-earnings-mix-row">'+
-    '<span>'+E(x.service)+'</span><strong>'+x.jobs+' jobs · '+cash(x.quoted_work_cents)+'</strong></div>').join(''):
-    '<p class="ops-muted">No priced completed services recorded this month.</p>';
-   const history=(report.recent_jobs||[]).length?table(['Date','Completed service','Quoted value'],
-    report.recent_jobs.slice(0,12).map(x=>row([E(date(x.completed_at)),E(x.title.split(' — ')[0]),
-     x.unit_cents===null?'Not priced':cash(x.unit_cents)]))):
-    '<p class="ops-muted">Completed jobs will appear here as they are marked finished.</p>';
-   return '<section class="ops-card ops-earnings"><div class="ops-section-head"><div><h3>Earnings this month</h3>'+
-    '<p>Completed work and money collected are tracked separately.</p></div></div>'+
-    '<div class="ops-earnings-grid"><div><small>Jobs completed</small><strong>'+E(m.completed_jobs||0)+'</strong></div>'+
-    '<div><small>Completed work quoted</small><strong>'+cash(m.quoted_work_cents)+'</strong></div>'+
-    '<div><small>Payments received</small><strong>'+cash(m.received_cents)+'</strong></div></div>'+
-    (m.priced_jobs<m.completed_jobs?'<p class="ops-note">'+(m.completed_jobs-m.priced_jobs)+
-     ' completed jobs have no saved quote and are excluded from quoted work value.</p>':'')+
-    '<details class="ops-earnings-details"'+(name==='reports'?' open':'')+'><summary>View monthly earnings & job history</summary>'+
-    '<div class="ops-earnings-two"><div><h4>Payments received · last 6 months</h4><div class="ops-earnings-bars">'+bars+'</div></div>'+
-    '<div><h4>Completed service mix · this month</h4><div>'+services+'</div></div></div>'+
-    '<h4>Recently completed jobs</h4>'+history+
-    '<p class="ops-note">Quoted job value is not cash received or profit. Payments reflect recorded receipts; expenses are not deducted.</p>'+
+   const e=data.earnings,months=e.months||[],pending=e.pending||{};
+   const num=v=>Number(v||0);
+   const fmtMonth=v=>new Date(v+'-01T12:00:00Z').toLocaleDateString('en-CA',{month:'short',timeZone:'UTC'});
+   const palette=['#b72532','#e8aa39','#4c729b','#419479','#8970ad','#7f919f','#cf8167','#53667b'];
+   const choices=(items,selected)=>items.map(([value,label])=>'<option value="'+E(value)+'"'+(selected===value?' selected':'')+'>'+E(label)+'</option>').join('');
+   const average=x=>x.priced_jobs?cash(Math.round(x.quoted_work_cents/x.priced_jobs)):'—';
+   const moneyValue=(title,val,note,id)=>'<div class="ops-money-stat"><small>'+E(title)+'</small>'+
+    '<strong'+(id?' id="'+id+'"':'')+'>'+cash(val)+'</strong><span>'+E(note)+'</span></div>';
+   setupEarnings=()=>{
+    const root=document.querySelector('#ops-analytics');
+    if(!root)return;
+    const period=root.querySelector('#ops-period'),view=root.querySelector('#ops-chart-view'),
+     style=root.querySelector('#ops-chart-style'),scope=root.querySelector('#ops-services-scope'),
+     output=root.querySelector('#ops-chart-area');
+    const activeMonths=()=>months.slice(-Math.min(months.length,Number(period.value)||1));
+    const sum=key=>activeMonths().reduce((n,row)=>n+num(row[key]),0);
+    const draw=()=>{
+     const list=activeMonths(),monthsSet=new Set(list.map(x=>x.month));
+     root.querySelector('#ops-quoted-done').textContent=cash(sum('quoted_work_cents'));
+     root.querySelector('#ops-issued-sales').textContent=cash(sum('issued_sales_cents'));
+     root.querySelector('#ops-cash-collected').textContent=cash(sum('received_cents'));
+     root.querySelector('#ops-done-count').textContent=sum('completed_jobs')+' jobs completed';
+     root.querySelector('#ops-period-caption').textContent=period.options[period.selectedIndex].text;
+     style.hidden=view.value!=='trend';scope.hidden=view.value!=='services';
+     if(view.value==='trend'){
+      const keys=[['received_cents','Payments received'],['issued_sales_cents','Issued sales'],['quoted_work_cents','Completed work (quoted)']];
+      const max=Math.max(1,...list.flatMap(x=>keys.map(([key])=>num(x[key]))));
+      if(style.value==='line'){
+       const lines=keys.map(([key,label],idx)=>{
+        const coordinates=list.map((row,i)=>((42+(list.length===1?.5:i/(list.length-1))*510).toFixed(1))+','+
+         (175-num(row[key])/max*148).toFixed(1)).join(' ');
+        return '<polyline points="'+coordinates+'" fill="none" stroke="'+palette[idx]+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+       }).join('');
+       output.innerHTML='<div class="ops-analytics-scroll"><svg viewBox="0 0 595 220" role="img" aria-label="Monthly trend for payments, issued sales and completed quoted work" class="ops-analytics-line">'+
+        '<line x1="42" y1="175" x2="552" y2="175" stroke="#cdd6df"/>'+lines+
+        list.map((row,i)=>'<text x="'+(42+(list.length===1?.5:i/(list.length-1))*510)+'" y="199" font-size="11" text-anchor="middle" fill="currentColor">'+E(fmtMonth(row.month))+'</text>').join('')+'</svg></div>'+
+        '<div class="ops-analytics-legend">'+keys.map(([key,label],i)=>'<span><i style="background:'+palette[i]+'"></i>'+E(label)+'</span>').join('')+'</div>';
+      }else{
+       output.innerHTML='<div class="ops-trend-chart">'+list.map(row=>'<div class="ops-trend-group"><div class="ops-trend-bars">'+
+        keys.map(([key,label],i)=>'<div class="ops-trend-bar" style="height:'+Math.max(2,Math.round(num(row[key])/max*170))+'px;background:'+palette[i]+'" title="'+E(label+': '+cash(row[key]))+'"></div>').join('')+
+        '</div><span>'+E(fmtMonth(row.month))+'</span></div>').join('')+'</div>'+
+        '<div class="ops-analytics-legend">'+keys.map(([key,label],i)=>'<span><i style="background:'+palette[i]+'"></i>'+E(label)+'</span>').join('')+'</div>';
+      }
+      output.insertAdjacentHTML('beforeend','<div class="ops-analytics-table">'+table(['Period','Completed value','Issued sales','Payments'],
+       list.map(row=>'<tr><td>'+E(row.month)+'</td><td>'+cash(row.quoted_work_cents)+'</td><td>'+
+        cash(row.issued_sales_cents)+'</td><td>'+cash(row.received_cents)+'</td></tr>'))+'</div>');
+     }else if(view.value==='services'){
+      const raw=scope.value==='pending'?pending.service_mix||[]:
+       (e.service_months||[]).filter(item=>monthsSet.has(item.month));
+      const grouped=new Map();
+      for(const item of raw){
+       const value=grouped.get(item.service)||{service:item.service,jobs:0,priced_jobs:0,quoted_work_cents:0};
+       value.jobs+=item.jobs;value.priced_jobs+=item.priced_jobs||0;value.quoted_work_cents+=item.quoted_work_cents;
+       grouped.set(item.service,value);
+      }
+      const arranged=[...grouped.values()].sort((x,y)=>y.quoted_work_cents-x.quoted_work_cents).slice(0,8);
+      const total=arranged.reduce((n,row)=>n+num(row.quoted_work_cents),0);
+      let position=0;
+      const sections=arranged.filter(x=>x.quoted_work_cents>0).map((item,i)=>{
+       const begin=position;position+=item.quoted_work_cents/Math.max(1,total)*100;
+       return palette[i%palette.length]+' '+begin.toFixed(2)+'% '+position.toFixed(2)+'%';
+      });
+      output.innerHTML=arranged.length?
+       '<div class="ops-service-analysis"><div class="ops-service-donut" role="img" aria-label="Proportion of total quoted value by service" style="background:conic-gradient('+
+       (sections.length?sections.join(','):'#e1e6ec 0% 100%')+')"><span>'+cash(total)+'<small>Quoted total</small></span></div>'+
+       '<div class="ops-service-values">'+arranged.map((item,i)=>'<div class="ops-service-value"><i style="background:'+palette[i%palette.length]+'"></i>'+
+        '<span>'+E(item.service)+'<small>'+item.jobs+' jobs · Avg. '+average(item)+'</small></span><strong>'+cash(item.quoted_work_cents)+'</strong></div>').join('')+
+       '</div></div>':'<p class="ops-muted">No priced services for this selection yet.</p>';
+      output.insertAdjacentHTML('beforeend','<p class="ops-note">Quoted amounts exclude tax and are not necessarily collected payments.</p>');
+     }else{
+      const statusRows=pending.statuses||[],max=Math.max(1,...statusRows.map(x=>x.jobs));
+      output.innerHTML='<h4>Open jobs by stage</h4><div class="ops-status-chart">'+statusRows.map((x,i)=>
+       '<div class="ops-status-row"><span>'+E(x.status.replaceAll('_',' '))+'</span><div class="ops-status-track"><i style="width:'+
+       (x.jobs/max*100).toFixed(2)+'%;background:'+palette[i%palette.length]+'"></i></div><strong>'+x.jobs+'</strong></div>').join('')+
+       '</div><p class="ops-note">These are all open jobs, not limited to the selected earnings period. Cancelled and completed jobs are excluded.</p>';
+     }
+    };
+    for(const ctrl of [period,view,style,scope])ctrl.addEventListener('change',draw);
+    draw();
+   };
+   const recent=(e.recent_jobs||[]).slice(0,12);
+   return '<section class="ops-card ops-earnings" id="ops-analytics"><div class="ops-section-head"><div><h3>Business performance</h3>'+
+    '<p>Job values, invoices and payments — without mixing them together.</p></div></div>'+
+    '<div class="ops-pending-head"><div><small>Open jobs · estimated value</small><strong>'+cash(pending.quoted_cents)+'</strong>'+
+    '<span>'+num(pending.jobs)+' pending jobs · '+num(pending.priced_jobs)+' priced</span></div>'+
+    '<p>All unfinished jobs, excluding cancelled work. Before tax. '+
+    (pending.unpriced_jobs?num(pending.unpriced_jobs)+' jobs need pricing.':'All open jobs have a saved price.')+'</p></div>'+
+    '<div class="ops-earnings-filters"><label>Period<select id="ops-period">'+choices([['1','This month'],['3','Last 3 months'],['12','Last 12 months']],'1')+'</select></label>'+
+    '<span class="ops-earnings-period" id="ops-period-caption">This month</span></div>'+
+    '<div class="ops-earnings-grid ops-earnings-summary">'+
+    '<div><small>Completed work · quoted</small><strong id="ops-quoted-done">—</strong><span id="ops-done-count"></span></div>'+
+    '<div><small>Issued sales · net credits</small><strong id="ops-issued-sales">—</strong><span>Invoices issued</span></div>'+
+    '<div><small>Payments received</small><strong id="ops-cash-collected">—</strong><span>Money recorded</span></div></div>'+
+    '<details class="ops-earnings-details"'+(name==='reports'?' open':'')+'><summary>Explore charts & job performance</summary>'+
+    '<div class="ops-analytics-controls"><label>Show<select id="ops-chart-view">'+choices([['trend','Money over time'],['services','Services & average prices'],['pipeline','Pending job stages']],'trend')+'</select></label>'+
+    '<label id="ops-chart-style-wrap">Chart<select id="ops-chart-style">'+choices([['bar','Bars'],['line','Line']],'bar')+'</select></label>'+
+    '<label id="ops-chart-scope-wrap" hidden>Services<select id="ops-services-scope">'+choices([['completed','Completed'],['pending','Pending jobs']],'completed')+'</select></label></div>'+
+    '<div id="ops-chart-area" class="ops-chart-area" role="region" aria-label="Business analysis charts"></div>'+
+    '<details class="ops-record-history"><summary>Completed-job history</summary>'+
+    (recent.length?table(['Completed','Service','Quoted price'],recent.map(x=>row([E(date(x.completed_at)),E(x.title.split(' — ')[0]),
+      x.unit_cents===null?'Not priced':cash(x.unit_cents)]))):
+     '<p class="ops-muted">Completed jobs will appear here as work is finished.</p>')+'</details>'+
     '</details></section>';
   })():'';
+
   const stats=name==='overview'
    ?metricGrid(priorityMetrics)+'<details class="ops-metrics-more"><summary>More business metrics</summary>'+metricGrid(additionalMetrics)+'</details>'
    :metricGrid([additionalMetrics[1],priorityMetrics[3],additionalMetrics[3],priorityMetrics[2]]);
-  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+earnings+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
+  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+earnings+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));setupEarnings();if(name==='overview'){
     const shortcuts=[['leads','Review requests','leads.view'],['jobs','Open jobs','leads.view'],['bookings','Open calendar','bookings.manage'],['dispatch','Assign a technician','dispatch.view']].filter(([id,title,permission])=>!permission||has(permission));
     if(shortcuts.length){
      const nav=document.createElement('nav');nav.className='ops-quick-links';nav.setAttribute('aria-label','Daily shortcuts');
