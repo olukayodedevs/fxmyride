@@ -34,7 +34,7 @@ test('calendar keeps an upcoming agenda and a collapsed, accessible date-based c
  assert.match(calendar,/data-calendar-day/);
  assert.match(calendar,/id="calendar-day-list"/);
  assert.match(calendar,/type="button" class="calendar-agenda-item"/);
- assert.match(calendar,/r.status==='cancelled'\\|\\|\\(r.end_at<now&&r.status!=='confirmed'\\)/);
+ assert.match(calendar,/data-calendar-complete/);
  assert.match(styles,/\.calendar-day-button:focus-visible/);
 });
 
