@@ -56,6 +56,15 @@ test('Removing one grouped job preserves the other appointment and relabels it',
  call('booking-workflow',{action:'job_delete',job_id:booked.job_ids[1]});
  assert.equal(db.prepare('SELECT status FROM bookings WHERE id=?').get(booked.booking_id).status,'cancelled');
 }));
+test('Renaming a job updates its appointment without creating a duplicate',()=>fixture(({db,call})=>{
+ const start=Date.now()+4*86400000;
+ const result=booking(call,{start_at:start,end_at:start+3600000});
+ call('booking-workflow',{action:'job_update',job_id:result.job_id,title:'New service description',description:'Corrected details'});
+ assert.equal(db.prepare('SELECT title FROM work_orders WHERE id=?').get(result.job_id).title,'New service description');
+ assert.equal(db.prepare('SELECT title FROM bookings WHERE id=?').get(result.booking_id).title,'New service description');
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM bookings').get().n,1);
+ assert.throws(()=>call('crm',{action:'order',id:result.job_id,customer_id:result.customer_id,title:'New service description',status:'cancelled'}),{status:409});
+}));
 test('Service request Delete selected moves records to Trash and Restore recovers them',()=>fixture(({db,call,get})=>{
  const now=Date.now();
  const id='ecedaa12-2acb-477e-a007-90dc4689c05a';
