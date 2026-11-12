@@ -644,24 +644,37 @@ else if(name==='bookings'){
  const isVisible=r=>{
   const search=$('#calendar-search').value.trim().toLowerCase(),kind=$('#calendar-kind').value,
    status=$('#calendar-status').value,history=$('#calendar-history').checked;
-  if(!history&&(r.status==='cancelled'||r.end_at<now))return false;
+  if(!history&&(r.status==='cancelled'||(r.end_at<now&&r.status!=='confirmed')))return false;
   return (!search||String(r.title).toLowerCase().includes(search))&&(kind==='all'||r.kind===kind)&&
    (status==='all'||r.status===status);
  };
  const card=r=>{
   const dt=new Date(r.start_at);
-  return '<button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'">'+
+  const finish=r.kind==='job'&&r.status==='confirmed'&&r.end_at<=Date.now()&&has('leads.edit');
+  return '<div class="calendar-agenda-row"><button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'">'+
    '<span class="calendar-agenda-date"><strong>'+E(dt.toLocaleDateString(undefined,{day:'2-digit'}))+'</strong>'+
    '<small>'+E(dt.toLocaleDateString(undefined,{weekday:'short'}))+'</small></span>'+
    '<span class="calendar-agenda-info"><strong>'+E(r.title)+'</strong><span>'+
    E(dt.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+' · '+E(displayTime(r.start_at))+
-   ' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.status)+'</span></span></button>';
+   ' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.end_at<Date.now()&&r.status==='confirmed'?'Ready to finish':r.status)+'</span></span></button>'+
+   (finish?'<button type="button" class="btn calendar-complete" data-calendar-complete="'+E(r.id)+'">Mark complete</button>':'')+'</div>';
  };
- const bind=parent=>parent.querySelectorAll('[data-calendar-edit]').forEach(button=>button.onclick=()=>openRecord(button.dataset.calendarEdit));
+ const bind=parent=>{
+  parent.querySelectorAll('[data-calendar-edit]').forEach(button=>button.onclick=()=>openRecord(button.dataset.calendarEdit));
+  parent.querySelectorAll('[data-calendar-complete]').forEach(button=>button.onclick=()=>{
+   if(window.FxBooking)void window.FxBooking.openFromCalendar(button.dataset.calendarComplete,null,'complete');
+   else msg('Job workspace is unavailable. Refresh and reopen the calendar.');
+  });
+ };
  const render=()=>{
   const visible=rows.filter(isVisible).sort((a,b)=>a.start_at-b.start_at);
-  $('#calendar-count').textContent=visible.length+' appointment(s)'+($('#calendar-history').checked?' including history':' upcoming');
-  $('#calendar-agenda').innerHTML=visible.length?visible.slice(0,150).map(card).join(''):'<p class="calendar-agenda-empty">No upcoming bookings match. Open calendar history to review past or cancelled appointments.</p>';
+  $('#calendar-count').textContent=visible.length+' appointment(s)'+($('#calendar-history').checked?' including history':' active / upcoming');
+  const overdue=visible.filter(r=>r.end_at<now&&r.status==='confirmed'&&r.kind==='job');
+  const next=visible.filter(r=>!overdue.includes(r));
+  $('#calendar-agenda').innerHTML=visible.length?
+   (overdue.length?'<h4 class="calendar-section-title">Needs completion ('+overdue.length+')</h4>'+overdue.slice(-12).reverse().map(card).join(''):'')+
+   (next.length?'<h4 class="calendar-section-title">Upcoming & other appointments</h4>'+next.slice(0,150).map(card).join(''):''):
+   '<p class="calendar-agenda-empty">No appointments match. Use history to review past or cancelled bookings.</p>';
   bind($('#calendar-agenda'));
   const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();
   $('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});
