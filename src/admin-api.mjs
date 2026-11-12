@@ -288,7 +288,9 @@ if(route==='crm'){
    fail('A paid job cannot be cancelled without resolving billing.',409);
   const description=notes?((o.description||'')+'\\n'+new Date().toISOString()+' — '+notes).slice(-5000):o.description;
   db.exec('BEGIN');try{
-   db.prepare('UPDATE work_orders SET status=?,description=?,updated_at=? WHERE id=?').run(status,description,now,o.id);
+   db.prepare(`UPDATE work_orders SET status=?,description=?,completed_at=CASE WHEN ?='completed'
+     THEN COALESCE(completed_at,?) ELSE NULL END,updated_at=? WHERE id=?`)
+     .run(status,description,status,now,now,o.id);
    if(booking){
     const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(booking.id);
     // A multi-service appointment remains active while any service is active.
