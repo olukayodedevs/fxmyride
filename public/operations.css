@@ -326,3 +326,36 @@
  .admin-app .calendar-day-button{min-height:55px;padding:3px 0;font-size:.82rem}
  .admin-app .calendar-day-button small{font-size:.55rem}
 }
+
+/* A quiet earnings overview: the detailed analytics remain collapsed until requested. */
+.admin-app .ops-earnings{margin:1rem 0}
+.admin-app .ops-earnings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.admin-app .ops-earnings-grid>div{background:#f7f9fc;border:1px solid #e6eaf0;border-radius:10px;padding:.85rem 1rem;min-width:0}
+.admin-app .ops-earnings-grid small{display:block;color:#627186;font-size:.76rem;margin-bottom:.35rem}
+.admin-app .ops-earnings-grid strong{display:block;font-size:clamp(1.05rem,2vw,1.5rem);font-weight:850;color:#223042;font-variant-numeric:tabular-nums}
+.admin-app .ops-earnings-details{border-top:1px solid #e4e9ef;margin-top:1rem;padding-top:.8rem}
+.admin-app .ops-earnings-details summary{cursor:pointer;color:#8e2230;font-weight:750;font-size:.88rem}
+.admin-app .ops-earnings-details[open] summary{margin-bottom:.9rem}
+.admin-app .ops-earnings-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.3rem}
+.admin-app .ops-earnings-two h4,.admin-app .ops-earnings-details>h4{font-size:.9rem;color:#293c50;margin:.7rem 0}
+.admin-app .ops-earnings-bar-row{display:grid;grid-template-columns:72px minmax(0,1fr) 105px;gap:.6rem;align-items:center;margin:.6rem 0;font-size:.78rem}
+.admin-app .ops-earnings-bar-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.admin-app .ops-earnings-track{border-radius:999px;background:#edf1f5;height:10px;overflow:hidden}
+.admin-app .ops-earnings-track span{display:block;border-radius:inherit;height:100%;background:#b72532;max-width:100%}
+.admin-app .ops-earnings-mix-row{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;padding:.55rem 0;border-bottom:1px solid #eef0f3;font-size:.8rem}
+.admin-app .ops-earnings-mix-row span{min-width:0;overflow-wrap:anywhere}
+.admin-app .ops-earnings-mix-row strong{text-align:right;white-space:nowrap}
+.admin-app .calendar-agenda-row{display:flex;align-items:center;gap:.6rem;min-width:0}
+.admin-app .calendar-agenda-row>.calendar-agenda-item{flex:1;min-width:0}
+.admin-app .calendar-complete{flex-shrink:0;background:#226b4a;border-color:#226b4a;color:#fff;min-height:40px;font-size:.8rem}
+.admin-app .calendar-section-title{font-size:.82rem;letter-spacing:.02em;margin:1.15rem 0 .4rem;color:#3b4b5e}
+@media(max-width:720px){
+ .admin-app .ops-earnings-two{grid-template-columns:1fr}
+ .admin-app .ops-earnings-grid{gap:.45rem}
+ .admin-app .ops-earnings-grid>div{padding:.7rem .55rem}
+ .admin-app .ops-earnings-grid small{font-size:.68rem}
+ .admin-app .ops-earnings-grid strong{font-size:1rem}
+ .admin-app .calendar-agenda-row{align-items:stretch;gap:.4rem}
+ .admin-app .calendar-complete{max-width:104px;white-space:normal;line-height:1.25;padding:.5rem}
+}
+@media(max-width:360px){.admin-app .ops-earnings-grid{grid-template-columns:1fr}.admin-app .ops-earnings-grid>div{display:flex;justify-content:space-between;align-items:center;gap:1rem}}
