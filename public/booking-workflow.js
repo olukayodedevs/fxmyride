@@ -236,7 +236,9 @@
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
    const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
-   const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
+   const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+
+    money(invoices.filter(i=>!['draft','void'].includes(i.status)).reduce((v,i)=>v+i.balance_cents,0))+
+    ' issued balance · '+invoices.filter(i=>i.status==='draft').length+' unissued draft(s)</div>':'';
    const actions=[
     ...(opts.can_book?[['Modify booking','edit'],['Edit job details','job-edit']]:[]),
     ...(opts.can_delete?[['Remove mistaken job','job-delete']]:[]),
@@ -489,14 +491,20 @@
     dirty=false;
     void pick(button.dataset.fxwAction).catch(showError);
    });
-   await pick(initialPanel);
+   if(initialPanel.startsWith('invoice-edit:')){
+    await pick('billing');
+    const invoiceId=initialPanel.slice('invoice-edit:'.length);
+    const editButton=[...d.querySelectorAll('[data-fxw-action^="edit-invoice:"]')].find(x=>x.dataset.fxwAction==='edit-invoice:'+invoiceId);
+    if(editButton)editButton.click();
+    else note('This invoice is no longer an editable draft.',true);
+   }else await pick(initialPanel);
    if(success)note(success);
   }catch(error){if(dialog)showError(error);else alert(error.message);}
  }
  async function openCustomer(customerId){
   try{
    const [data,opts]=await Promise.all([api('booking-workflow?customer_id='+id(customerId)),api('booking-workflow?mode=options')]);
-   const c=data.customer,js=data.jobs||[],invoices=data.invoices||[];
+   const c=data.customer,js=data.jobs||[],invoices=[...new Map((data.invoices||[]).map(inv=>[inv.id,inv])).values()];
    state={view:'customer',customerId,opts};
    const jobs=js.map(j=>'<article class="fxw-record"><div><strong>'+esc(j.title)+'</strong><p>'+badge(j.status)+
     ' · '+esc(j.start_at?fmt(j.start_at):'Not scheduled')+'</p></div>'+btn('Manage job','job:'+j.id,'secondary')+'</article>').join('');
