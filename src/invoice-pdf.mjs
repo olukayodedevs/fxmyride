@@ -1,4 +1,4 @@
-import {invoiceLogoPdf} from './invoice-logo.mjs';
+import {invoiceLogoImage} from './invoice-logo-image.mjs';
 // Native, dependency-free server-side invoice PDF renderer. A4, vector text and shapes.
 const W=595.28,H=841.89;
 const safe=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,c=>({'\u2013':'-','\u2014':'-','\u2019':"'",'\u2022':'*','\u00a0':' '}[c]||'?'));
@@ -10,6 +10,7 @@ export function invoicePdf({invoice,customer,vehicle,job,jobs=[],payments=[],bus
  const received=payments.filter(p=>p.status==='received').reduce((n,p)=>n+Number(p.amount_cents||0),0);
  const balance=Math.max(0,invoice.total_cents-received);
  const invoiceNo=invoice.invoice_number||'FX-'+invoice.id.slice(0,8).toUpperCase();
+ const logo=logoBranding?invoiceLogoImage():null;
  const pages=[];let cmds=[],y=0;
  const rgb=(r,g,b)=>[r,g,b].map(n=>(n/255).toFixed(3)).join(' ');
  const color=(r,g,b)=>cmds.push(rgb(r,g,b)+' rg');
@@ -17,7 +18,9 @@ export function invoicePdf({invoice,customer,vehicle,job,jobs=[],payments=[],bus
  const text=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>{color(r,g,b);cmds.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+(H-top-size).toFixed(2)+' Tm ('+esc(s)+') Tj ET');};
  const right=(s,x,top,size=10,bold=false,r=32,g=42,b=57)=>text(s,x-safe(s).length*size*(bold?.56:.50),top,size,bold,r,g,b);
  const rule=(top)=>rect(43,top,W-86,0.8,226,232,239);
- const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);if(logoBranding){cmds.push(invoiceLogoPdf(43,27,265,H));text('Mobile Tire & Auto Services',43,66,9,true,101,112,127);}
+ const start=()=>{cmds=[];rect(0,0,W,7,183,40,52);rect(W-115,0,115,7,237,185,52);if(logoBranding){const displayWidth=265,displayHeight=displayWidth*57/515;
+ cmds.push('q',displayWidth.toFixed(3)+' 0 0 '+displayHeight.toFixed(3)+' 43 '+(H-27-displayHeight).toFixed(3)+' cm','/BrandLogo Do','Q');
+ text('Mobile Tire & Auto Services',43,66,9,true,101,112,127);}
  else{text(safe(business.name||'FxMyRide').slice(0,24),43,31,25,true,29,38,51);text('MOBILE AUTOMOTIVE SERVICES',44,65,8,true,116,128,142);}right(draft?'DRAFT INVOICE':documentTitle,W-43,32,draft||documentTitle.length>10?18:24,true,29,38,51);right(invoiceNo,W-43,65,10,false,105,117,130);rule(91);y=110;};
  const finish=()=>{rule(779);text(safe((business.name||'FxMyRide')+'  /  '+(business.service_areas||'Kitchener - Waterloo - Cambridge')).slice(0,86),43,792,8,false,106,119,134);right(business.website||'fxmyride.ca',W-43,808,8,true,183,40,52);pages.push(cmds.join('\n'));};
  const ensure=h=>{if(y+h>757){finish();start();y=115;return true;}return false;};
@@ -71,7 +74,10 @@ export function invoicePdf({invoice,customer,vehicle,job,jobs=[],payments=[],bus
  const font1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
  const font2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
  const pagesId=add('');const refs=[];
- for(const page of pages){const stream=Buffer.from(page,'latin1');const content=add('<< /Length '+stream.length+' >>\nstream\n'+page+'\nendstream');refs.push(add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+font1+' 0 R /F2 '+font2+' 0 R >> >> /Contents '+content+' 0 R >>'));}
+ const logoId=logo?add('<< /Type /XObject /Subtype /Image /Width '+logo.width+' /Height '+logo.height+
+  ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length '+logo.deflated.length+' >>\nstream\n'+
+  logo.deflated.toString('latin1')+'\nendstream'):null;
+ for(const page of pages){const stream=Buffer.from(page,'latin1');const content=add('<< /Length '+stream.length+' >>\nstream\n'+page+'\nendstream');refs.push(add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+font1+' 0 R /F2 '+font2+' 0 R >>'+(logoId?' /XObject << /BrandLogo '+logoId+' 0 R >>':'')+' >> /Contents '+content+' 0 R >>'));}
  objects[pagesId]='<< /Type /Pages /Kids ['+refs.map(id=>id+' 0 R').join(' ')+'] /Count '+refs.length+' >>';
  const catalog=add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
  let output='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n',offsets=[0];
