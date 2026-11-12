@@ -690,7 +690,7 @@ else if(name==='bookings'){
  const shift=delta=>{month.setDate(1);month.setMonth(month.getMonth()+delta);selectedDay=localDay(new Date(month.getFullYear(),month.getMonth(),1));render();};
  $('#calendar-prev').onclick=()=>shift(-1);$('#calendar-next').onclick=()=>shift(1);
  $('#calendar-today').onclick=()=>{month.setTime(now);month.setDate(1);selectedDay=initialDay;render();};
- $('#new').onclick=()=>edit();render();
+ $('#new').onclick=()=>edit();render();edits(rows,r=>openRecord(r.id));
 }
 else if(name==='posts'){const rows=await api('admin/posts');panel(`<div class="toolbar"><h2>Car care journal</h2>${has('posts.create')?'<button id="new" class="btn">Write an article</button>':''}</div>${list(rows,[['Title','title'],['Author','author_name'],['Category','category'],['Status',r=>r.published?(r.publish_at>Date.now()?'Scheduled':'Published'):r.workflow],['Updated',r=>date(r.updated_at)]])}<div id="edit"></div>`);edits(rows,editPost);
  const requestedPost=window.fx2EditBlogId;window.fx2EditBlogId=null;
