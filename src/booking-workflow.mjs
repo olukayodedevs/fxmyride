@@ -252,6 +252,43 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   return {ok:true,customer_id:customerId,job_id:jobId,job_ids:[jobId,...addedJobIds],booking_id:bookingId,
    scheduled,existing_customer:!!existing,modified:modifying};
  }
+ if(action==='job_update'){
+  if(scoped(user))fail('Only unrestricted booking staff can edit job details.',403);
+  requirePermission(user,'leads.edit');
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
+  if(!job)fail('Job not found.',404);
+  const title=string(data.title,150),description=string(data.description,5000);
+  if(title.length<2)fail('Enter a job title.');
+  db.prepare('UPDATE work_orders SET title=?,description=?,updated_at=? WHERE id=?')
+   .run(title,description,Date.now(),job.id);
+  auditWrite(db,user,'workflow.job.updated',job.id);
+  return {ok:true,job_id:job.id};
+ }
+ if(action==='job_delete'){
+  // Hide mistaken work orders without erasing accounting or historical audits.
+  if(!user.is_owner)fail('Only the owner can remove a job.',403);
+  requirePermission(user,'leads.edit');
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
+  if(!job)fail('Job not found.',404);
+  if(db.prepare("SELECT 1 FROM invoices i LEFT JOIN invoice_work_orders x ON x.invoice_id=i.id WHERE (i.work_order_id=? OR x.work_order_id=?) AND i.status!='deleted' LIMIT 1").get(job.id,job.id)||
+     db.prepare('SELECT 1 FROM estimates WHERE work_order_id=? LIMIT 1').get(job.id)||
+     db.prepare('SELECT 1 FROM inventory_usage WHERE work_order_id=? LIMIT 1').get(job.id))
+   fail('Remove its unused draft invoices first. Jobs with issued invoices, estimates or inventory usage must stay in the audit history.',409);
+  const now=Date.now();
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   db.prepare("UPDATE work_orders SET deleted_at=?,status='cancelled',updated_at=? WHERE id=?").run(now,now,job.id);
+   if(job.booking_id){
+    const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(job.booking_id);
+    const active=remaining.some(row=>!['cancelled','completed'].includes(row.status));
+    const done=remaining.some(row=>row.status==='completed');
+    db.prepare('UPDATE bookings SET status=? WHERE id=?').run(active?'confirmed':done?'completed':'cancelled',job.booking_id);
+   }
+   auditWrite(db,user,'workflow.job.removed',job.id);
+   db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error;}
+  return {ok:true,job_id:job.id,removed:true};
+ }
  if(action==='assign'){
   if(scoped(user))fail('Only unrestricted dispatchers can reassign technicians.',403);
   requirePermission(user,'dispatch.manage');
