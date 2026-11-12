@@ -258,7 +258,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
   if(!job)fail('Job not found.',404);
   const title=string(data.title,150),description=string(data.description,5000);
-  if(title.length<2)fail('Enter a job title.');
+  if(title.length<2||title.length>150||description.length>5000)fail('Check job title and notes.');
   db.prepare('UPDATE work_orders SET title=?,description=?,updated_at=? WHERE id=?')
    .run(title,description,Date.now(),job.id);
   auditWrite(db,user,'workflow.job.updated',job.id);
@@ -282,7 +282,8 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(job.booking_id);
     const active=remaining.some(row=>!['cancelled','completed'].includes(row.status));
     const done=remaining.some(row=>row.status==='completed');
-    db.prepare('UPDATE bookings SET status=? WHERE id=?').run(active?'confirmed':done?'completed':'cancelled',job.booking_id);
+    const next=db.prepare("SELECT title FROM work_orders WHERE booking_id=? AND deleted_at IS NULL AND status NOT IN ('cancelled','completed') ORDER BY created_at,id LIMIT 1").get(job.booking_id);
+    db.prepare('UPDATE bookings SET status=?,title=COALESCE(?,title) WHERE id=?').run(active?'confirmed':done?'completed':'cancelled',next?.title||null,job.booking_id);
    }
    auditWrite(db,user,'workflow.job.removed',job.id);
    db.exec('COMMIT');
