@@ -52,9 +52,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS work_order_pricing(
  service_id TEXT NOT NULL DEFAULT '',
  catalogue_price_id TEXT NOT NULL DEFAULT '',
  unit_cents INTEGER CHECK(unit_cents IS NULL OR (unit_cents>=0 AND unit_cents<=100000000)),
+ sort_order INTEGER NOT NULL DEFAULT 0,
  updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_work_orders_completed_at ON work_orders(completed_at);`);
+add('work_order_pricing','sort_order','INTEGER NOT NULL DEFAULT 0');
 db.exec('CREATE INDEX IF NOT EXISTS idx_work_orders_active_customer ON work_orders(customer_id,deleted_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_work_orders_booking_group ON work_orders(booking_group_id)');
 // Business Manager lifecycle and customer contact migrations are additive.
