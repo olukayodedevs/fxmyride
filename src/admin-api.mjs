@@ -21,33 +21,65 @@ const reportMonth=timestamp=>{
 };
 function businessEarnings(db,now){
  const current=reportMonth(now),[year,month]=current.split('-').map(Number);
- const months=Array.from({length:6},(_,i)=>{
-  const key=new Date(Date.UTC(year,month-6+i,1)).toISOString().slice(0,7);
-  return {month:key,completed_jobs:0,priced_jobs:0,quoted_work_cents:0,received_cents:0};
+ const months=Array.from({length:12},(_,i)=>{
+  const key=new Date(Date.UTC(year,month-12+i,1)).toISOString().slice(0,7);
+  return {month:key,completed_jobs:0,priced_jobs:0,quoted_work_cents:0,received_cents:0,
+   issued_sales_cents:0,booked_jobs:0};
  });
  const byMonth=new Map(months.map(row=>[row.month,row]));
- const completed=db.prepare(`SELECT w.id,w.title,COALESCE(w.completed_at,w.updated_at) AS completed_at,
-  p.unit_cents FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
-  WHERE w.status='completed' AND w.deleted_at IS NULL ORDER BY COALESCE(w.completed_at,w.updated_at) DESC LIMIT 25000`).all();
- const serviceMix=new Map();
- for(const job of completed){
-  const monthRow=byMonth.get(reportMonth(job.completed_at));
-  if(!monthRow)continue;
-  monthRow.completed_jobs++;
-  if(job.unit_cents!==null&&job.unit_cents!==undefined){
-   monthRow.priced_jobs++;monthRow.quoted_work_cents+=job.unit_cents;
+ const jobs=db.prepare(`SELECT w.id,w.title,w.status,w.created_at,
+   COALESCE(w.completed_at,w.updated_at) AS completed_at,p.unit_cents,
+   b.start_at,b.end_at
+   FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
+   LEFT JOIN bookings b ON b.id=w.booking_id
+   WHERE w.deleted_at IS NULL ORDER BY w.created_at DESC LIMIT 50000`).all();
+ const pending={jobs:0,priced_jobs:0,unpriced_jobs:0,quoted_cents:0,service_mix:[],statuses:[]};
+ const pendingServices=new Map(),statuses=new Map(),serviceMonths=new Map();
+ const completed=[];
+ const addService=(map,label,cents)=>{const existing=map.get(label)||{service:label,jobs:0,priced_jobs:0,quoted_work_cents:0};
+  existing.jobs++;if(cents!==null&&cents!==undefined){existing.priced_jobs++;existing.quoted_work_cents+=cents;}
+  map.set(label,existing);
+ };
+ for(const job of jobs){
+  const label=job.title.split(' — ')[0],amount=job.unit_cents;
+  if(['draft','quoted','confirmed','scheduled','in_progress'].includes(job.status)){
+   pending.jobs++;pending.priced_jobs+=amount!==null&&amount!==undefined?1:0;
+   pending.quoted_cents+=amount||0;
+   addService(pendingServices,label,amount);
+   statuses.set(job.status,(statuses.get(job.status)||0)+1);
   }
-  if(monthRow.month===current){
-   const label=job.title.split(' — ')[0],old=serviceMix.get(label)||{service:label,jobs:0,quoted_work_cents:0};
-   old.jobs++;old.quoted_work_cents+=job.unit_cents||0;serviceMix.set(label,old);
-  }
+  const created=byMonth.get(reportMonth(job.created_at));
+  if(created)created.booked_jobs++;
+  if(job.status!=='completed')continue;
+  completed.push(job);
+  const period=reportMonth(job.completed_at),m=byMonth.get(period);
+  if(!m)continue;
+  m.completed_jobs++;
+  if(amount!==null&&amount!==undefined){m.priced_jobs++;m.quoted_work_cents+=amount;}
+  const key=period+'|'+label,part=serviceMonths.get(key)||{month:period,service:label,jobs:0,priced_jobs:0,quoted_work_cents:0};
+  part.jobs++;
+  if(amount!==null&&amount!==undefined){part.priced_jobs++;part.quoted_work_cents+=amount;}
+  serviceMonths.set(key,part);
  }
- for(const payment of db.prepare("SELECT amount_cents,created_at FROM payment_records WHERE status='received' ORDER BY created_at DESC LIMIT 25000").all()){
+ pending.unpriced_jobs=pending.jobs-pending.priced_jobs;
+ pending.service_mix=[...pendingServices.values()].sort((a,b)=>b.quoted_work_cents-a.quoted_work_cents).slice(0,10);
+ pending.statuses=[...statuses].map(([status,jobs])=>({status,jobs}));
+ for(const payment of db.prepare("SELECT amount_cents,created_at FROM payment_records WHERE status='received' ORDER BY created_at DESC LIMIT 50000").all()){
   const row=byMonth.get(reportMonth(payment.created_at));
   if(row)row.received_cents+=payment.amount_cents;
  }
- return {month:current,current:byMonth.get(current),months,
-  top_services:[...serviceMix.values()].sort((a,b)=>b.quoted_work_cents-a.quoted_work_cents).slice(0,7),
+ const issued=db.prepare(`SELECT i.id,i.total_cents,COALESCE(i.issued_at,i.created_at) AS at,
+  COALESCE((SELECT SUM(c.total_cents) FROM financial_credit_notes c WHERE c.invoice_id=i.id),0) AS credited
+  FROM invoices i WHERE i.status IN ('sent','issued','paid') ORDER BY at DESC LIMIT 50000`).all();
+ for(const invoice of issued){
+  const row=byMonth.get(reportMonth(invoice.at));
+  if(row)row.issued_sales_cents+=Math.max(0,invoice.total_cents-invoice.credited);
+ }
+ const currentMonth=byMonth.get(current);
+ const topServices=[...serviceMonths.values()].filter(x=>x.month===current)
+  .sort((a,b)=>b.quoted_work_cents-a.quoted_work_cents).slice(0,7);
+ return {month:current,current:currentMonth,months,pending,
+  top_services:topServices,service_months:[...serviceMonths.values()],
   recent_jobs:completed.slice(0,18)};
 }
 function legacyAdminAPI(db,u,route,method,d,query,config){
