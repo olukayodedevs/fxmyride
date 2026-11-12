@@ -359,3 +359,57 @@
  .admin-app .calendar-complete{max-width:104px;white-space:normal;line-height:1.25;padding:.5rem}
 }
 @media(max-width:360px){.admin-app .ops-earnings-grid{grid-template-columns:1fr}.admin-app .ops-earnings-grid>div{display:flex;justify-content:space-between;align-items:center;gap:1rem}}
+
+/* Business intelligence: the useful totals stay visible; charts are a single tap away. */
+.admin-app .ops-earnings{min-width:0}
+.admin-app .ops-pending-head{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;padding:1.1rem 1.3rem;margin:.75rem 0 1rem;border-radius:13px;background:#f7f9fc;border:1px solid #e2e8ef}
+.admin-app .ops-pending-head>div{min-width:0}
+.admin-app .ops-pending-head small{display:block;font-size:.79rem;color:#546477;font-weight:730}
+.admin-app .ops-pending-head strong{display:block;font-size:clamp(1.4rem,3vw,2rem);font-weight:850;color:#2d3b4d;margin:.2rem 0;font-variant-numeric:tabular-nums}
+.admin-app .ops-pending-head span,.admin-app .ops-pending-head p{color:#637489;font-size:.78rem;line-height:1.5}
+.admin-app .ops-pending-head p{max-width:255px;margin:0}
+.admin-app .ops-earnings-filters{display:flex;align-items:end;gap:.8rem;flex-wrap:wrap;margin:.7rem 0}
+.admin-app .ops-earnings-filters label,.admin-app .ops-analytics-controls label{display:grid;gap:.3rem;font-size:.77rem;font-weight:760;color:#4d6175}
+.admin-app .ops-earnings-filters select,.admin-app .ops-analytics-controls select{font:inherit;font-size:.85rem;color:#23354b;background:#fff;border:1px solid #cad5e1;border-radius:8px;min-height:39px;padding:.48rem .75rem;min-width:140px}
+.admin-app .ops-earnings-period{color:#7a8796;font-size:.8rem;padding-bottom:.6rem}
+.admin-app .ops-earnings-summary>div span{display:block;margin-top:.35rem;color:#66788b;font-size:.74rem}
+.admin-app .ops-analytics-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:.8rem 0 1rem}
+.admin-app .ops-analytics-controls [hidden]{display:none}
+.admin-app .ops-chart-area{min-height:180px;min-width:0}
+.admin-app .ops-trend-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(35px,1fr);align-items:end;gap:.5rem;min-height:205px;border-bottom:1px solid #d4dde7;padding:.8rem .3rem .2rem}
+.admin-app .ops-trend-group{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:.45rem;min-width:0}
+.admin-app .ops-trend-group>span{font-size:.69rem;color:#5e7183;text-align:center;white-space:nowrap}
+.admin-app .ops-trend-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:172px;width:100%}
+.admin-app .ops-trend-bar{flex:1;max-width:24px;min-width:3px;border-radius:4px 4px 0 0;transition:height .18s ease-out}
+.admin-app .ops-analytics-legend{display:flex;flex-wrap:wrap;gap:.6rem 1rem;margin:1rem 0;font-size:.73rem;color:#51677a}
+.admin-app .ops-analytics-legend span{display:flex;align-items:center;gap:.35rem}
+.admin-app .ops-analytics-legend i,.admin-app .ops-service-value>i{display:inline-block;flex:none;border-radius:50%;width:9px;height:9px}
+.admin-app .ops-analytics-line{width:100%;min-width:350px;max-height:250px;height:auto;display:block}
+.admin-app .ops-analytics-scroll{overflow-x:auto}
+.admin-app .ops-analytics-table{margin-top:1rem}
+.admin-app .ops-analytics-table table{width:100%}
+.admin-app .ops-service-analysis{display:grid;grid-template-columns:160px minmax(0,1fr);align-items:center;gap:1.5rem}
+.admin-app .ops-service-donut{width:160px;height:160px;border-radius:50%;display:grid;place-items:center}
+.admin-app .ops-service-donut>span{width:112px;height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:#fff;font-weight:800;font-size:1rem;color:#28384b;font-variant-numeric:tabular-nums}
+.admin-app .ops-service-donut small{font-size:.7rem;color:#778697;font-weight:600}
+.admin-app .ops-service-values{display:grid;gap:.1rem}
+.admin-app .ops-service-value{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid #edf0f4;padding:.44rem 0;font-size:.76rem}
+.admin-app .ops-service-value>span{flex:1;min-width:0;overflow-wrap:anywhere;color:#35485a;font-weight:700}
+.admin-app .ops-service-value>span small{display:block;color:#6c7c8b;font-weight:500;font-size:.7rem;margin-top:.17rem}
+.admin-app .ops-service-value>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.admin-app .ops-status-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr) 28px;align-items:center;gap:.65rem;padding:.4rem 0;font-size:.78rem;text-transform:capitalize}
+.admin-app .ops-status-track{height:13px;background:#edf1f5;border-radius:999px;overflow:hidden}
+.admin-app .ops-status-track i{height:100%;display:block;border-radius:inherit}
+.admin-app .ops-record-history{margin-top:1rem;padding-top:1rem;border-top:1px solid #e2e8ef}
+.admin-app .ops-record-history>summary{font-size:.84rem;font-weight:750;cursor:pointer}
+.admin-app .ops-record-history[open]>summary{margin-bottom:.75rem}
+@media(max-width:620px){
+ .admin-app .ops-pending-head{padding:.85rem;flex-direction:column;align-items:flex-start;gap:.2rem}
+ .admin-app .ops-pending-head p{max-width:none}
+ .admin-app .ops-service-analysis{grid-template-columns:1fr;gap:1rem}
+ .admin-app .ops-service-donut{margin:0 auto}
+ .admin-app .ops-analytics-table{overflow-x:auto}
+ .admin-app .ops-analytics-table table{min-width:480px}
+ .admin-app .ops-trend-chart{gap:3px}
+}
+@media(prefers-reduced-motion:reduce){.admin-app .ops-trend-bar{transition:none}}
