@@ -167,7 +167,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
  fullAccess(user);
  if(method==='GET'){
   if(query.get('booking_id')){
-   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=? AND deleted_at IS NULL ORDER BY CASE WHEN status IN ('cancelled','completed') THEN 1 ELSE 0 END,created_at,id LIMIT 1').get(query.get('booking_id'));
+   const match=db.prepare(`SELECT id FROM work_orders WHERE booking_id=? AND deleted_at IS NULL ORDER BY CASE WHEN status IN ('cancelled','completed') THEN 1 ELSE 0 END,created_at,id LIMIT 1`).get(query.get('booking_id'));
    if(!match)return {job:null,unlinked_booking:true};
    authorizeJob(db,user,match.id);
    return getJob(db,match.id,user);
