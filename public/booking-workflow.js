@@ -183,9 +183,26 @@
    // Only name, phone and job type are required. A job can be scheduled later.
    const dateFields='<details class="fxw-optional fxw-schedule" '+(scheduled?'open':'')+'>'+
     '<summary>Appointment date & time (optional)</summary>'+
-    '<p>Leave both blank to confirm the job now and schedule it later from Jobs or Calendar.</p><div class="fxw-grid">'+
-    text('start_at','Start date & time',value.start_at,'type="datetime-local"')+
-    text('end_at','End date & time',value.end_at,'type="datetime-local"')+'</div></details>';
+    '<p class="fxw-step-note">Choose start date and time, then the calendar switches to finish automatically.</p>'+
+    '<div class="fxw-appointment-summary">'+
+    '<button type="button" class="fxw-slot" data-fxw-open-slot="start"><span>Start</span><strong data-fxw-slot-label="start">Choose start</strong></button>'+
+    '<span class="fxw-slot-arrow" aria-hidden="true">→</span>'+
+    '<button type="button" class="fxw-slot" data-fxw-open-slot="end"><span>Finish</span><strong data-fxw-slot-label="end">Choose finish</strong></button></div>'+
+    '<input type="hidden" name="start_at" value="'+escapeAttr(value.start_at)+'">'+
+    '<input type="hidden" name="end_at" value="'+escapeAttr(value.end_at)+'">'+
+    '<div id="fxw-appointment-picker" class="fxw-appointment-picker" hidden>'+
+    '<div class="fxw-picker-heading"><strong id="fxw-picker-stage">Select start</strong>'+
+    '<button type="button" class="fxw-picker-close" id="fxw-picker-close" aria-label="Close calendar">×</button></div>'+
+    '<div class="fxw-picker-month"><button type="button" class="fxw-picker-nav" id="fxw-month-prev" aria-label="Previous month">‹</button>'+
+    '<strong id="fxw-picker-month-label"></strong>'+
+    '<button type="button" class="fxw-picker-nav" id="fxw-month-next" aria-label="Next month">›</button></div>'+
+    '<div id="fxw-picker-days" class="fxw-picker-days" role="group" aria-label="Appointment dates"></div>'+
+    '<label class="fxw-field"><span id="fxw-picker-time-label">Choose start time</span>'+
+    '<select id="fxw-picker-time"><option value="">Select time</option></select></label>'+
+    '<p class="fxw-picker-hint" id="fxw-picker-hint" role="status" aria-live="polite">Choose a day, then a time.</p>'+
+    '<div class="fxw-picker-actions"><button type="button" class="fxw-btn secondary" id="fxw-pick-one-hour" hidden>Finish 1 hour later</button>'+
+    '<button type="button" class="fxw-btn secondary" id="fxw-clear-appointment">Clear appointment</button></div>'+
+    '</div></details>';
    const hasExtras=Boolean(value.address||value.city||value.postal_code||value.year||value.make||value.model||value.plate);
    const body='<form id="fxw-book-form" class="fxw-form" novalidate>'+
     (leadId?'<div class="fxw-info">Service request selected. Saving links it to the customer and job.</div>':'')+
