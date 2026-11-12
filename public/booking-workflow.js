@@ -183,9 +183,26 @@
    // Only name, phone and job type are required. A job can be scheduled later.
    const dateFields='<details class="fxw-optional fxw-schedule" '+(scheduled?'open':'')+'>'+
     '<summary>Appointment date & time (optional)</summary>'+
-    '<p>Leave both blank to confirm the job now and schedule it later from Jobs or Calendar.</p><div class="fxw-grid">'+
-    text('start_at','Start date & time',value.start_at,'type="datetime-local"')+
-    text('end_at','End date & time',value.end_at,'type="datetime-local"')+'</div></details>';
+    '<p class="fxw-step-note">Choose start date and time, then the calendar switches to finish automatically.</p>'+
+    '<div class="fxw-appointment-summary">'+
+    '<button type="button" class="fxw-slot" data-fxw-open-slot="start"><span>Start</span><strong data-fxw-slot-label="start">Choose start</strong></button>'+
+    '<span class="fxw-slot-arrow" aria-hidden="true">→</span>'+
+    '<button type="button" class="fxw-slot" data-fxw-open-slot="end"><span>Finish</span><strong data-fxw-slot-label="end">Choose finish</strong></button></div>'+
+    '<input type="hidden" name="start_at" value="'+escapeAttr(value.start_at)+'">'+
+    '<input type="hidden" name="end_at" value="'+escapeAttr(value.end_at)+'">'+
+    '<div id="fxw-appointment-picker" class="fxw-appointment-picker" hidden>'+
+    '<div class="fxw-picker-heading"><strong id="fxw-picker-stage">Select start</strong>'+
+    '<button type="button" class="fxw-picker-close" id="fxw-picker-close" aria-label="Close calendar">×</button></div>'+
+    '<div class="fxw-picker-month"><button type="button" class="fxw-picker-nav" id="fxw-month-prev" aria-label="Previous month">‹</button>'+
+    '<strong id="fxw-picker-month-label"></strong>'+
+    '<button type="button" class="fxw-picker-nav" id="fxw-month-next" aria-label="Next month">›</button></div>'+
+    '<div id="fxw-picker-days" class="fxw-picker-days" role="group" aria-label="Appointment dates"></div>'+
+    '<label class="fxw-field"><span id="fxw-picker-time-label">Choose start time</span>'+
+    '<select id="fxw-picker-time"><option value="">Select time</option></select></label>'+
+    '<p class="fxw-picker-hint" id="fxw-picker-hint" role="status" aria-live="polite">Choose a day, then a time.</p>'+
+    '<div class="fxw-picker-actions"><button type="button" class="fxw-btn secondary" id="fxw-pick-one-hour" hidden>Finish 1 hour later</button>'+
+    '<button type="button" class="fxw-btn secondary" id="fxw-clear-appointment">Clear appointment</button></div>'+
+    '</div></details>';
    const hasExtras=Boolean(value.address||value.city||value.postal_code||value.year||value.make||value.model||value.plate);
    const body='<form id="fxw-book-form" class="fxw-form" novalidate>'+
     (leadId?'<div class="fxw-info">Service request selected. Saving links it to the customer and job.</div>':'')+
@@ -259,13 +276,103 @@
    updateTotal();
    window.initFxVehiclePickers?.(d);
    window.initFxVehicleSearches?.(d);
-   d.querySelector('[name="start_at"]').addEventListener('change',()=>{
-    const end=d.querySelector('[name="end_at"]'),start=d.querySelector('[name="start_at"]');
-    if(start.value&&!end.value){
-     const t=new Date(start.value).getTime();
-     if(Number.isFinite(t))end.value=local(t+3600000);
+   // One small date-and-time picker. Changing the start automatically opens
+   // the finish step; both selections happen without reopening iOS date fields.
+   const range=d.querySelector('.fxw-schedule'),picker=d.querySelector('#fxw-appointment-picker');
+   const rangeFields={start:d.querySelector('[name="start_at"]'),end:d.querySelector('[name="end_at"]')};
+   const rangeLabel={start:d.querySelector('[data-fxw-slot-label="start"]'),end:d.querySelector('[data-fxw-slot-label="end"]')};
+   const monthTitle=d.querySelector('#fxw-picker-month-label'),grid=d.querySelector('#fxw-picker-days');
+   const clock=d.querySelector('#fxw-picker-time'),hint=d.querySelector('#fxw-picker-hint');
+   const stageTitle=d.querySelector('#fxw-picker-stage'),timeTitle=d.querySelector('#fxw-picker-time-label');
+   let selectedStep='start',day='',month=new Date();month.setDate(1);
+   const isoDay=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+   const dateOf=value=>{const [y,m,dd]=value.split('-').map(Number);return new Date(y,m-1,dd);};
+   const syncSlots=()=>{
+    for(const step of ['start','end']){
+     const value=rangeFields[step].value,date=value?new Date(value):null;
+     rangeLabel[step].textContent=date&&!Number.isNaN(date.getTime())?
+      date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+' · '+
+       date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):
+      'Choose '+(step==='start'?'start':'finish');
+     d.querySelector('[data-fxw-open-slot="'+step+'"]').classList.toggle('is-chosen',Boolean(value));
     }
+   };
+   const drawCalendar=()=>{
+    const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();
+    monthTitle.textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    const selected=rangeFields[selectedStep].value.slice(0,10),startDay=rangeFields.start.value.slice(0,10);
+    const startDate=startDay?dateOf(startDay):null,maxDate=startDate?new Date(startDate.getFullYear(),startDate.getMonth(),startDate.getDate()+1):null;
+    grid.innerHTML=['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>'<span class="fxw-picker-weekday">'+x+'</span>').join('')+
+     Array.from({length:first},()=>'<span aria-hidden="true"></span>').join('')+
+     Array.from({length:days},(_,i)=>{
+      const date=new Date(year,m,i+1),key=isoDay(date);
+      const invalid=selectedStep==='end'&&startDate&&(date<startDate||date>maxDate);
+      return '<button type="button" class="fxw-picker-day'+(key===(day||selected)?' is-picked':'')+
+       '" data-fxw-day="'+key+'"'+(invalid?' disabled':'')+
+       ' aria-pressed="'+String(key===(day||selected))+'">'+(i+1)+'</button>';
+     }).join('');
+   };
+   const updateClock=()=>{
+    const old=rangeFields[selectedStep].value,oldTime=old.startsWith(day+'T')?old.split('T')[1]:'';
+    const slots=Array.from({length:96},(_,i)=>{
+     const minutes=i*15,h=Math.floor(minutes/60),mm=minutes%60;
+     return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    });
+    if(oldTime&&!slots.includes(oldTime))slots.push(oldTime);
+    slots.sort();
+    clock.innerHTML='<option value="">Choose '+selectedStep+' time</option>'+slots.map(time=>'<option value="'+time+'"'+(time===oldTime?' selected':'')+'>'+
+     new Date('2026-01-01T'+time).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'</option>').join('');
+    if(selectedStep==='end'&&day===rangeFields.start.value.slice(0,10)){
+     const startClock=rangeFields.start.value.split('T')[1];
+     [...clock.options].forEach(opt=>{if(opt.value&&opt.value<=startClock)opt.disabled=true;});
+    }
+   };
+   const chooseStep=step=>{
+    if(step==='end'&&!rangeFields.start.value)step='start';
+    selectedStep=step;picker.hidden=false;range.open=true;
+    const current=rangeFields[step].value||rangeFields.start.value;
+    day=current?current.slice(0,10):isoDay(new Date());
+    month=new Date(dateOf(day).getFullYear(),dateOf(day).getMonth(),1);
+    stageTitle.textContent=step==='start'?'1 of 2 · When does it start?':'2 of 2 · When does it finish?';
+    timeTitle.textContent=step==='start'?'Start time':'Finish time';
+    d.querySelector('#fxw-pick-one-hour').hidden=step!=='end';
+    d.querySelectorAll('[data-fxw-open-slot]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.fxwOpenSlot===step)));
+    drawCalendar();updateClock();
+    hint.textContent=step==='start'?'Choose the start date, then a time.':'Now choose the finish date and time.';
+   };
+   const commitSlot=()=>{
+    if(!day||!clock.value){hint.textContent='Choose a date and time.';return;}
+    const next=day+'T'+clock.value,t=new Date(next).getTime();
+    if(!Number.isFinite(t)){hint.textContent='Choose a valid date and time.';return;}
+    if(selectedStep==='end'){
+     const delta=t-new Date(rangeFields.start.value).getTime();
+     if(!(delta>0&&delta<=86400000)){hint.textContent='Finish must be after start, within 24 hours.';return;}
+     rangeFields.end.value=next;syncSlots();picker.hidden=true;dirty=true;
+    }else{
+     rangeFields.start.value=next;rangeFields.end.value='';syncSlots();dirty=true;
+     chooseStep('end');
+    }
+   };
+   range.querySelectorAll('[data-fxw-open-slot]').forEach(button=>button.onclick=()=>chooseStep(button.dataset.fxwOpenSlot));
+   d.querySelector('#fxw-month-prev').onclick=()=>{month.setMonth(month.getMonth()-1);drawCalendar();};
+   d.querySelector('#fxw-month-next').onclick=()=>{month.setMonth(month.getMonth()+1);drawCalendar();};
+   grid.addEventListener('click',event=>{
+    const button=event.target.closest('[data-fxw-day]');if(!button||button.disabled)return;
+    day=button.dataset.fxwDay;
+    drawCalendar();updateClock();clock.focus({preventScroll:true});
+    hint.textContent='Choose a '+(selectedStep==='start'?'start':'finish')+' time below.';
    });
+   clock.onchange=commitSlot;
+   d.querySelector('#fxw-pick-one-hour').onclick=()=>{
+    if(!rangeFields.start.value)return chooseStep('start');
+    rangeFields.end.value=local(new Date(rangeFields.start.value).getTime()+3600000);
+    syncSlots();picker.hidden=true;dirty=true;
+   };
+   d.querySelector('#fxw-clear-appointment').onclick=()=>{
+    rangeFields.start.value='';rangeFields.end.value='';syncSlots();picker.hidden=true;dirty=true;
+   };
+   d.querySelector('#fxw-picker-close').onclick=()=>{picker.hidden=true;};
+   syncSlots();
    d.querySelector('[data-fxw-action="back"]').onclick=()=>{
     if(dirty&&!confirm('Discard unsaved booking changes?'))return;
     dirty=false;
