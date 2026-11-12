@@ -23,8 +23,9 @@ test('Open job value excludes completed, cancelled, deleted and unpriced work wh
  const cancelled=book(call,'5195550193',75000,'Battery replacement');
  const removed=book(call,'5195550194',25000,'Tire purchase');
  const now=Date.now(),start=now+2*86400000;
- for(const job of [completed,cancelled]){
-  call('crm','POST',{action:'schedule',id:job.job_id,start_at:start,end_at:start+3600000});
+ for(const [idx,job] of [completed,cancelled].entries()){
+  const slot=start+idx*3*3600000;
+  call('crm','POST',{action:'schedule',id:job.job_id,start_at:slot,end_at:slot+3600000});
  }
  call('crm','POST',{action:'job_progress',id:completed.job_id,status:'completed',notes:'Done'});
  call('crm','POST',{action:'job_progress',id:cancelled.job_id,status:'cancelled',notes:'Cancelled'});
