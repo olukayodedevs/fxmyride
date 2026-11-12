@@ -85,7 +85,7 @@ const staffFor=(db,id)=>{
 };
 const auditWrite=(db,user,action,target)=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
 const invoiceSummary=(db,jobId)=>{
- const invoices=db.prepare(`SELECT DISTINCT i.id,i.status,i.total_cents,i.currency,i.created_at,i.work_order_id
+ const invoices=db.prepare(`SELECT DISTINCT i.id,i.status,i.total_cents,i.currency,i.lines_json,i.tax_cents,i.subtotal_cents,i.created_at,i.work_order_id
   FROM invoices i LEFT JOIN invoice_work_orders link ON link.invoice_id=i.id
   WHERE (i.work_order_id=? OR link.work_order_id=?) AND i.status!='deleted' ORDER BY i.created_at DESC`).all(jobId,jobId);
  return invoices.map(inv=>{
