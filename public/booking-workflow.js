@@ -246,7 +246,7 @@
     ...(data.financial_access?[['View invoices and payments','billing']]:[]),
     ...(opts.can_change_status?[['Change job status','status']]:[]),
     ['Job checklist','checklist'],['Customer history','customer'],
-    ...(opts.can_change_status?[['Cancel booking','cancel']]:[]),
+    ...(opts.can_change_status?[['Cancel this job','cancel']]:[]),
     ['Job details','overview']
    ];
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
@@ -334,7 +334,7 @@
      });};
     }else if(action==='cancel'){
      if(!opts.can_change_status)return note('You cannot cancel this job.',true);
-     if(!confirm('Cancel this booking? The customer and financial history will be preserved.'))return;
+     if(!confirm('Cancel this job? Other active jobs sharing the appointment will stay on the calendar. Financial history will be preserved.'))return;
      try{await api('crm',{action:'job_progress',id:j.id,status:'cancelled',notes:'Cancelled by staff from job options.'});await openJob(j.id,'Booking cancelled.');}
      catch(error){showError(error);}
     }else if(action==='billing'){
@@ -405,6 +405,7 @@
        const tax_rate=Number(formValue(fd,'invoice_tax'))/100;
        if(lines.some(l=>!l.description||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unit_cents)||l.unit_cents<0)||!Number.isFinite(tax_rate))
         throw Error('Check each invoice line, quantity and price.');
+       if(invoices.some(inv=>inv.status==='draft')&&!confirm('This job already has a draft invoice. A new invoice is a separate charge. Edit its prices above instead unless you need another invoice. Continue?'))return;
        await api('finance',{action:'invoice_direct',work_order_id:j.id,work_order_ids,lines,tax_rate});
        await openJob(j.id,'Invoice created for '+work_order_ids.length+' linked job(s). It has not been emailed or charged.','billing');
       });};
