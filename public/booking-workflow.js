@@ -303,6 +303,20 @@
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
    const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
+   const quoteRows=(data.related_jobs||[]).filter(x=>x.status!=='cancelled');
+   const completePrices=quoteRows.length>0&&quoteRows.every(x=>Number.isSafeInteger(x.unit_cents));
+   const quotedSubtotal=quoteRows.reduce((total,x)=>total+(x.unit_cents||0),0);
+   const canFinish=Boolean(opts.can_change_status&&b.end_at&&Date.now()>=b.end_at&&
+    b.status==='confirmed'&&!['completed','cancelled'].includes(j.status));
+   const quoteSummary=quoteRows.length?'<section class="fxw-quote-summary"><strong>Booked services</strong>'+
+    '<ul>'+quoteRows.map(x=>'<li><span>'+esc(x.title.split(' — ')[0])+'</span><strong>'+
+     (x.unit_cents===null||x.unit_cents===undefined?'Price needed':money(x.unit_cents))+'</strong></li>').join('')+
+    '</ul><div class="fxw-quote-total">Quoted subtotal · '+money(quotedSubtotal)+'</div>'+
+    '<p class="fxw-step-note">Before tax. Booking prices are estimates, not payments.</p>'+
+    (opts.can_manage_finance?(data.group_invoice_count?
+      '<p class="fxw-step-note">This booking already has an invoice. Review Billing before charging again.</p>'+btn('View invoices','billing','secondary'):
+      completePrices?btn('Create invoice draft','invoice-from-booking'):
+      btn('Add missing prices','edit','secondary')):'')+'</section>':'';
    const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+
     money(invoices.filter(i=>!['draft','void'].includes(i.status)).reduce((v,i)=>v+i.balance_cents,0))+
     ' issued balance · '+invoices.filter(i=>i.status==='draft').length+' unissued draft(s)</div>':'';
@@ -319,10 +333,9 @@
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
     overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
-    '<div class="fxw-controls">'+(opts.can_book?btn(data.booking?'Modify booking':'Schedule job','edit'):'')+
-    (data.financial_access?btn('Invoices & payments','billing','secondary'):'')+
-    (opts.can_assign?btn('Technician','assign','secondary'):'')+
-    (!opts.can_book&&opts.can_change_status?btn('Update progress','status','secondary'):'')+'</div>'+
+    '<div class="fxw-controls">'+(canFinish?btn('Mark complete','complete'):'')+
+    (opts.can_book?btn(data.booking?'Edit booking':'Schedule job','edit','secondary'):'')+
+    (data.financial_access?btn('Billing','billing','secondary'):'')+'</div>'+
     menu(actions.map(([label,action])=>act(label,action)))+'</div>';
    const d=show(j.title||'Job','Manage this job from Jobs, Calendar or Customer. Everything stays connected.',
     header+'<section id="fxw-job-panel"></section>');
@@ -352,7 +365,7 @@
     if(action==='overview'){
      panel('<div class="fxw-facts">'+overviewLink(j.status,'Status')+overviewLink(c.phone,'Phone')+
       overviewLink(c.address||'Not provided','Address')+overviewLink(data.vehicle?[data.vehicle.year,data.vehicle.make,data.vehicle.model,data.vehicle.plate].filter(Boolean).join(' '):'Not provided','Vehicle')+'</div>'+
-      '<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
+      quoteSummary+'<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
       (related.length?'<h3>Other jobs in this booking</h3><div class="fxw-controls">'+related.map(x=>btn(x.title+' · '+x.status,'job:'+x.id,'secondary')).join('')+'</div>':'')+
       billing+'<div class="fxw-controls">'+btn('Change status','status','secondary')+btn('Customer profile','customer','secondary')+'</div>');
     }else if(action==='assign'){
