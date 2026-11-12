@@ -149,7 +149,17 @@ const getJob=(db,id,user)=>{
  const quote=db.prepare('SELECT service_id,catalogue_price_id,unit_cents FROM work_order_pricing WHERE work_order_id=?').get(id)||null;
  const result={job,customer,booking,vehicle,staff,quote,related_jobs:related,financial_access:can(user,'finance.view')};
  if(can(user,'finance.manage')&&!scoped(user))result.customer_jobs=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE customer_id=? AND status!='cancelled' AND deleted_at IS NULL ORDER BY created_at DESC,id").all(job.customer_id);
- if(result.financial_access)result.invoices=invoiceSummary(db,id);
+ if(result.financial_access){
+  result.invoices=invoiceSummary(db,id);
+  const ids=related.map(row=>row.id);
+  if(ids.length){
+   const marks=ids.map(()=>'?').join(',');
+   result.group_invoice_count=db.prepare(`SELECT COUNT(DISTINCT i.id) AS n FROM invoices i
+    LEFT JOIN invoice_work_orders link ON link.invoice_id=i.id
+    WHERE i.status!='deleted' AND (i.work_order_id IN (${marks}) OR link.work_order_id IN (${marks}))`)
+    .get(...ids,...ids).n;
+  }else result.group_invoice_count=0;
+ }
  return result;
 };
 export function handleBookingWorkflow({db,user,route,method,data={},query=new URLSearchParams()}){
