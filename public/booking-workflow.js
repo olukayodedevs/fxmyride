@@ -108,6 +108,16 @@
  };
  const overviewLink=(value,label)=>'<span class="fxw-fact"><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong></span>';
  let state=null;
+ const popularServices=['Tire change — on rims','Tire change — off rims','Tire purchase','Tire mounting',
+  'Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Roadside assistance'];
+ const parseQuoteAmount=value=>{
+  const raw=String(value??'').trim();
+  if(!raw)return null;
+  if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw))throw Error('Enter a price with at most two decimal places.');
+  const cents=Math.round(Number(raw)*100);
+  if(!Number.isSafeInteger(cents)||cents<0||cents>100000000)throw Error('Check the quoted service price.');
+  return cents;
+ };
  async function book({leadId='',customerId='',jobId=''}={}){
   try{
    const [settings,existing,known]=await Promise.all([
@@ -126,6 +136,38 @@
    const booking=existing?.booking;
    const scheduled=!!booking;
    const related=(existing?.related_jobs||[]).filter(x=>x.id!==jobId);
+   const catalogue=(settings.service_choices||[]).filter(x=>x&&x.id&&x.name);
+   const catalogueById=new Map(catalogue.map(x=>[x.id,x]));
+   const valueFor=(name,serviceId)=>{
+    if(serviceId&&catalogueById.has(serviceId))return 'catalogue:'+serviceId;
+    if(popularServices.includes(name))return 'popular:'+name;
+    return name?'custom':'';
+   };
+   const serviceOptions=[['','Choose a service'],...catalogue.map(x=>['catalogue:'+x.id,x.name]),
+    ...popularServices.filter(name=>!catalogue.some(c=>c.name.toLowerCase()===name.toLowerCase())).map(name=>['popular:'+name,name]),
+    ['custom','Write a custom service']];
+   const serviceRow=(name='',quote=null,primary=false)=>{
+    const selected=valueFor(name,quote?.service_id),custom=selected==='custom';
+    const amount=quote?.unit_cents===null||quote?.unit_cents===undefined?'':(quote.unit_cents/100).toFixed(2);
+    return '<div class="fxw-service-row" data-fxw-service-row'+(primary?' id="fxw-primary-service"':'')+'>'+
+     '<div class="fxw-service-inputs"><label class="fxw-field"><span>Service *</span><select data-fxw-service-choice required>'+
+     choices(serviceOptions,selected)+'</select></label>'+
+     number('quoted_price','Price (CAD)',amount,'data-fxw-service-price min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Add price"')+
+     '</div><div data-fxw-custom-service'+(custom?'':' hidden')+'>'+
+     text('custom_service','Custom service *',custom?name:'','maxlength="140"'+(custom?' required':' disabled')+' placeholder="Describe the work"')+
+     '</div>'+(primary?'':'<div class="fxw-service-actions"><button type="button" class="fxw-btn secondary" data-fxw-remove-job>Remove</button></div>')+
+     '</div>';
+   };
+   const readService=row=>{
+    const selected=row.querySelector('[data-fxw-service-choice]').value;
+    const id=selected.startsWith('catalogue:')?selected.slice('catalogue:'.length):'';
+    const item=catalogueById.get(id);
+    const service=selected==='custom'?row.querySelector('[name="custom_service"]').value.trim():
+     item?.name||(selected.startsWith('popular:')?selected.slice('popular:'.length):'');
+    if(!service||service.length<2)throw Error('Choose a service or enter a custom job name.');
+    return {service,service_id:item?.id||'',catalogue_price_id:item?.price_id||'',
+     unit_cents:parseQuoteAmount(row.querySelector('[data-fxw-service-price]').value)};
+   };
    const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
     service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
     address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
