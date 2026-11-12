@@ -302,3 +302,27 @@
 @media(prefers-reduced-motion:reduce){
  .fx-batch1-dialog *,.admin-app #edit.is-detail-drawer *{transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Calendar is agenda-first: the actual month grid stays collapsed until requested. */
+.admin-app .calendar-month-details,.admin-app .calendar-record-history{margin:18px 0;border:1px solid #dee5ed;border-radius:14px;background:#fff;padding:14px;min-width:0;max-width:100%}
+.admin-app .calendar-month-details>summary,.admin-app .calendar-record-history>summary{cursor:pointer;font-size:.91rem;font-weight:800;color:#293b51;padding:7px}
+.admin-app .calendar-month-details[open]>summary,.admin-app .calendar-record-history[open]>summary{margin-bottom:14px;border-bottom:1px solid #edf0f4;padding-bottom:14px}
+.admin-app .calendar-month-details .calendar-toolbar{margin-top:12px}
+.admin-app .calendar-day-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:48px;border:1px solid transparent;border-radius:8px;background:transparent;color:#2c3b50;font:inherit;font-size:.9rem;font-weight:800;cursor:pointer}
+.admin-app .calendar-day-button small{font-size:.64rem;color:#b72532;font-weight:800}
+.admin-app .calendar-day-button.is-selected{border-color:#b72532;background:#fff2f3;color:#a8202c}
+.admin-app .calendar-day-button:hover{background:#f3f7fb}
+.admin-app .calendar-day-button:focus-visible{outline:3px solid #bf3545;outline-offset:1px}
+.admin-app #calendar-day-heading{font-size:1rem;color:#24364a;margin:18px 0 11px}
+.admin-app .calendar-history-toggle{display:flex!important;align-items:center;justify-content:start;gap:8px;font-size:.84rem;min-width:0}
+.admin-app .calendar-history-toggle input{width:18px;min-width:18px;height:18px;accent-color:#b72532}
+.admin-app .lead-bulk-feedback{margin:0;color:#972c38;font-weight:720;line-height:1.45;flex-basis:100%;font-size:.84rem}
+.admin-app .lead-bulk-feedback:empty{display:none}
+@media(max-width:700px){
+ .admin-app .calendar-month-details,.admin-app .calendar-record-history{padding:10px}
+ .admin-app .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+ .admin-app .calendar-cell{padding:1px;min-height:60px}
+ .admin-app .calendar-weekday{font-size:.62rem;padding:8px 0}
+ .admin-app .calendar-day-button{min-height:55px;padding:3px 0;font-size:.82rem}
+ .admin-app .calendar-day-button small{font-size:.55rem}
+}
