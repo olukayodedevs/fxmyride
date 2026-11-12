@@ -174,6 +174,7 @@ const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;co
 const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
 const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fn(rows[+b.dataset.edit]));
 const sectionInfo={manager:['Business controls','Settings, documents, events and operations in one place.'],overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
+window.addEventListener('fxmyride:job-completed',()=>{if(['bookings','overview','reports'].includes(tab))void load(tab);});
 async function load(name){adminCustomDirty=()=>false;tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
 if(name==='manager'){await window.FxManager.open({api,has,msg});return;}
 if(['overview','reports','dispatch','inventory','communications'].includes(name)){
@@ -672,7 +673,7 @@ else if(name==='bookings'){
  const isVisible=r=>{
   const search=$('#calendar-search').value.trim().toLowerCase(),kind=$('#calendar-kind').value,
    status=$('#calendar-status').value,history=$('#calendar-history').checked;
-  if(!history&&(r.status==='cancelled'||(r.end_at<now&&r.status!=='confirmed')))return false;
+  if(!history&&(r.status==='cancelled'||(r.end_at<now&&!(r.kind==='job'&&r.status==='confirmed'))))return false;
   return (!search||String(r.title).toLowerCase().includes(search))&&(kind==='all'||r.kind===kind)&&
    (status==='all'||r.status===status);
  };
