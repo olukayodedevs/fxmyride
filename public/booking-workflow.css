@@ -122,3 +122,31 @@
 .fxw-finish p{font-size:.86rem;margin:.2rem 0;color:#3d6651}
 .fxw-finish button{background:#20704b;border-color:#20704b}
 @media(max-width:410px){.fxw-service-inputs{grid-template-columns:minmax(0,1fr) minmax(98px,115px);gap:.55rem}.fxw-book-summary strong{font-size:1rem}}
+
+/* One calendar with a guided start → finish handoff; works on narrow phones. */
+.fxw-appointment-summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.45rem;margin:.7rem 0}
+.fxw-slot{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;text-align:left;width:100%;min-width:0;border:1px solid #d4dce6;background:#fff;color:#28374a;padding:.8rem;border-radius:11px;cursor:pointer;min-height:70px}
+.fxw-slot span{font-size:.73rem;font-weight:700;color:#728096}
+.fxw-slot strong{font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
+.fxw-slot.is-chosen{border-color:#93b8aa;background:#f6faf7}
+.fxw-slot:focus-visible,.fxw-picker-day:focus-visible,.fxw-picker-nav:focus-visible{outline:3px solid #b72532;outline-offset:2px}
+.fxw-slot-arrow{color:#8290a0;font-weight:800}
+.fxw-appointment-picker{border:1px solid #dee4ec;background:#fbfcfd;border-radius:13px;padding:.9rem;max-width:420px;margin:0 auto}
+.fxw-appointment-picker[hidden]{display:none}
+.fxw-picker-heading,.fxw-picker-month{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.fxw-picker-heading{padding:.2rem 0 .65rem}
+.fxw-picker-heading strong{font-size:.92rem;color:#26384a}
+.fxw-picker-close,.fxw-picker-nav{border:1px solid #dee4ec;border-radius:8px;background:#fff;color:#2a3a4d;min-width:35px;min-height:35px;font:inherit;cursor:pointer}
+.fxw-picker-close{font-size:1.4rem;line-height:1}
+.fxw-picker-month{margin:.15rem 0 .6rem}
+.fxw-picker-month strong{font-size:.86rem}
+.fxw-picker-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:.9rem}
+.fxw-picker-weekday{font-size:.68rem;font-weight:750;color:#66768b;text-align:center;padding:.35rem 0}
+.fxw-picker-day{font:inherit;font-size:.83rem;color:#263849;border:0;background:transparent;border-radius:8px;min-height:42px;cursor:pointer}
+.fxw-picker-day:hover{background:#f0f3f8}
+.fxw-picker-day.is-picked{background:#b72532;color:#fff;font-weight:850}
+.fxw-picker-day:disabled{color:#a7b1bb;opacity:.45;cursor:not-allowed}
+.fxw-picker-hint{font-size:.8rem;line-height:1.45;color:#53687d;margin:.65rem 0}
+.fxw-picker-actions{display:flex;flex-wrap:wrap;gap:.55rem;padding-top:.6rem}
+.fxw-picker-actions .fxw-btn{font-size:.78rem;min-height:37px}
+@media(max-width:420px){.fxw-slot{padding:.65rem;min-height:72px}.fxw-slot strong{font-size:.79rem}.fxw-appointment-picker{padding:.65rem}.fxw-picker-day{min-height:41px}}
