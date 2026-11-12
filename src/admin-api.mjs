@@ -150,7 +150,7 @@ if(route==='crm'){
    const email=String(c.email||'').trim().toLowerCase();
    if(email)emailMap.set(email,true);
   }
-  return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
+  return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
  }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
@@ -271,7 +271,7 @@ if(route==='crm'){
  }
  if(action==='job_progress'){
   assertCompletionAllowed(db,d);
-  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(String(d.id||''));
   if(!o)fail('Work order not found.',404);
   const status=String(d.status||'');
   if(!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Invalid job status.');
@@ -354,7 +354,7 @@ if(route==='crm'){
   if(d.lead_id&&!db.prepare('SELECT id FROM leads WHERE id=?').get(d.lead_id))fail('Service request not found.',404);
   const title=String(d.title||'').trim(),description=String(d.description||'').trim(),status=String(d.status||'draft');
   if(title.length<2||title.length>150||description.length>5000||!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Check work order details.');
-  const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=?').get(id):null;
+  const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(id):null;
   if(d.id&&!old)fail('Work order not found.',404);
   if(old&&old.customer_id!==d.customer_id)fail('Work order belongs to another customer.',403);
   if(d.lead_id&&db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND id!=?').get(d.lead_id,id))fail('This request already has a work order.',409);
@@ -403,7 +403,7 @@ if(route==='operations'){
    const byService=db.prepare('SELECT title,COUNT(*) jobs FROM work_orders GROUP BY title ORDER BY jobs DESC LIMIT 15').all();
    return {jobs,byService,payments_cents:payments,outstanding_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+Math.max(0,i.total_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+i.total_cents,0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
   }
-  if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
+  if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') AND o.deleted_at IS NULL ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
   if(view==='inventory')return {items:db.prepare('SELECT * FROM inventory_items ORDER BY name LIMIT 2000').all(),usage:db.prepare('SELECT * FROM inventory_usage ORDER BY created_at DESC LIMIT 500').all()};
   if(view==='automation')return {rules:db.prepare('SELECT * FROM communication_automation_rules ORDER BY kind').all(),runs:db.prepare('SELECT r.*,o.status FROM communication_automation_runs r JOIN notification_outbox o ON o.id=r.outbox_id ORDER BY r.created_at DESC LIMIT 100').all(),sending_enabled:false};
   if(view==='communications')return db.prepare('SELECT o.*,c.name customer_name FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id ORDER BY o.created_at DESC LIMIT 1000').all();
