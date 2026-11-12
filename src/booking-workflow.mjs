@@ -261,6 +261,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   if(title.length<2||title.length>150||description.length>5000)fail('Check job title and notes.');
   db.prepare('UPDATE work_orders SET title=?,description=?,updated_at=? WHERE id=?')
    .run(title,description,Date.now(),job.id);
+  if(job.booking_id)db.prepare('UPDATE bookings SET title=? WHERE id=? AND title=?').run(title,job.booking_id,job.title);
   auditWrite(db,user,'workflow.job.updated',job.id);
   return {ok:true,job_id:job.id};
  }
