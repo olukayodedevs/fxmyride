@@ -213,10 +213,38 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
    kpi('Request conversion',data.requests_total?Math.round(100*data.converted_requests/data.requests_total)+'%':'—','Requests linked to work orders')
   ];
   const metricGrid=items=>'<div class="ops-grid">'+items.join('')+'</div>';
+  const earnings=data.earnings?(()=>{
+   const report=data.earnings,m=report.current||{},months=report.months||[];
+   const monthLabel=v=>new Date(v+'-01T12:00:00Z').toLocaleDateString('en-CA',{month:'short',year:'numeric',timeZone:'UTC'});
+   const maxReceipts=Math.max(1,...months.map(x=>x.received_cents));
+   const bars=months.map(x=>'<div class="ops-earnings-bar-row"><span>'+E(monthLabel(x.month))+'</span>'+
+    '<div class="ops-earnings-track"><span style="width:'+Math.round(x.received_cents/maxReceipts*100)+'%"></span></div>'+
+    '<strong>'+cash(x.received_cents)+'</strong></div>').join('');
+   const services=(report.top_services||[]).length?report.top_services.map(x=>'<div class="ops-earnings-mix-row">'+
+    '<span>'+E(x.service)+'</span><strong>'+x.jobs+' jobs · '+cash(x.quoted_work_cents)+'</strong></div>').join(''):
+    '<p class="ops-muted">No priced completed services recorded this month.</p>';
+   const history=(report.recent_jobs||[]).length?table(['Date','Completed service','Quoted value'],
+    report.recent_jobs.slice(0,12).map(x=>row([E(date(x.completed_at)),E(x.title.split(' — ')[0]),
+     x.unit_cents===null?'Not priced':cash(x.unit_cents)]))):
+    '<p class="ops-muted">Completed jobs will appear here as they are marked finished.</p>';
+   return '<section class="ops-card ops-earnings"><div class="ops-section-head"><div><h3>Earnings this month</h3>'+
+    '<p>Completed work and money collected are tracked separately.</p></div></div>'+
+    '<div class="ops-earnings-grid"><div><small>Jobs completed</small><strong>'+E(m.completed_jobs||0)+'</strong></div>'+
+    '<div><small>Completed work quoted</small><strong>'+cash(m.quoted_work_cents)+'</strong></div>'+
+    '<div><small>Payments received</small><strong>'+cash(m.received_cents)+'</strong></div></div>'+
+    (m.priced_jobs<m.completed_jobs?'<p class="ops-note">'+(m.completed_jobs-m.priced_jobs)+
+     ' completed jobs have no saved quote and are excluded from quoted work value.</p>':'')+
+    '<details class="ops-earnings-details"'+(name==='reports'?' open':'')+'><summary>View monthly earnings & job history</summary>'+
+    '<div class="ops-earnings-two"><div><h4>Payments received · last 6 months</h4><div class="ops-earnings-bars">'+bars+'</div></div>'+
+    '<div><h4>Completed service mix · this month</h4><div>'+services+'</div></div></div>'+
+    '<h4>Recently completed jobs</h4>'+history+
+    '<p class="ops-note">Quoted job value is not cash received or profit. Payments reflect recorded receipts; expenses are not deducted.</p>'+
+    '</details></section>';
+  })():'';
   const stats=name==='overview'
    ?metricGrid(priorityMetrics)+'<details class="ops-metrics-more"><summary>More business metrics</summary>'+metricGrid(additionalMetrics)+'</details>'
    :metricGrid([additionalMetrics[1],priorityMetrics[3],additionalMetrics[3],priorityMetrics[2]]);
-  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
+  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+earnings+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
     const shortcuts=[['leads','Review requests','leads.view'],['jobs','Open jobs','leads.view'],['bookings','Open calendar','bookings.manage'],['dispatch','Assign a technician','dispatch.view']].filter(([id,title,permission])=>!permission||has(permission));
     if(shortcuts.length){
      const nav=document.createElement('nav');nav.className='ops-quick-links';nav.setAttribute('aria-label','Daily shortcuts');
