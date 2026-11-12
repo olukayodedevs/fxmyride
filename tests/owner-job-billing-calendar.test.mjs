@@ -91,7 +91,7 @@ test('Mobile calendar agenda and editor assets compile and retain the key contro
  assert.match(admin,/id="calendar-month-details"/);
  assert.match(admin,/id="calendar-day-list"/);
  assert.match(admin,/data-calendar-day/);
- assert.match(admin,/r\.status==='cancelled'\|\|r\.end_at<now/);
+ assert.match(admin,/data-calendar-complete/);
  assert.match(admin,/id="lead-bulk-feedback"/);
  assert.match(admin,/Edit draft prices/);
  const flow=read('public/booking-workflow.js');
