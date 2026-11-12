@@ -14,7 +14,7 @@ const pages=file('src/pages.mjs'),app=file('src/app.mjs'),backend=file('src/gove
 
 test('Batch 3 scripts parse and new client assets are actually delivered',()=>{
  for(const js of [admin,addon,manager,experience])assert.doesNotThrow(()=>new Function(js));
- for(const name of ['/admin-batch3.js?v=20261106-batch3','/admin-batch3.css?v=20261106-batch3-collapse','/admin.js?v=20261107-customer-dialog','/business-manager.js?v=20261106-mobile-workspace','/business-controls-experience.js?v=20261106-batch3'])assert.ok(pages.includes(name),name);
+ for(const name of ['/admin-batch3.js?v=20261106-batch3','/admin-batch3.css?v=20261106-batch3-collapse','/admin.js?v=20261112-owner-controls','/business-manager.js?v=20261106-mobile-workspace','/business-controls-experience.js?v=20261106-batch3'])assert.ok(pages.includes(name),name);
  assert.ok(app.includes("'/admin-batch3.js':['admin-batch3.js','application/javascript']"));
  assert.ok(app.includes("'/admin-batch3.css':['admin-batch3.css','text/css']"));
 });
