@@ -360,7 +360,9 @@ if(route==='crm'){
   if(old&&old.customer_id!==d.customer_id)fail('Work order belongs to another customer.',403);
   if(old&&old.booking_id&&old.status!==status)fail('Change scheduled job status through Manage job so the calendar stays synchronized.',409);
   if(d.lead_id&&db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND id!=?').get(d.lead_id,id))fail('This request already has a work order.',409);
-  db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);audit('work_order.saved',id);return {ok:true,id};
+  db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);
+  if(old?.booking_id)db.prepare('UPDATE bookings SET title=? WHERE id=? AND title=?').run(title,old.booking_id,old.title);
+  audit('work_order.saved',id);return {ok:true,id};
  }
  fail('Unknown customer action.');
 }
