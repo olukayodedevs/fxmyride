@@ -175,7 +175,7 @@ function linkInvoiceJobs(db,invoiceId,ids){
 }
 function selectJob(db, id) {
  const job = db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(id || ''));
- if (!job) fail('Choose a valid work order.');
+ if (!job || job.deleted_at) fail('Choose an active work order.');
  const customer = db.prepare('SELECT * FROM customers WHERE id=?').get(job.customer_id);
  if (!customer) fail('The work order needs a valid customer.');
  if (job.vehicle_id) {
@@ -424,6 +424,28 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
    db.prepare("INSERT INTO invoices(id,estimate_id,work_order_id,customer_id,status,currency,lines_json,subtotal_cents,tax_cents,total_cents,created_at,updated_at) VALUES(?,?,?,?,'draft',?,?,?,?,?,?,?)").run(id, estimate.id, estimate.work_order_id, estimate.customer_id, estimate.currency, estimate.lines_json, estimate.subtotal_cents, estimate.tax_cents, estimate.total_cents, now, now);
    linkInvoiceJobs(db,id,[estimate.work_order_id]);
    audit('invoice.created', id); return {ok: true, id};
+  });
+ }
+ if(action==='invoice_edit') {
+  // Draft-only replacement, not a new invoice: prevents accidental double billing.
+  const totals=totalsFor(db,data);
+  return transaction(db,()=>{
+   const invoice=selectInvoice(db,data.id);
+   if(invoice.status!=='draft'||invoice.issued_at||invoice.invoice_number||
+     db.prepare('SELECT 1 FROM financial_invoice_snapshots WHERE invoice_id=?').get(invoice.id))
+    fail('Issued or finalized invoices cannot be edited. Use a credit note and corrected invoice.',409);
+   if(db.prepare('SELECT 1 FROM payment_records WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_credit_notes WHERE invoice_id=?').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_legal_holds WHERE invoice_id=? AND active=1').get(invoice.id)||
+      db.prepare('SELECT 1 FROM financial_invoice_corrections WHERE original_invoice_id=? OR replacement_invoice_id=?').get(invoice.id,invoice.id))
+    fail('This invoice has financial history. Use a documented correction.',409);
+   periodOpen(db,now);periodOpen(db,invoice.created_at);
+   db.prepare('UPDATE invoices SET lines_json=?,subtotal_cents=?,tax_cents=?,total_cents=?,updated_at=? WHERE id=?')
+    .run(totals.lines_json,totals.subtotal_cents,totals.tax_cents,totals.total_cents,now,invoice.id);
+   db.prepare('DELETE FROM invoice_pdf_cache WHERE invoice_id=?').run(invoice.id);
+   recordEvent(db,user.id,invoice.id,'invoice.draft_edited',{previous_total_cents:invoice.total_cents,new_total_cents:totals.total_cents});
+   audit('invoice.draft_edited',invoice.id);
+   return {ok:true,id:invoice.id,...totals};
   });
  }
  if(action==='invoice_delete') {
