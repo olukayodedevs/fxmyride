@@ -360,6 +360,7 @@
      d.querySelector('#fxw-complete').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
       await api('crm',{action:'job_progress',id:j.id,status:'completed',notes:formValue(fd,'notes')});
       await openJob(j.id,'Job completed and saved to your business history.');
+      window.dispatchEvent(new Event('fxmyride:job-completed'));
      });};
      return;
     }
