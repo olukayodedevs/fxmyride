@@ -295,7 +295,8 @@ if(route==='crm'){
     const active=remaining.some(row=>!['cancelled','completed'].includes(row.status));
     const finished=remaining.some(row=>row.status==='completed');
     const bookingStatus=active?'confirmed':finished?'completed':'cancelled';
-    db.prepare('UPDATE bookings SET status=? WHERE id=?').run(bookingStatus,booking.id);
+    const firstActive=db.prepare("SELECT title FROM work_orders WHERE booking_id=? AND deleted_at IS NULL AND status NOT IN ('cancelled','completed') ORDER BY created_at,id LIMIT 1").get(booking.id);
+    db.prepare('UPDATE bookings SET status=?,title=COALESCE(?,title) WHERE id=?').run(bookingStatus,firstActive?.title||null,booking.id);
    }
    audit('work_order.progress',o.id);db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
@@ -357,6 +358,7 @@ if(route==='crm'){
   const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(id):null;
   if(d.id&&!old)fail('Work order not found.',404);
   if(old&&old.customer_id!==d.customer_id)fail('Work order belongs to another customer.',403);
+  if(old&&old.booking_id&&old.status!==status)fail('Change scheduled job status through Manage job so the calendar stays synchronized.',409);
   if(d.lead_id&&db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND id!=?').get(d.lead_id,id))fail('This request already has a work order.',409);
   db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);audit('work_order.saved',id);return {ok:true,id};
  }
