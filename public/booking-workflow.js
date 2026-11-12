@@ -301,15 +301,15 @@
     const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();
     monthTitle.textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});
     const selected=rangeFields[selectedStep].value.slice(0,10),startDay=rangeFields.start.value.slice(0,10);
-    const startDate=startDay?dateOf(startDay):null,maxDate=startDate?new Date(startDate.getTime()+86400000):null;
+    const startDate=startDay?dateOf(startDay):null,maxDate=startDate?new Date(startDate.getFullYear(),startDate.getMonth(),startDate.getDate()+1):null;
     grid.innerHTML=['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>'<span class="fxw-picker-weekday">'+x+'</span>').join('')+
      Array.from({length:first},()=>'<span aria-hidden="true"></span>').join('')+
      Array.from({length:days},(_,i)=>{
       const date=new Date(year,m,i+1),key=isoDay(date);
       const invalid=selectedStep==='end'&&startDate&&(date<startDate||date>maxDate);
-      return '<button type="button" class="fxw-picker-day'+(key===day||key===selected?' is-picked':'')+
+      return '<button type="button" class="fxw-picker-day'+(key===(day||selected)?' is-picked':'')+
        '" data-fxw-day="'+key+'"'+(invalid?' disabled':'')+
-       ' aria-pressed="'+String(key===day||key===selected)+'">'+(i+1)+'</button>';
+       ' aria-pressed="'+String(key===(day||selected))+'">'+(i+1)+'</button>';
      }).join('');
    };
    const updateClock=()=>{
@@ -358,7 +358,7 @@
    d.querySelector('#fxw-month-next').onclick=()=>{month.setMonth(month.getMonth()+1);drawCalendar();};
    grid.addEventListener('click',event=>{
     const button=event.target.closest('[data-fxw-day]');if(!button||button.disabled)return;
-    day=button.dataset.fxwDay;rangeFields[selectedStep].value='';
+    day=button.dataset.fxwDay;
     drawCalendar();updateClock();clock.focus({preventScroll:true});
     hint.textContent='Choose a '+(selectedStep==='start'?'start':'finish')+' time below.';
    });
