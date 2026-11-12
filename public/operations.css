@@ -375,7 +375,7 @@
 .admin-app .ops-earnings-summary>div span{display:block;margin-top:.35rem;color:#66788b;font-size:.74rem}
 .admin-app .ops-analytics-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:.8rem 0 1rem}
 .admin-app .ops-analytics-controls [hidden]{display:none}
-.admin-app .ops-chart-area{min-height:180px;min-width:0}
+.admin-app .ops-chart-area{min-height:180px;min-width:0;overflow-x:auto}
 .admin-app .ops-trend-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(35px,1fr);align-items:end;gap:.5rem;min-height:205px;border-bottom:1px solid #d4dde7;padding:.8rem .3rem .2rem}
 .admin-app .ops-trend-group{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:.45rem;min-width:0}
 .admin-app .ops-trend-group>span{font-size:.69rem;color:#5e7183;text-align:center;white-space:nowrap}
