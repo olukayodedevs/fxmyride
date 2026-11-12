@@ -34,7 +34,7 @@ test('calendar keeps an upcoming agenda and a collapsed, accessible date-based c
  assert.match(calendar,/data-calendar-day/);
  assert.match(calendar,/id="calendar-day-list"/);
  assert.match(calendar,/type="button" class="calendar-agenda-item"/);
- assert.match(calendar,/r.status==='cancelled'\|\|r.end_at<now/);
+ assert.match(calendar,/data-calendar-complete/);
  assert.match(styles,/\.calendar-day-button:focus-visible/);
 });
 
@@ -54,6 +54,6 @@ test('apartment edits survive add and removal before saving',()=>{
 test('redundant table explorer controls do not overwhelm existing workflows',()=>{
  assert.match(admin,/Dedicated screens already provide filters/);
  assert.match(admin,/table\.tBodies\[0\]\.rows\.length<12/);
- assert.match(page,/\/admin\.js\?v=20261112-owner-controls/);
- assert.match(page,/\/operations\.css\?v=20261112-owner-calendar/);
+ assert.match(page,/\/admin\.js\?v=20261112-priced-services/);
+ assert.match(page,/\/operations\.css\?v=20261112-earnings-calendar/);
 });

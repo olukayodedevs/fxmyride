@@ -391,6 +391,43 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
  if (method !== 'POST') fail('Method not allowed.', 405);
  requirePermission(user, 'finance.manage');
  const now = Date.now(), action = String(data.action || '');
+ if(action==='invoice_from_booking'){
+  // Explicit one-tap draft. Reuse saved quoted prices rather than retyping each line.
+  // Never silently create a second invoice for work that has already been billed.
+  const primary=selectJob(db,data.work_order_id);
+  if(primary.status==='cancelled')fail('Cancelled jobs cannot be invoiced from a booking.',409);
+  const group=primary.booking_group_id||primary.id;
+  const jobs=db.prepare(`SELECT w.id,w.title,w.customer_id,w.status,p.unit_cents
+   FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
+   WHERE (w.booking_group_id=? OR w.id=?) AND w.deleted_at IS NULL AND w.status!='cancelled'
+   ORDER BY p.sort_order,w.created_at,w.id`).all(group,group);
+  if(!jobs.length||jobs.length>20||jobs.some(j=>j.customer_id!==primary.customer_id))
+   fail('This booking has no invoiceable jobs.',409);
+  const missing=jobs.filter(j=>j.unit_cents===null||j.unit_cents===undefined);
+  if(missing.length)fail('Set a price for every service in Modify booking before creating its invoice.',409);
+  const totals=totalsFor(db,{lines:jobs.map(job=>({
+   description:job.title.split(' — ')[0].slice(0,250),quantity:1,unit_cents:job.unit_cents
+  })),tax_rate:data.tax_rate===undefined?0.13:data.tax_rate});
+  periodOpen(db,now);
+  return transaction(db,()=>{
+   const ids=jobs.map(j=>j.id),marks=ids.map(()=>'?').join(',');
+   const prior=db.prepare(`SELECT DISTINCT i.id FROM invoices i
+     LEFT JOIN invoice_work_orders link ON link.invoice_id=i.id
+     WHERE i.status!='deleted' AND (i.work_order_id IN (${marks}) OR link.work_order_id IN (${marks}))
+     LIMIT 1`).get(...ids,...ids);
+   if(prior)fail('This booking already has an invoice. Open Billing to review or edit it instead of making a duplicate.',409);
+   const invoiceId=randomUUID();
+   db.prepare(`INSERT INTO invoices(id,work_order_id,customer_id,status,currency,lines_json,
+     subtotal_cents,tax_cents,total_cents,created_at,updated_at)
+     VALUES(?,?,?,'draft','CAD',?,?,?,?,?,?)`)
+    .run(invoiceId,primary.id,primary.customer_id,totals.lines_json,totals.subtotal_cents,
+      totals.tax_cents,totals.total_cents,now,now);
+   linkInvoiceJobs(db,invoiceId,ids);
+   recordEvent(db,user.id,invoiceId,'invoice.created_from_booking',{job_ids:ids});
+   audit('invoice.created_from_booking',invoiceId);
+   return {ok:true,id:invoiceId,work_order_ids:ids,total_cents:totals.total_cents,existing:false};
+  });
+ }
  if (action === 'estimate' || action === 'invoice_direct') {
   const job = selectJob(db, data.work_order_id), totals = totalsFor(db, data), id = randomUUID();
   const jobIds=action==='invoice_direct'?validatedJobIds(db,data,job):[job.id];

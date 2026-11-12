@@ -12,6 +12,44 @@ import {settings,saveSetting,defaultServices} from './settings.mjs';
 import {hashPassword,verifyPassword,newTotpSecret,totp,verifySecondFactor,digest,validatePost} from './security.mjs';
 import {cleanHTML,safeImage} from './content.mjs';
 const fail=(text,status=400)=>{throw Object.assign(Error(text),{status});};
+// Service quotes and collected money are separate measures. A completed job
+// contributes to completed-work value, never to payments received.
+const reportMonthFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit'});
+const reportMonth=timestamp=>{
+ const p=Object.fromEntries(reportMonthFormatter.formatToParts(timestamp).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+ return p.year+'-'+p.month;
+};
+function businessEarnings(db,now){
+ const current=reportMonth(now),[year,month]=current.split('-').map(Number);
+ const months=Array.from({length:6},(_,i)=>{
+  const key=new Date(Date.UTC(year,month-6+i,1)).toISOString().slice(0,7);
+  return {month:key,completed_jobs:0,priced_jobs:0,quoted_work_cents:0,received_cents:0};
+ });
+ const byMonth=new Map(months.map(row=>[row.month,row]));
+ const completed=db.prepare(`SELECT w.id,w.title,COALESCE(w.completed_at,w.updated_at) AS completed_at,
+  p.unit_cents FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
+  WHERE w.status='completed' AND w.deleted_at IS NULL ORDER BY COALESCE(w.completed_at,w.updated_at) DESC LIMIT 25000`).all();
+ const serviceMix=new Map();
+ for(const job of completed){
+  const monthRow=byMonth.get(reportMonth(job.completed_at));
+  if(!monthRow)continue;
+  monthRow.completed_jobs++;
+  if(job.unit_cents!==null&&job.unit_cents!==undefined){
+   monthRow.priced_jobs++;monthRow.quoted_work_cents+=job.unit_cents;
+  }
+  if(monthRow.month===current){
+   const label=job.title.split(' — ')[0],old=serviceMix.get(label)||{service:label,jobs:0,quoted_work_cents:0};
+   old.jobs++;old.quoted_work_cents+=job.unit_cents||0;serviceMix.set(label,old);
+  }
+ }
+ for(const payment of db.prepare("SELECT amount_cents,created_at FROM payment_records WHERE status='received' ORDER BY created_at DESC LIMIT 25000").all()){
+  const row=byMonth.get(reportMonth(payment.created_at));
+  if(row)row.received_cents+=payment.amount_cents;
+ }
+ return {month:current,current:byMonth.get(current),months,
+  top_services:[...serviceMix.values()].sort((a,b)=>b.quoted_work_cents-a.quoted_work_cents).slice(0,7),
+  recent_jobs:completed.slice(0,18)};
+}
 function legacyAdminAPI(db,u,route,method,d,query,config){
 const check=p=>requirePermission(u,p),audit=(action,target='')=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(u.id,action,target,Date.now());
 const get=id=>db.prepare('SELECT * FROM posts WHERE id=?').get(id);
@@ -288,7 +326,9 @@ if(route==='crm'){
    fail('A paid job cannot be cancelled without resolving billing.',409);
   const description=notes?((o.description||'')+'\\n'+new Date().toISOString()+' — '+notes).slice(-5000):o.description;
   db.exec('BEGIN');try{
-   db.prepare('UPDATE work_orders SET status=?,description=?,updated_at=? WHERE id=?').run(status,description,now,o.id);
+   db.prepare(`UPDATE work_orders SET status=?,description=?,completed_at=CASE WHEN ?='completed'
+     THEN COALESCE(completed_at,?) ELSE NULL END,updated_at=? WHERE id=?`)
+     .run(status,description,status,now,now,o.id);
    if(booking){
     const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(booking.id);
     // A multi-service appointment remains active while any service is active.
@@ -405,7 +445,7 @@ if(route==='operations'){
    const invoices=db.prepare("SELECT i.id,i.total_cents,i.status,COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) paid_cents,COALESCE((SELECT SUM(c.total_cents) FROM financial_credit_notes c WHERE c.invoice_id=i.id),0) credited_cents FROM invoices i WHERE i.status!='deleted'").all();
    const payments=db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM payment_records WHERE status='received'").get().n;
    const byService=db.prepare('SELECT title,COUNT(*) jobs FROM work_orders WHERE deleted_at IS NULL GROUP BY title ORDER BY jobs DESC LIMIT 15').all();
-   return {jobs,byService,payments_cents:payments,outstanding_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents),0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
+   return {jobs,byService,earnings:can(u,'finance.view')&&(u.is_owner||u.record_scope!=='assigned')?businessEarnings(db,now):null,payments_cents:payments,outstanding_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents),0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
   }
   if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') AND o.deleted_at IS NULL ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
   if(view==='inventory')return {items:db.prepare('SELECT * FROM inventory_items ORDER BY name LIMIT 2000').all(),usage:db.prepare('SELECT * FROM inventory_usage ORDER BY created_at DESC LIMIT 500').all()};

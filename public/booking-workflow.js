@@ -108,6 +108,16 @@
  };
  const overviewLink=(value,label)=>'<span class="fxw-fact"><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong></span>';
  let state=null;
+ const popularServices=['Tire change — on rims','Tire change — off rims','Tire purchase','Tire mounting',
+  'Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Roadside assistance'];
+ const parseQuoteAmount=value=>{
+  const raw=String(value??'').trim();
+  if(!raw)return null;
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error('Enter a price with at most two decimal places.');
+  const cents=Math.round(Number(raw)*100);
+  if(!Number.isSafeInteger(cents)||cents<0||cents>100000000)throw Error('Check the quoted service price.');
+  return cents;
+ };
  async function book({leadId='',customerId='',jobId=''}={}){
   try{
    const [settings,existing,known]=await Promise.all([
@@ -126,6 +136,38 @@
    const booking=existing?.booking;
    const scheduled=!!booking;
    const related=(existing?.related_jobs||[]).filter(x=>x.id!==jobId);
+   const catalogue=(settings.service_choices||[]).filter(x=>x&&x.id&&x.name);
+   const catalogueById=new Map(catalogue.map(x=>[x.id,x]));
+   const valueFor=(name,serviceId)=>{
+    if(serviceId&&catalogueById.has(serviceId))return 'catalogue:'+serviceId;
+    if(popularServices.includes(name))return 'popular:'+name;
+    return name?'custom':'';
+   };
+   const serviceOptions=[['','Choose a service'],...catalogue.map(x=>['catalogue:'+x.id,x.name]),
+    ...popularServices.filter(name=>!catalogue.some(c=>c.name.toLowerCase()===name.toLowerCase())).map(name=>['popular:'+name,name]),
+    ['custom','Write a custom service']];
+   const serviceRow=(name='',quote=null,primary=false)=>{
+    const selected=valueFor(name,quote?.service_id),custom=selected==='custom';
+    const amount=quote?.unit_cents===null||quote?.unit_cents===undefined?'':(quote.unit_cents/100).toFixed(2);
+    return '<div class="fxw-service-row" data-fxw-service-row'+(primary?' id="fxw-primary-service"':'')+'>'+
+     '<div class="fxw-service-inputs"><label class="fxw-field"><span>Service *</span><select data-fxw-service-choice required>'+
+     choices(serviceOptions,selected)+'</select></label>'+
+     number('quoted_price','Price (CAD)',amount,'data-fxw-service-price min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Add price"')+
+     '</div><div data-fxw-custom-service'+(custom?'':' hidden')+'>'+
+     text('custom_service','Custom service *',custom?name:'','maxlength="140"'+(custom?' required':' disabled')+' placeholder="Describe the work"')+
+     '</div>'+(primary?'':'<div class="fxw-service-actions"><button type="button" class="fxw-btn secondary" data-fxw-remove-job>Remove</button></div>')+
+     '</div>';
+   };
+   const readService=row=>{
+    const selected=row.querySelector('[data-fxw-service-choice]').value;
+    const id=selected.startsWith('catalogue:')?selected.slice('catalogue:'.length):'';
+    const item=catalogueById.get(id);
+    const service=selected==='custom'?row.querySelector('[name="custom_service"]').value.trim():
+     item?.name||(selected.startsWith('popular:')?selected.slice('popular:'.length):'');
+    if(!service||service.length<2)throw Error('Choose a service or enter a custom job name.');
+    return {service,service_id:item?.id||'',catalogue_price_id:item?.price_id||'',
+     unit_cents:parseQuoteAmount(row.querySelector('[data-fxw-service-price]').value)};
+   };
    const value={name:c.name||lead?.name||'',phone:c.phone||lead?.phone||'',email:c.email||lead?.email||'',
     service:job?.title?job.title.split(' — ')[0]:details['tire-service']||lead?.service||'',
     address:c.address||details.address||'',city:c.city||lead?.city||'',postal_code:c.postal_code||details.postal_code||'',
@@ -151,17 +193,14 @@
     '<div class="fxw-grid">'+
     text('name','Full name *',value.name,'required maxlength="120" autocomplete="name"')+
     text('phone','Phone number *',value.phone,'required maxlength="40" type="tel" autocomplete="tel"')+
-    '</div><h3>2. Job details</h3><div class="fxw-grid">'+
-    text('service','Job type *',value.service,'required maxlength="140" list="fxw-job-types" placeholder="Select or type a service"')+
-    (settings.can_assign?'<label class="fxw-field"><span>Technician (optional)</span><select name="staff_id">'+
-     choices([['','Assign later'],...member],value.staff_id)+'</select></label>':'')+
-    '</div><datalist id="fxw-job-types">'+
-    ['Tire change','Tire mounting','Wheel balancing','Oil change','Battery assistance','Battery replacement','Brake inspection','Other service'].map(x=>'<option value="'+esc(x)+'"></option>').join('')+
-    '</datalist>'+
-    (related.length?'<div class="fxw-info"><strong>Other jobs already in this booking:</strong> '+related.map(x=>esc(x.title)).join(' · ')+'. These are preserved when you save.</div>':'')+
+    '</div><h3>2. Services & prices</h3><p class="fxw-step-note">Choose from your services or write a custom one. You can adjust each price for this booking.</p>'+
+    serviceRow(value.service,existing?.quote||null,true)+
+    (settings.can_assign?'<details class="fxw-optional"><summary>Assign technician (optional)</summary><label class="fxw-field"><span>Technician</span><select name="staff_id">'+
+     choices([['','Assign later'],...member],value.staff_id)+'</select></label></details>':'')+
+    (related.length?'<div class="fxw-info"><strong>Already on this booking:</strong> '+related.map(x=>esc(x.title)+(x.unit_cents===null?' · price needed':' · '+money(x.unit_cents))).join(' · ')+'. Manage those services from their job cards.</div>':'')+
     '<div id="fxw-extra-jobs" class="fxw-extra-jobs"></div>'+
-    '<button type="button" class="fxw-btn secondary" id="fxw-add-job">+ Add another job to this booking</button>'+
-    '<p class="fxw-step-note">Each extra service becomes its own job under the same customer and appointment. Add up to 10 here.</p>'+
+    '<button type="button" class="fxw-btn secondary" id="fxw-add-job">+ Add another service</button>'+
+    '<div class="fxw-book-summary" aria-live="polite"><span>Quoted subtotal <small>Before tax</small></span><strong id="fxw-book-total">Set your prices</strong></div>'+
     dateFields+
     '<details class="fxw-optional" '+(hasExtras?'open':'')+'><summary>Vehicle & service address (optional)</summary>'+
     '<p>Choose the vehicle year, make and model from the same searchable list used on the website. Plate number can be left blank.</p>'+
@@ -178,18 +217,46 @@
     formButtons(jobId?'Save job changes':'Book job')+'</form>';
    const d=show(jobId?(scheduled?'Modify booking':'Update job / schedule'):'Book job',subtitle,body);
    const extraSlot=d.querySelector('#fxw-extra-jobs');
-   d.querySelector('#fxw-add-job').onclick=()=>{
-    if(extraSlot.children.length>=10){note('Maximum of 10 extra jobs per booking.',true);return;}
-    const n=extraSlot.children.length+1;
-    const row=document.createElement('div');row.className='fxw-extra-job';row.dataset.fxwExtraJob='';
-    row.innerHTML='<strong>Additional job '+n+'</strong><div class="fxw-grid">'+
-     text('extra_job_service','Job type *','','required maxlength="140" list="fxw-job-types" placeholder="Choose or type another service"')+
-     '<label class="fxw-field"><span>Job notes (optional)</span><textarea name="extra_job_notes" rows="2" maxlength="4000"></textarea></label></div>'+
-     '<button type="button" class="fxw-btn secondary" data-fxw-remove-job>Remove this job</button>';
-    extraSlot.append(row);dirty=true;
-    row.querySelector('[name="extra_job_service"]').focus({preventScroll:true});
+   const updateTotal=()=>{
+    const rows=[...d.querySelectorAll('[data-fxw-service-row]')],prices=rows.map(row=>row.querySelector('[data-fxw-service-price]').value.trim());
+    const filled=prices.filter(Boolean).length,valid=prices.filter(v=>/^\d+(?:\.\d{1,2})?$/.test(v));
+    const cents=valid.reduce((sum,v)=>sum+Math.round(Number(v)*100),0);
+    d.querySelector('#fxw-book-total').textContent=filled===rows.length?money(cents):
+     (filled?money(cents)+' · '+(rows.length-filled)+' unpriced':'Set your prices');
    };
-   extraSlot.addEventListener('click',ev=>{if(!ev.target.closest('[data-fxw-remove-job]'))return;ev.target.closest('[data-fxw-extra-job]').remove();dirty=true;});
+   const changeService=row=>{
+    const selected=row.querySelector('[data-fxw-service-choice]').value;
+    const custom=row.querySelector('[data-fxw-custom-service]'),input=custom.querySelector('input');
+    custom.hidden=selected!=='custom';input.disabled=selected!=='custom';input.required=selected==='custom';
+    if(selected!=='custom')input.value='';
+    const item=selected.startsWith('catalogue:')?catalogueById.get(selected.slice(10)):null;
+    row.querySelector('[data-fxw-service-price]').value=Number.isSafeInteger(item?.unit_cents)?
+     (item.unit_cents/100).toFixed(2):'';
+    updateTotal();
+   };
+   d.querySelector('#fxw-book-form').addEventListener('change',event=>{
+    if(event.target.matches('[data-fxw-service-choice]'))changeService(event.target.closest('[data-fxw-service-row]'));
+    dirty=true;
+   });
+   d.querySelector('#fxw-book-form').addEventListener('input',event=>{
+    if(event.target.matches('[data-fxw-service-price]'))updateTotal();
+    dirty=true;
+   });
+   d.querySelector('#fxw-add-job').onclick=()=>{
+    if(extraSlot.children.length>=10){note('Maximum of 10 extra services.',true);return;}
+    const n=extraSlot.children.length+2,row=document.createElement('div');
+    row.className='fxw-extra-job';row.dataset.fxwExtraJob='';
+    row.innerHTML='<div class="fxw-service-extra-heading"><strong>Service '+n+'</strong></div>'+
+     serviceRow('')+'<details class="fxw-optional"><summary>Service notes (optional)</summary>'+
+     '<label class="fxw-field"><span>Instructions</span><textarea name="extra_job_notes" rows="2" maxlength="4000"></textarea></label></details>';
+    extraSlot.append(row);dirty=true;updateTotal();
+    row.querySelector('[data-fxw-service-choice]').focus({preventScroll:true});
+   };
+   extraSlot.addEventListener('click',event=>{
+    if(!event.target.closest('[data-fxw-remove-job]'))return;
+    event.target.closest('[data-fxw-extra-job]').remove();dirty=true;updateTotal();
+   });
+   updateTotal();
    window.initFxVehiclePickers?.(d);
    window.initFxVehicleSearches?.(d);
    d.querySelector('[name="start_at"]').addEventListener('change',()=>{
@@ -212,10 +279,10 @@
      const payload={action:jobId?'modify':'book',job_id:jobId||undefined,lead_id:state.leadId||undefined,
       customer_id:jobId?undefined:customerId||undefined,
       name:formValue(fd,'name'),phone:formValue(fd,'phone'),email:formValue(fd,'email'),
-      service:formValue(fd,'service'),description:formValue(fd,'description'),
+      ...readService(d.querySelector('#fxw-primary-service')),description:formValue(fd,'description'),
       extra_jobs:[...d.querySelectorAll('[data-fxw-extra-job]')].map(row=>({
-       service:row.querySelector('[name="extra_job_service"]').value.trim(),
-       description:row.querySelector('[name="extra_job_notes"]').value.trim()})),
+       ...readService(row.querySelector('[data-fxw-service-row]')),
+       description:row.querySelector('[name="extra_job_notes"]')?.value.trim()||''})),
       address:formValue(fd,'address'),city:formValue(fd,'city'),postal_code:formValue(fd,'postal_code'),
       year:formValue(fd,'year'),make:formValue(fd,'make'),model:formValue(fd,'model'),plate:formValue(fd,'plate'),
       staff_id:formValue(fd,'staff_id'),
@@ -236,6 +303,20 @@
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
    const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
+   const quoteRows=(data.related_jobs||[]).filter(x=>x.status!=='cancelled');
+   const completePrices=quoteRows.length>0&&quoteRows.every(x=>Number.isSafeInteger(x.unit_cents));
+   const quotedSubtotal=quoteRows.reduce((total,x)=>total+(x.unit_cents||0),0);
+   const canFinish=Boolean(opts.can_change_status&&b.end_at&&Date.now()>=b.end_at&&
+    b.status==='confirmed'&&!['completed','cancelled'].includes(j.status));
+   const quoteSummary=quoteRows.length?'<section class="fxw-quote-summary"><strong>Booked services</strong>'+
+    '<ul>'+quoteRows.map(x=>'<li><span>'+esc(x.title.split(' — ')[0])+'</span><strong>'+
+     (x.unit_cents===null||x.unit_cents===undefined?'Price needed':money(x.unit_cents))+'</strong></li>').join('')+
+    '</ul><div class="fxw-quote-total">Quoted subtotal · '+money(quotedSubtotal)+'</div>'+
+    '<p class="fxw-step-note">Before tax. Booking prices are estimates, not payments.</p>'+
+    (opts.can_manage_finance?(data.group_invoice_count?
+      '<p class="fxw-step-note">This booking already has an invoice. Review Billing before charging again.</p>'+btn('View invoices','billing','secondary'):
+      completePrices?btn('Create invoice draft','invoice-from-booking'):
+      btn('Add missing prices','edit','secondary')):'')+'</section>':'';
    const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+
     money(invoices.filter(i=>!['draft','void'].includes(i.status)).reduce((v,i)=>v+i.balance_cents,0))+
     ' issued balance · '+invoices.filter(i=>i.status==='draft').length+' unissued draft(s)</div>':'';
@@ -252,15 +333,37 @@
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
     overviewLink(c.name,'Customer')+overviewLink(b.start_at?fmt(b.start_at):'Not yet scheduled','Appointment')+
     overviewLink(staff.map(s=>s.name).join(', ')||'Unassigned','Technician')+'</div>'+
-    '<div class="fxw-controls">'+(opts.can_book?btn(data.booking?'Modify booking':'Schedule job','edit'):'')+
-    (data.financial_access?btn('Invoices & payments','billing','secondary'):'')+
-    (opts.can_assign?btn('Technician','assign','secondary'):'')+
-    (!opts.can_book&&opts.can_change_status?btn('Update progress','status','secondary'):'')+'</div>'+
+    '<div class="fxw-controls">'+(canFinish?btn('Mark complete','complete'):'')+
+    (opts.can_book?btn(data.booking?'Edit booking':'Schedule job','edit','secondary'):'')+
+    (data.financial_access?btn('Billing','billing','secondary'):'')+'</div>'+
     menu(actions.map(([label,action])=>act(label,action)))+'</div>';
    const d=show(j.title||'Job','Manage this job from Jobs, Calendar or Customer. Everything stays connected.',
     header+'<section id="fxw-job-panel"></section>');
    const pick=async action=>{
     if(action==='edit')return book({jobId});
+    if(action==='invoice-from-booking'){
+     if(!opts.can_manage_finance||!completePrices||data.group_invoice_count)return note('Review booking prices and existing invoices first.',true);
+     if(!confirm('Create one draft invoice using all '+quoteRows.length+' booked service prices? No payment or email will be sent.'))return;
+     try{
+      await api('finance',{action:'invoice_from_booking',work_order_id:j.id});
+      await openJob(j.id,'Draft invoice created from the saved service prices.','billing');
+     }catch(error){showError(error);}
+     return;
+    }
+    if(action==='complete'){
+     if(!canFinish)return note('Mark complete becomes available after this appointment ends.',true);
+     panel('<h3>Complete this service</h3><p>Confirm the work is finished. This saves a completion time for reports, but does not record a payment.</p>'+
+      '<form id="fxw-complete" class="fxw-form">'+
+      '<label class="fxw-field"><span>Completion notes (if required)</span><textarea name="notes" rows="3" maxlength="5000" placeholder="Optional service notes"></textarea></label>'+
+      '<p class="fxw-step-note">Required checklist items must be finished before completion.</p>'+
+      '<button type="submit" class="fxw-btn">Confirm job completed</button></form>');
+     d.querySelector('#fxw-complete').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('crm',{action:'job_progress',id:j.id,status:'completed',notes:formValue(fd,'notes')});
+      await openJob(j.id,'Job completed and saved to your business history.');
+      window.dispatchEvent(new Event('fxmyride:job-completed'));
+     });};
+     return;
+    }
     if(action==='job-edit'){
      panel('<h3>Edit job details</h3><p>Change this job without creating another booking or invoice.</p>'+
       '<form id="fxw-job-edit" class="fxw-form">'+
@@ -285,7 +388,7 @@
     if(action==='overview'){
      panel('<div class="fxw-facts">'+overviewLink(j.status,'Status')+overviewLink(c.phone,'Phone')+
       overviewLink(c.address||'Not provided','Address')+overviewLink(data.vehicle?[data.vehicle.year,data.vehicle.make,data.vehicle.model,data.vehicle.plate].filter(Boolean).join(' '):'Not provided','Vehicle')+'</div>'+
-      '<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
+      quoteSummary+'<h3>Service notes</h3><p class="fxw-notes">'+esc(j.description||'No service notes')+'</p>'+
       (related.length?'<h3>Other jobs in this booking</h3><div class="fxw-controls">'+related.map(x=>btn(x.title+' · '+x.status,'job:'+x.id,'secondary')).join('')+'</div>':'')+
       billing+'<div class="fxw-controls">'+btn('Change status','status','secondary')+btn('Customer profile','customer','secondary')+'</div>');
     }else if(action==='assign'){
@@ -545,8 +648,8 @@
  }
  // The old calendar editor remains available for blocked time and legacy unlinked
  // appointments. Linked job appointments open the exact same job workspace.
- async function fromCalendar(bookingId,fallback){
-  try{const v=await api('booking-workflow?booking_id='+id(bookingId));if(v.job)return openJob(v.job.id);fallback?.();}
+ async function fromCalendar(bookingId,fallback,initialPanel='overview'){
+  try{const v=await api('booking-workflow?booking_id='+id(bookingId));if(v.job)return openJob(v.job.id,'',initialPanel);fallback?.();}
   catch(e){alert(e.message);}
  }
  // Capture job row actions because legacy enhancements install their own handlers.

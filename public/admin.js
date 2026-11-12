@@ -174,6 +174,7 @@ const observeBusinessTables=()=>{const root=$('#admin-panel');if(!root)return;co
 const list=(rows,cols)=>`<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${E(c[0])}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td>${E(typeof c[1]==='function'?c[1](r):r[c[1]])}</td>`).join('')}<td><button class="btn outline" data-edit="${i}">Open</button></td></tr>`).join('')}</tbody></table></div>`;
 const edits=(rows,fn)=>document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>fn(rows[+b.dataset.edit]));
 const sectionInfo={manager:['Business controls','Settings, documents, events and operations in one place.'],overview:['Business overview','Operations summary'],dispatch:['Dispatch','Technician work'],inventory:['Inventory','Stock and supplies'],communications:['Communications','Saved drafts'],reports:['Reports','Business metrics'],leads:['Service requests','Review enquiries, resident requests and follow-ups.'],jobs:['All jobs','Track every work order and its schedule.'],bookings:['Job calendar','Plan confirmed jobs and blocked service time.'],customers:['Customers & vehicles','Review customers, vehicles and service enquiry history.'],posts:['Content & blog','Write, publish and manage your car-care articles.'],reviews:['Customer reviews','Manage verified feedback and publication.'],services:['Services & pricing','Update your offerings and starting prices.'],settings:['Business settings','Manage public contact details and website content.'],'apartment-events':['Apartment events','Create resident-only service days and manage booking windows.'],users:['Team & permissions','Control staff access and security.'],audit:['Activity log','Review important management actions.'],tools:['Exports & backups','Download business records and manage backups.'],account:['My account','Update your sign-in credentials and two-step security.']};
+window.addEventListener('fxmyride:job-completed',()=>{if(['bookings','overview','reports'].includes(tab))void load(tab);});
 async function load(name){adminCustomDirty=()=>false;tab=name;msg('');const info=sectionInfo[name]||['Dashboard',''];const heading=$('#admin-section-title'),description=$('#admin-section-description');if(heading)heading.textContent=info[0];if(description)description.textContent=info[1];closeAdminMenu();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===name)));panel('<p>Loading…</p>');
 if(name==='manager'){await window.FxManager.open({api,has,msg});return;}
 if(['overview','reports','dispatch','inventory','communications'].includes(name)){
@@ -213,10 +214,38 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
    kpi('Request conversion',data.requests_total?Math.round(100*data.converted_requests/data.requests_total)+'%':'—','Requests linked to work orders')
   ];
   const metricGrid=items=>'<div class="ops-grid">'+items.join('')+'</div>';
+  const earnings=data.earnings?(()=>{
+   const report=data.earnings,m=report.current||{},months=report.months||[];
+   const monthLabel=v=>new Date(v+'-01T12:00:00Z').toLocaleDateString('en-CA',{month:'short',year:'numeric',timeZone:'UTC'});
+   const maxReceipts=Math.max(1,...months.map(x=>x.received_cents));
+   const bars=months.map(x=>'<div class="ops-earnings-bar-row"><span>'+E(monthLabel(x.month))+'</span>'+
+    '<div class="ops-earnings-track"><span style="width:'+Math.round(x.received_cents/maxReceipts*100)+'%"></span></div>'+
+    '<strong>'+cash(x.received_cents)+'</strong></div>').join('');
+   const services=(report.top_services||[]).length?report.top_services.map(x=>'<div class="ops-earnings-mix-row">'+
+    '<span>'+E(x.service)+'</span><strong>'+x.jobs+' jobs · '+cash(x.quoted_work_cents)+'</strong></div>').join(''):
+    '<p class="ops-muted">No priced completed services recorded this month.</p>';
+   const history=(report.recent_jobs||[]).length?table(['Date','Completed service','Quoted value'],
+    report.recent_jobs.slice(0,12).map(x=>row([E(date(x.completed_at)),E(x.title.split(' — ')[0]),
+     x.unit_cents===null?'Not priced':cash(x.unit_cents)]))):
+    '<p class="ops-muted">Completed jobs will appear here as they are marked finished.</p>';
+   return '<section class="ops-card ops-earnings"><div class="ops-section-head"><div><h3>Earnings this month</h3>'+
+    '<p>Completed work and money collected are tracked separately.</p></div></div>'+
+    '<div class="ops-earnings-grid"><div><small>Jobs completed</small><strong>'+E(m.completed_jobs||0)+'</strong></div>'+
+    '<div><small>Completed work quoted</small><strong>'+cash(m.quoted_work_cents)+'</strong></div>'+
+    '<div><small>Payments received</small><strong>'+cash(m.received_cents)+'</strong></div></div>'+
+    (m.priced_jobs<m.completed_jobs?'<p class="ops-note">'+(m.completed_jobs-m.priced_jobs)+
+     ' completed jobs have no saved quote and are excluded from quoted work value.</p>':'')+
+    '<details class="ops-earnings-details"'+(name==='reports'?' open':'')+'><summary>View monthly earnings & job history</summary>'+
+    '<div class="ops-earnings-two"><div><h4>Payments received · last 6 months</h4><div class="ops-earnings-bars">'+bars+'</div></div>'+
+    '<div><h4>Completed service mix · this month</h4><div>'+services+'</div></div></div>'+
+    '<h4>Recently completed jobs</h4>'+history+
+    '<p class="ops-note">Quoted job value is not cash received or profit. Payments reflect recorded receipts; expenses are not deducted.</p>'+
+    '</details></section>';
+  })():'';
   const stats=name==='overview'
    ?metricGrid(priorityMetrics)+'<details class="ops-metrics-more"><summary>More business metrics</summary>'+metricGrid(additionalMetrics)+'</details>'
    :metricGrid([additionalMetrics[1],priorityMetrics[3],additionalMetrics[3],priorityMetrics[2]]);
-  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
+  wrap(hero('Business intelligence',name==='overview'?'Command center':'Business performance',name==='overview'?'Your operations, priorities and cash flow in one place.':'Understand job progress, demand and business performance.','Live data')+stats+earnings+card('Job pipeline',pipeline,'Four clear stages. Draft and quoted jobs are combined; confirmed and scheduled jobs are combined.')+(name==='overview'?'<div class="ops-columns">'+card('Upcoming appointments',upcoming,'Your next confirmed bookings')+card('Most common services',services,'Based on work order titles')+'</div>':'')+(name==='reports'?card('Explore report details','<div class="phase2-filters"><label>Service search<input type="search" id="report-service-search" placeholder="Service name"></label><label>Minimum jobs<input type="number" min="0" step="1" id="report-min-jobs" placeholder="Any"></label><label>Appointments from<input type="date" id="report-from"></label><label>Appointments to<input type="date" id="report-to"></label><button type="button" id="report-clear" class="ops-btn secondary">Clear filters</button></div><p class="phase2-count" id="report-count" role="status"></p><div id="report-service-results"></div><h4>Upcoming appointments in date range</h4><div id="report-appointments"></div>','Filters apply to the detailed tables below, not to the summary KPI totals.'):''));if(name==='overview'){
     const shortcuts=[['leads','Review requests','leads.view'],['jobs','Open jobs','leads.view'],['bookings','Open calendar','bookings.manage'],['dispatch','Assign a technician','dispatch.view']].filter(([id,title,permission])=>!permission||has(permission));
     if(shortcuts.length){
      const nav=document.createElement('nav');nav.className='ops-quick-links';nav.setAttribute('aria-label','Daily shortcuts');
@@ -644,24 +673,37 @@ else if(name==='bookings'){
  const isVisible=r=>{
   const search=$('#calendar-search').value.trim().toLowerCase(),kind=$('#calendar-kind').value,
    status=$('#calendar-status').value,history=$('#calendar-history').checked;
-  if(!history&&(r.status==='cancelled'||r.end_at<now))return false;
+  if(!history&&(r.status==='cancelled'||(r.end_at<now&&!(r.kind==='job'&&r.status==='confirmed'))))return false;
   return (!search||String(r.title).toLowerCase().includes(search))&&(kind==='all'||r.kind===kind)&&
    (status==='all'||r.status===status);
  };
  const card=r=>{
   const dt=new Date(r.start_at);
-  return '<button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'">'+
+  const finish=r.kind==='job'&&r.status==='confirmed'&&r.end_at<=Date.now()&&has('leads.edit');
+  return '<div class="calendar-agenda-row"><button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'">'+
    '<span class="calendar-agenda-date"><strong>'+E(dt.toLocaleDateString(undefined,{day:'2-digit'}))+'</strong>'+
    '<small>'+E(dt.toLocaleDateString(undefined,{weekday:'short'}))+'</small></span>'+
    '<span class="calendar-agenda-info"><strong>'+E(r.title)+'</strong><span>'+
    E(dt.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+' · '+E(displayTime(r.start_at))+
-   ' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.status)+'</span></span></button>';
+   ' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.end_at<Date.now()&&r.status==='confirmed'?'Ready to finish':r.status)+'</span></span></button>'+
+   (finish?'<button type="button" class="btn calendar-complete" data-calendar-complete="'+E(r.id)+'">Mark complete</button>':'')+'</div>';
  };
- const bind=parent=>parent.querySelectorAll('[data-calendar-edit]').forEach(button=>button.onclick=()=>openRecord(button.dataset.calendarEdit));
+ const bind=parent=>{
+  parent.querySelectorAll('[data-calendar-edit]').forEach(button=>button.onclick=()=>openRecord(button.dataset.calendarEdit));
+  parent.querySelectorAll('[data-calendar-complete]').forEach(button=>button.onclick=()=>{
+   if(window.FxBooking)void window.FxBooking.openFromCalendar(button.dataset.calendarComplete,null,'complete');
+   else msg('Job workspace is unavailable. Refresh and reopen the calendar.');
+  });
+ };
  const render=()=>{
   const visible=rows.filter(isVisible).sort((a,b)=>a.start_at-b.start_at);
-  $('#calendar-count').textContent=visible.length+' appointment(s)'+($('#calendar-history').checked?' including history':' upcoming');
-  $('#calendar-agenda').innerHTML=visible.length?visible.slice(0,150).map(card).join(''):'<p class="calendar-agenda-empty">No upcoming bookings match. Open calendar history to review past or cancelled appointments.</p>';
+  $('#calendar-count').textContent=visible.length+' appointment(s)'+($('#calendar-history').checked?' including history':' active / upcoming');
+  const overdue=visible.filter(r=>r.end_at<now&&r.status==='confirmed'&&r.kind==='job');
+  const next=visible.filter(r=>!overdue.includes(r));
+  $('#calendar-agenda').innerHTML=visible.length?
+   (overdue.length?'<h4 class="calendar-section-title">Needs completion ('+overdue.length+')</h4>'+overdue.slice(-12).reverse().map(card).join(''):'')+
+   (next.length?'<h4 class="calendar-section-title">Upcoming & other appointments</h4>'+next.slice(0,150).map(card).join(''):''):
+   '<p class="calendar-agenda-empty">No appointments match. Use history to review past or cancelled bookings.</p>';
   bind($('#calendar-agenda'));
   const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();
   $('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});

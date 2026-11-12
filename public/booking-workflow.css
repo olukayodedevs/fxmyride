@@ -98,3 +98,27 @@
 .fxw-extra-job>.fxw-btn,.fxw-invoice-line>.fxw-btn{justify-self:start}
 #fxw-invoice-lines{display:grid;gap:.85rem;min-width:0}
 @media(max-width:620px){.fxw-extra-job,.fxw-invoice-line{padding:.7rem}.fxw-extra-job>.fxw-btn,.fxw-invoice-line>.fxw-btn{width:100%}}
+
+/* Clear price-per-service editing, with everything else progressively disclosed. */
+.fxw-service-row{display:grid;gap:.65rem;min-width:0}
+.fxw-service-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,160px);gap:.7rem;align-items:end}
+.fxw-service-inputs>.fxw-field{min-width:0}
+.fxw-service-row [data-fxw-custom-service][hidden]{display:none}
+.fxw-extra-jobs{display:grid;gap:.65rem}
+.fxw-extra-job{gap:.7rem;background:#fafbfc;border-color:#e2e7ed;padding:.85rem}
+.fxw-service-extra-heading{font-size:.83rem;color:#526074}
+.fxw-service-actions{display:flex;justify-content:flex-end}
+.fxw-service-actions .fxw-btn{font-size:.78rem;padding:.3rem .65rem;min-height:34px}
+.fxw-book-summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-top:1px solid #e3e8ef;padding:1rem .2rem .35rem;color:#344357}
+.fxw-book-summary span{font-size:.9rem;font-weight:700}
+.fxw-book-summary small{display:block;font-size:.72rem;font-weight:450;color:#6f7b89;margin-top:.15rem}
+.fxw-book-summary strong{color:#1f2d3b;font-size:1.13rem;font-variant-numeric:tabular-nums;text-align:right}
+.fxw-quote-summary{margin:.6rem 0;padding:.9rem 1rem;background:#f7f9fb;border:1px solid #e2e7ed;border-radius:11px}
+.fxw-quote-summary ul{list-style:none;display:grid;gap:.35rem;margin:.6rem 0;padding:0}
+.fxw-quote-summary li{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;font-size:.88rem}
+.fxw-quote-summary strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.fxw-quote-summary .fxw-quote-total{border-top:1px solid #dce3eb;margin-top:.65rem;padding-top:.7rem;font-weight:800}
+.fxw-finish{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;border:1px solid #c4dfd1;background:#f3faf5;border-radius:12px;padding:.85rem 1rem;margin:.7rem 0}
+.fxw-finish p{font-size:.86rem;margin:.2rem 0;color:#3d6651}
+.fxw-finish button{background:#20704b;border-color:#20704b}
+@media(max-width:410px){.fxw-service-inputs{grid-template-columns:minmax(0,1fr) minmax(98px,115px);gap:.55rem}.fxw-book-summary strong{font-size:1rem}}

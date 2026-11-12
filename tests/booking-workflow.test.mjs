@@ -263,5 +263,5 @@ test('Unified workflow is mounted on the admin page, and source has no unverifie
  assert.doesNotMatch(ui,/type="datetime-local" required/);
  assert.match(picker,/window\.fxVehiclePickerFallback/);
  assert.match(css,/\.fxw-form-feedback/);
- assert.match(page,/20261110-mobile-form/);
+ assert.match(page,/20261112-priced-services/);
 });
