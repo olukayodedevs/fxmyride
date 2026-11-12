@@ -239,7 +239,7 @@ if(['overview','reports','dispatch','inventory','communications'].includes(name)
      root.querySelector('#ops-cash-collected').textContent=cash(sum('received_cents'));
      root.querySelector('#ops-done-count').textContent=sum('completed_jobs')+' jobs completed';
      root.querySelector('#ops-period-caption').textContent=period.options[period.selectedIndex].text;
-     style.hidden=view.value!=='trend';scope.hidden=view.value!=='services';
+     style.closest('label').hidden=view.value!=='trend';scope.closest('label').hidden=view.value!=='services';
      if(view.value==='trend'){
       const keys=[['received_cents','Payments received'],['issued_sales_cents','Issued sales'],['quoted_work_cents','Completed work (quoted)']];
       const max=Math.max(1,...list.flatMap(x=>keys.map(([key])=>num(x[key]))));
