@@ -29,12 +29,18 @@ test('legacy issued invoices get an optional branded copy without rewriting fina
   const stale=Buffer.from('%PDF-old-version');
   db.prepare('INSERT INTO invoice_pdf_cache(invoice_id,pdf,created_at,expires_at,pdf_sha256,snapshot_sha256) VALUES(?,?,?,?,?,?)')
    .run(id,stale,now,now+86400000,createHash('sha256').update(stale).digest('hex'),sha);
-  const original=getInvoiceDocument(db,id,{userId:'owner'});
+  const original=getInvoiceDocument(db,id,{userId:'owner',original:true});
   assert.equal(original.regenerated,true,'Outdated branding cache must be refreshed');
   assert.notDeepEqual(original.pdf,stale);
   assert.match(original.pdf.toString('latin1'),/MOBILE AUTOMOTIVE SERVICES/);
   assert.match(original.pdf.toString('latin1'),/548-577-5223/);
   const originalCache=Buffer.from(db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id).pdf);
+  const normal=getInvoiceDocument(db,id,{userId:'owner'});
+  assert.equal(normal.brandedCopy,true,'Normal legacy invoice preview should now show the website logo');
+  assert.match(normal.pdf.toString('latin1'),/Mobile Tire & Auto Services/);
+  assert.match(normal.filename,/BRANDED_COPY.pdf$/);
+  assert.deepEqual(Buffer.from(db.prepare('SELECT pdf FROM invoice_pdf_cache WHERE invoice_id=?').get(id).pdf),originalCache,
+   'Default branded preview must not alter the signed original invoice artifact');
   const copy=getInvoiceDocument(db,id,{brandCopy:true,userId:'owner',download:true});
   const raw=copy.pdf.toString('latin1');
   assert.equal(copy.brandedCopy,true);
