@@ -585,54 +585,95 @@ else if(name==='customers'){
   }
  }
 }
-else if(name==='bookings'){const [rows,leadRecords]=await Promise.all([api('admin/bookings'),api('admin/leads').catch(()=>[])]);const leadOptions=Array.isArray(leadRecords)?leadRecords:[];panel(`<h2>Schedule & blocked time</h2><p>Times are displayed in your device timezone: ${E(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Overlapping jobs and blocks are prevented for one service crew.</p><div class="calendar-toolbar"><button type="button" class="btn outline" id="calendar-prev">← Previous</button><strong id="calendar-label"></strong><button type="button" class="btn outline" id="calendar-next">Next →</button><button type="button" class="btn outline" id="calendar-today">Today</button></div><div class="phase2-filters"><label>Search events<input id="calendar-search" type="search" placeholder="Booking title…"></label><label>Type<select id="calendar-kind"><option value="all">All types</option><option value="job">Jobs</option><option value="block">Blocked time</option></select></label><label>Status<select id="calendar-status"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label><button type="button" id="calendar-clear" class="btn outline">Clear filters</button></div><div class="calendar-view-controls"><label>Calendar view<select id="calendar-view"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="agenda">Agenda</option></select></label><label id="calendar-date-control" hidden>Selected date<input type="date" id="calendar-focus-date"></label></div><p class="phase2-count" id="calendar-count" role="status"></p><div id="calendar-grid" class="calendar-grid" aria-label="Monthly job calendar"></div><button id="new" class="btn">Block service time</button>${list(rows,[['Title','title'],['Start',r=>date(r.start_at)],['End',r=>date(r.end_at)],['Type','kind'],['Status','status']])}<div id="edit"></div>`);const edit=(r={})=>{$('#edit').innerHTML=form('booking',`<h3>${r.kind==='job'?'Edit legacy booking':r.id?'Edit blocked time':'Block service time'}</h3>${label('Title','title',r.title,'text','required maxlength="150"')}${r.kind==='job'?(leadOptions.length?'<label>Linked request (optional)<select name="lead_id"><option value="">No linked request</option>'+leadOptions.map(lead=>'<option value="'+E(lead.id)+'"'+(lead.id===r.lead_id?' selected':'')+'>'+E((lead.name||'Customer')+' · '+(lead.service||'Request'))+'</option>').join('')+(r.lead_id&&!leadOptions.some(lead=>lead.id===r.lead_id)?'<option selected value="'+E(r.lead_id)+'">Previously linked request</option>':'')+'</select></label>':label('Lead reference (optional)','lead_id',r.lead_id)):''}<div class="row">${label('Start','start',local(r.start_at),'datetime-local','required')}${label('End','end',local(r.end_at),'datetime-local','required')}</div>${select('Type','kind',r.id?['job','block']:['block'],r.kind||'block')}${select('Status','status',['confirmed','completed','cancelled'],r.status)}${area('Private notes','notes',r.notes)}${save}`);$('#booking').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/bookings',{...d,id:r.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()});await load(tab);msg('Schedule saved.');});};const month=new Date();month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);
- const openCalendarRecord=id=>{
+else if(name==='bookings'){
+ const rows=await api('admin/bookings');
+ const now=Date.now();
+ const localDay=value=>{const d=new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+ const displayTime=value=>new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ const month=new Date();month.setDate(1);
+ const initialDay=localDay(now);
+ let selectedDay=initialDay;
+ panel('<h2>Calendar & appointments</h2><p>Upcoming bookings in chronological order. Cancelled and past bookings are hidden by default, but can be reviewed in history.</p>'+
+  '<div class="phase2-filters"><label>Search<input type="search" id="calendar-search" placeholder="Job or customer…"></label>'+
+  '<label>Type<select id="calendar-kind"><option value="all">All types</option><option value="job">Jobs</option><option value="block">Blocked time</option></select></label>'+
+  '<label>Status<select id="calendar-status"><option value="all">Active bookings</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>'+
+  '<label class="calendar-history-toggle"><input type="checkbox" id="calendar-history"> Include past and cancelled</label>'+
+  '<button type="button" id="calendar-clear" class="btn outline">Reset filters</button></div>'+
+  '<h3>Appointment list</h3><p class="phase2-count" id="calendar-count" role="status"></p>'+
+  '<div id="calendar-agenda" class="calendar-agenda"></div>'+
+  '<details id="calendar-month-details" class="calendar-month-details"><summary>Open monthly calendar — tap a date to see its jobs</summary>'+
+  '<div class="calendar-toolbar"><button class="btn outline" type="button" id="calendar-prev">← Previous</button><strong id="calendar-label"></strong><button class="btn outline" type="button" id="calendar-next">Next →</button><button class="btn outline" type="button" id="calendar-today">Today</button></div>'+
+  '<div id="calendar-grid" class="calendar-grid" aria-label="Monthly appointments"></div>'+
+  '<h3 id="calendar-day-heading"></h3><div id="calendar-day-list" class="calendar-agenda"></div></details>'+
+  '<button id="new" class="btn">Block service time</button><details class="calendar-record-history"><summary>All booking records and history</summary>'+
+  list(rows,[['Title','title'],['Start',r=>date(r.start_at)],['End',r=>date(r.end_at)],['Type','kind'],['Status','status']])+
+  '</details><div id="edit"></div>');
+ const edit=(r={})=>{
+  $('#edit').innerHTML=form('booking','<h3>'+(r.kind==='job'?'Edit legacy booking':r.id?'Edit blocked time':'Block service time')+'</h3>'+
+   label('Title','title',r.title,'text','required maxlength="150"')+
+   label('Start','start',local(r.start_at),'datetime-local','required')+
+   label('End','end',local(r.end_at),'datetime-local','required')+
+   select('Type','kind',r.id?['job','block']:['block'],r.kind||'block')+
+   select('Status','status',['confirmed','completed','cancelled'],r.status)+
+   area('Private notes','notes',r.notes)+save);
+  $('#booking').onsubmit=run(async e=>{const d=fields(e.target);await api('admin/bookings',{...d,id:r.id,start_at:new Date(d.start).getTime(),end_at:new Date(d.end).getTime()});await load('bookings');msg('Schedule updated.');});
+ };
+ const openRecord=id=>{
   const record=rows.find(r=>String(r.id)===String(id));if(!record)return;
   if(record.kind==='job'&&window.FxBooking){void window.FxBooking.openFromCalendar(id,()=>edit(record));return;}
-  edit(record);const area=$('#edit');area?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-  area?.querySelector('input,select,textarea')?.focus({preventScroll:true});
+  edit(record);$('#edit')?.scrollIntoView({block:'start',behavior:'smooth'});
  };
- const bindCalendarRecords=()=>document.querySelectorAll('#calendar-grid [data-calendar-edit]').forEach(button=>button.onclick=()=>openCalendarRecord(button.dataset.calendarEdit));
- const drawCalendar=()=>{const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();$('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});$('#calendar-count').textContent=rows.filter(r=>{const d=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return d.getFullYear()===year&&d.getMonth()===m&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);}).length+' matching events this month';const calendarElement=$('#calendar-grid');
- const view=$('#calendar-view').value,focus=$('#calendar-focus-date').value;
- if((view==='day'||view==='week')&&focus){
-  const focused=new Date(focus+'T12:00:00');
-  if(view==='day')$('#calendar-label').textContent=focused.toLocaleDateString(undefined,{weekday:'short',month:'long',day:'numeric',year:'numeric'});
-  else{
-   const start=new Date(focused);start.setDate(start.getDate()-start.getDay());
-   const end=new Date(start);end.setDate(start.getDate()+6);
-   const brief=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
-   $('#calendar-label').textContent=brief(start)+' – '+brief(end)+', '+end.getFullYear();
-  }
- }
- $('#calendar-date-control').hidden=!['day','week'].includes(view);
- if(view!=='month'||window.matchMedia('(max-width:700px)').matches){
-  const focusStart=focus?new Date(focus+'T12:00:00'):new Date();
-  const begin=new Date(focusStart.getFullYear(),focusStart.getMonth(),focusStart.getDate()-focusStart.getDay());
-  const finish=new Date(begin.getFullYear(),begin.getMonth(),begin.getDate()+7);
-
-  const query=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;
-  const visible=rows.filter(r=>{const dt=new Date(r.start_at);const period=view==='day'?dt.toDateString()===focusStart.toDateString():view==='week'?dt>=begin&&dt<finish:dt.getFullYear()===year&&dt.getMonth()===m;return period&&(!query||String(r.title).toLowerCase().includes(query))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);}).sort((a,b)=>a.start_at-b.start_at);
-  $('#calendar-count').textContent=visible.length+' matching events '+(view==='day'?'on selected day':view==='week'?'in selected week':'this month');
-  calendarElement.classList.add('calendar-agenda');calendarElement.setAttribute('aria-label','Appointments this month');
-  calendarElement.innerHTML=visible.length?visible.map(r=>{const dt=new Date(r.start_at);
-   return '<button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'"><span class="calendar-agenda-date"><strong>'+E(dt.toLocaleDateString(undefined,{day:'2-digit'}))+'</strong><small>'+E(dt.toLocaleDateString(undefined,{weekday:'short'}))+'</small></span><span class="calendar-agenda-info"><strong>'+E(r.title)+'</strong><span>'+E(dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.status)+'</span></span></button>';
-  }).join(''):'<p class="calendar-agenda-empty">No events match this view. Choose another date, clear filters, or add a booking.</p>';
-  bindCalendarRecords();return;
- }
- calendarElement.classList.remove('calendar-agenda');calendarElement.setAttribute('aria-label','Monthly job calendar');
- $('#calendar-grid').innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="calendar-weekday">${x}</div>`).join('')+Array.from({length:first},()=>'<div class="calendar-cell calendar-empty"></div>').join('')+Array.from({length:days},(_,i)=>{const d=i+1,events=rows.filter(r=>{const start=new Date(r.start_at),q=$('#calendar-search').value.toLowerCase(),kind=$('#calendar-kind').value,status=$('#calendar-status').value;return start.getFullYear()===year&&start.getMonth()===m&&start.getDate()===d&&(!q||String(r.title).toLowerCase().includes(q))&&(kind==='all'||r.kind===kind)&&(status==='all'||r.status===status);});return `<div class="calendar-cell"><span class="calendar-day">${d}</span>${events.slice(0,4).map(r=>`<button type="button" class="calendar-event calendar-event--${E(r.kind)}" title="Open ${E(r.title)}" data-calendar-edit="${E(r.id)}">${E(new Date(r.start_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))} ${E(r.title)}</button>`).join('')}${events.length>4?`<small>+${events.length-4} more</small>`:''}</div>`;}).join('');bindCalendarRecords();};for(const id of ['calendar-search','calendar-kind','calendar-status','calendar-view','calendar-focus-date']){const el=$('#'+id);el.addEventListener('input',drawCalendar);el.addEventListener('change',drawCalendar);}$('#calendar-clear').onclick=()=>{$('#calendar-search').value='';$('#calendar-kind').value='all';$('#calendar-status').value='all';drawCalendar();};const navigateCalendar=delta=>{
-  const view=$('#calendar-view').value;
-  if(view==='day'||view==='week'){
-   const focus=new Date($('#calendar-focus-date').value+'T12:00:00');
-   focus.setDate(focus.getDate()+delta*(view==='week'?7:1));
-   $('#calendar-focus-date').value=local(focus.getTime()).slice(0,10);
-  }else month.setMonth(month.getMonth()+delta);
-  drawCalendar();
+ const isVisible=r=>{
+  const search=$('#calendar-search').value.trim().toLowerCase(),kind=$('#calendar-kind').value,
+   status=$('#calendar-status').value,history=$('#calendar-history').checked;
+  if(!history&&(r.status==='cancelled'||r.end_at<now))return false;
+  return (!search||String(r.title).toLowerCase().includes(search))&&(kind==='all'||r.kind===kind)&&
+   (status==='all'||r.status===status);
  };
- $('#calendar-prev').onclick=()=>navigateCalendar(-1);
- $('#calendar-next').onclick=()=>navigateCalendar(1);
- $('#calendar-today').onclick=()=>{month.setTime(Date.now());month.setDate(1);$('#calendar-focus-date').value=local(Date.now()).slice(0,10);drawCalendar();};drawCalendar();edits(rows,r=>openCalendarRecord(r.id));$('#new').onclick=()=>edit();}
+ const card=r=>{
+  const dt=new Date(r.start_at);
+  return '<button type="button" class="calendar-agenda-item" data-calendar-edit="'+E(r.id)+'">'+
+   '<span class="calendar-agenda-date"><strong>'+E(dt.toLocaleDateString(undefined,{day:'2-digit'}))+'</strong>'+
+   '<small>'+E(dt.toLocaleDateString(undefined,{weekday:'short'}))+'</small></span>'+
+   '<span class="calendar-agenda-info"><strong>'+E(r.title)+'</strong><span>'+
+   E(dt.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+' · '+E(displayTime(r.start_at))+
+   ' · '+E(r.kind==='block'?'Blocked time':'Job')+' · '+E(r.status)+'</span></span></button>';
+ };
+ const bind=parent=>parent.querySelectorAll('[data-calendar-edit]').forEach(button=>button.onclick=()=>openRecord(button.dataset.calendarEdit));
+ const render=()=>{
+  const visible=rows.filter(isVisible).sort((a,b)=>a.start_at-b.start_at);
+  $('#calendar-count').textContent=visible.length+' appointment(s)'+($('#calendar-history').checked?' including history':' upcoming');
+  $('#calendar-agenda').innerHTML=visible.length?visible.slice(0,150).map(card).join(''):'<p class="calendar-agenda-empty">No upcoming bookings match. Open calendar history to review past or cancelled appointments.</p>';
+  bind($('#calendar-agenda'));
+  const year=month.getFullYear(),m=month.getMonth(),first=new Date(year,m,1).getDay(),days=new Date(year,m+1,0).getDate();
+  $('#calendar-label').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  const dayRecords=dateKey=>visible.filter(r=>localDay(r.start_at)===dateKey);
+  $('#calendar-grid').innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="calendar-weekday">'+day+'</div>').join('')+
+   Array.from({length:first},()=>'<div class="calendar-cell calendar-empty"></div>').join('')+
+   Array.from({length:days},(_,i)=>{
+    const day=i+1,key=year+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),count=dayRecords(key).length;
+    return '<div class="calendar-cell"><button type="button" class="calendar-day-button'+(key===selectedDay?' is-selected':'')+
+     '" data-calendar-day="'+key+'" aria-pressed="'+String(key===selectedDay)+'" aria-label="'+E(key)+', '+count+' appointments">'+
+     day+(count?'<small>'+count+' job'+(count===1?'':'s')+'</small>':'')+'</button></div>';
+   }).join('');
+  $('#calendar-grid').querySelectorAll('[data-calendar-day]').forEach(button=>button.onclick=()=>{
+   selectedDay=button.dataset.calendarDay;render();
+  });
+  const chosen=new Date(selectedDay+'T12:00:00');
+  $('#calendar-day-heading').textContent='Jobs for '+chosen.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  const selected=dayRecords(selectedDay);
+  $('#calendar-day-list').innerHTML=selected.length?selected.map(card).join(''):'<p class="calendar-agenda-empty">No active bookings on this date.</p>';
+  bind($('#calendar-day-list'));
+ };
+ for(const key of ['calendar-search','calendar-kind','calendar-status','calendar-history']){
+  $('#'+key).addEventListener('input',render);$('#'+key).addEventListener('change',render);
+ }
+ $('#calendar-clear').onclick=()=>{$('#calendar-search').value='';$('#calendar-kind').value='all';$('#calendar-status').value='all';$('#calendar-history').checked=false;render();};
+ const shift=delta=>{month.setDate(1);month.setMonth(month.getMonth()+delta);selectedDay=localDay(new Date(month.getFullYear(),month.getMonth(),1));render();};
+ $('#calendar-prev').onclick=()=>shift(-1);$('#calendar-next').onclick=()=>shift(1);
+ $('#calendar-today').onclick=()=>{month.setTime(now);month.setDate(1);selectedDay=initialDay;render();};
+ $('#new').onclick=()=>edit();render();
+}
 else if(name==='posts'){const rows=await api('admin/posts');panel(`<div class="toolbar"><h2>Car care journal</h2>${has('posts.create')?'<button id="new" class="btn">Write an article</button>':''}</div>${list(rows,[['Title','title'],['Author','author_name'],['Category','category'],['Status',r=>r.published?(r.publish_at>Date.now()?'Scheduled':'Published'):r.workflow],['Updated',r=>date(r.updated_at)]])}<div id="edit"></div>`);edits(rows,editPost);
  const requestedPost=window.fx2EditBlogId;window.fx2EditBlogId=null;
  if(requestedPost){const selectedPost=rows.find(post=>post.id===requestedPost);if(selectedPost)editPost(selectedPost);else msg('The selected article is not available in your Blog workspace.');}
