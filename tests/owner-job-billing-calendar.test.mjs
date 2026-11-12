@@ -31,6 +31,16 @@ test('Editing a draft price replaces its amount in place instead of creating a s
  assert.throws(()=>call('finance',{action:'invoice_edit',id:inv.id,lines:[{description:'Not allowed',quantity:1,unit_cents:100}],tax_rate:0}),{status:409});
  assert.equal(db.prepare('SELECT total_cents FROM invoices WHERE id=?').get(inv.id).total_cents,18645);
 }));
+test('Credits reduce issued totals rather than double counting a corrected price',()=>fixture(({call,get})=>{
+ const job=booking(call),bill=invoice(call,job.job_id,10000);
+ call('finance',{action:'invoice_issue',id:bill.id});
+ const before=get('operations',{view:'overview'});
+ assert.equal(before.total_invoiced_cents,11300);
+ call('finance',{action:'credit_note',invoice_id:bill.id,amount_cents:11300,reason:'Wrong invoice amount'});
+ const after=get('operations',{view:'overview'});
+ assert.equal(after.total_invoiced_cents,0);
+ assert.equal(after.outstanding_cents,0);
+}));
 test('Owner can remove mistaken jobs after deleting draft invoices; issued invoices are protected',()=>fixture(({db,call,get,staff})=>{
  const job=booking(call),inv=invoice(call,job.job_id);
  assert.throws(()=>call('booking-workflow',{action:'job_delete',job_id:job.job_id}),{status:409});
