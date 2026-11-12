@@ -23,9 +23,9 @@ test('all nine daily-operation pages have their required UI paths',()=>{
  assert.match(admin,/adminCustomDirty=\(\)=>eventEditsPending/);
  assert.match(admin,/ops-quick-links/);
  assert.match(admin,/data-calendar-edit/);
- assert.match(admin,/calendar-view-controls/);
- assert.match(admin,/view==='day'/);
- assert.match(admin,/view==='week'/);
+ assert.match(admin,/id="calendar-month-details"/);
+ assert.match(admin,/id="calendar-day-list"/);
+ assert.match(admin,/data-calendar-day/);
  assert.match(admin,/metricGrid\(\[additionalMetrics\[1\],priorityMetrics\[3\]/);
 });
 
