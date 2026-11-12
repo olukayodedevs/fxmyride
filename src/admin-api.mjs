@@ -129,11 +129,11 @@ if(route==='service-history') {
  const customer=db.prepare('SELECT * FROM customers WHERE id=? AND deleted_at IS NULL').get(customerId);
  if(!customer)fail('Customer not found.',404);
  const vehicles=db.prepare('SELECT * FROM vehicles WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
- const orders=db.prepare('SELECT * FROM work_orders WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
+ const orders=db.prepare('SELECT * FROM work_orders WHERE customer_id=? AND deleted_at IS NULL ORDER BY created_at DESC').all(customerId);
  const estimates=db.prepare('SELECT * FROM estimates WHERE customer_id=? ORDER BY created_at DESC').all(customerId);
  const invoices=db.prepare("SELECT * FROM invoices WHERE customer_id=? AND status!='deleted' ORDER BY created_at DESC").all(customerId);
  const payments=db.prepare('SELECT p.* FROM payment_records p JOIN invoices i ON i.id=p.invoice_id WHERE i.customer_id=? ORDER BY p.created_at DESC').all(customerId);
- const bookings=db.prepare('SELECT DISTINCT b.* FROM bookings b JOIN work_orders w ON w.booking_id=b.id WHERE w.customer_id=? ORDER BY b.start_at DESC').all(customerId);
+ const bookings=db.prepare('SELECT DISTINCT b.* FROM bookings b JOIN work_orders w ON w.booking_id=b.id WHERE w.customer_id=? AND w.deleted_at IS NULL ORDER BY b.start_at DESC').all(customerId);
  return {customer,vehicles,orders,estimates,invoices,payments,bookings};
 }
 if(route==='crm'){
@@ -150,7 +150,7 @@ if(route==='crm'){
    const email=String(c.email||'').trim().toLowerCase();
    if(email)emailMap.set(email,true);
   }
-  return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
+  return {knownCustomerPhones:[...phoneMap.keys()],knownCustomerEmails:[...emailMap.keys()],customers:db.prepare('SELECT * FROM customers WHERE '+lifecycleFilter[selectedView()]+' ORDER BY updated_at DESC LIMIT 2000').all(),vehicles:db.prepare('SELECT * FROM vehicles ORDER BY created_at DESC LIMIT 4000').all(),orders:db.prepare('SELECT * FROM work_orders WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 3000').all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all(),bookings:db.prepare('SELECT id,title,start_at,end_at,status FROM bookings ORDER BY start_at DESC LIMIT 1000').all()};
  }
  check('leads.edit');
  const action=String(d.action||''),now=Date.now();
@@ -271,7 +271,7 @@ if(route==='crm'){
  }
  if(action==='job_progress'){
   assertCompletionAllowed(db,d);
-  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(String(d.id||''));
   if(!o)fail('Work order not found.',404);
   const status=String(d.status||'');
   if(!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Invalid job status.');
@@ -290,12 +290,13 @@ if(route==='crm'){
   db.exec('BEGIN');try{
    db.prepare('UPDATE work_orders SET status=?,description=?,updated_at=? WHERE id=?').run(status,description,now,o.id);
    if(booking){
-    const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=?").all(booking.id);
+    const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(booking.id);
     // A multi-service appointment remains active while any service is active.
     const active=remaining.some(row=>!['cancelled','completed'].includes(row.status));
     const finished=remaining.some(row=>row.status==='completed');
     const bookingStatus=active?'confirmed':finished?'completed':'cancelled';
-    db.prepare('UPDATE bookings SET status=? WHERE id=?').run(bookingStatus,booking.id);
+    const firstActive=db.prepare("SELECT title FROM work_orders WHERE booking_id=? AND deleted_at IS NULL AND status NOT IN ('cancelled','completed') ORDER BY created_at,id LIMIT 1").get(booking.id);
+    db.prepare('UPDATE bookings SET status=?,title=COALESCE(?,title) WHERE id=?').run(bookingStatus,firstActive?.title||null,booking.id);
    }
    audit('work_order.progress',o.id);db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
@@ -303,7 +304,7 @@ if(route==='crm'){
  }
  if(action==='reschedule'){
   check('bookings.manage');
-  const o=db.prepare('SELECT * FROM work_orders WHERE id=?').get(String(d.id||''));
+  const o=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(String(d.id||''));
   if(!o||!o.booking_id)fail('Schedule the job before rescheduling.',404);
   if(['completed','cancelled'].includes(o.status))fail('Reopen this job before rescheduling.',409);
   const start=Number(d.start_at),end=Number(d.end_at);
@@ -354,11 +355,14 @@ if(route==='crm'){
   if(d.lead_id&&!db.prepare('SELECT id FROM leads WHERE id=?').get(d.lead_id))fail('Service request not found.',404);
   const title=String(d.title||'').trim(),description=String(d.description||'').trim(),status=String(d.status||'draft');
   if(title.length<2||title.length>150||description.length>5000||!['draft','quoted','confirmed','scheduled','in_progress','completed','cancelled'].includes(status))fail('Check work order details.');
-  const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=?').get(id):null;
+  const id=d.id||randomUUID(),old=d.id?db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(id):null;
   if(d.id&&!old)fail('Work order not found.',404);
   if(old&&old.customer_id!==d.customer_id)fail('Work order belongs to another customer.',403);
+  if(old&&old.booking_id&&old.status!==status)fail('Change scheduled job status through Manage job so the calendar stays synchronized.',409);
   if(d.lead_id&&db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND id!=?').get(d.lead_id,id))fail('This request already has a work order.',409);
-  db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);audit('work_order.saved',id);return {ok:true,id};
+  db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET vehicle_id=excluded.vehicle_id,lead_id=excluded.lead_id,title=excluded.title,status=excluded.status,description=excluded.description,updated_at=excluded.updated_at').run(id,d.customer_id,d.vehicle_id||null,d.lead_id||'',title,status,description,old?.created_at||now,now);
+  if(old?.booking_id)db.prepare('UPDATE bookings SET title=? WHERE id=? AND title=?').run(title,old.booking_id,old.title);
+  audit('work_order.saved',id);return {ok:true,id};
  }
  fail('Unknown customer action.');
 }
@@ -397,13 +401,13 @@ if(route==='operations'){
   const view=query?.get('view')||'overview';
   if(view==='overview'||view==='reports'){
    const count=sql=>db.prepare(sql).get().n;
-   const jobs=db.prepare('SELECT status,COUNT(*) n FROM work_orders GROUP BY status').all();
-   const invoices=db.prepare("SELECT i.id,i.total_cents,i.status,COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) paid_cents FROM invoices i WHERE i.status!='deleted'").all();
+   const jobs=db.prepare('SELECT status,COUNT(*) n FROM work_orders WHERE deleted_at IS NULL GROUP BY status').all();
+   const invoices=db.prepare("SELECT i.id,i.total_cents,i.status,COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) paid_cents,COALESCE((SELECT SUM(c.total_cents) FROM financial_credit_notes c WHERE c.invoice_id=i.id),0) credited_cents FROM invoices i WHERE i.status!='deleted'").all();
    const payments=db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM payment_records WHERE status='received'").get().n;
-   const byService=db.prepare('SELECT title,COUNT(*) jobs FROM work_orders GROUP BY title ORDER BY jobs DESC LIMIT 15').all();
-   return {jobs,byService,payments_cents:payments,outstanding_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+Math.max(0,i.total_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>i.status!=='void').reduce((s,i)=>s+i.total_cents,0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
+   const byService=db.prepare('SELECT title,COUNT(*) jobs FROM work_orders WHERE deleted_at IS NULL GROUP BY title ORDER BY jobs DESC LIMIT 15').all();
+   return {jobs,byService,payments_cents:payments,outstanding_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents-i.paid_cents),0),total_invoiced_cents:invoices.filter(i=>['sent','paid','issued'].includes(i.status)).reduce((s,i)=>s+Math.max(0,i.total_cents-i.credited_cents),0),requests_new:count("SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL AND status='new'"),customers:count('SELECT COUNT(*) n FROM customers WHERE deleted_at IS NULL'),requests_total:count('SELECT COUNT(*) n FROM leads WHERE deleted_at IS NULL'),converted_requests:count("SELECT COUNT(DISTINCT lead_id) n FROM work_orders WHERE lead_id!=''"),upcoming:db.prepare("SELECT b.id,b.title,b.start_at,b.end_at,o.id work_order_id,c.name customer_name FROM bookings b LEFT JOIN work_orders o ON o.booking_id=b.id LEFT JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>=? ORDER BY b.start_at LIMIT 30").all(now),unassigned:count("SELECT COUNT(*) n FROM work_orders o WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM job_assignments a WHERE a.work_order_id=o.id)"),low_stock:count('SELECT COUNT(*) n FROM inventory_items WHERE quantity<=reorder_level')};
   }
-  if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
+  if(view==='dispatch')return {orders:db.prepare("SELECT o.*,c.name customer_name,v.year,v.make,v.model,b.start_at,b.end_at FROM work_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN vehicles v ON v.id=o.vehicle_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE o.status NOT IN ('completed','cancelled') AND o.deleted_at IS NULL ORDER BY CASE WHEN b.start_at IS NULL THEN 1 ELSE 0 END,b.start_at,o.created_at LIMIT 2000").all(),assignments:db.prepare('SELECT a.work_order_id,a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id').all(),staff:db.prepare('SELECT id,name FROM users WHERE active=1 ORDER BY name').all()};
   if(view==='inventory')return {items:db.prepare('SELECT * FROM inventory_items ORDER BY name LIMIT 2000').all(),usage:db.prepare('SELECT * FROM inventory_usage ORDER BY created_at DESC LIMIT 500').all()};
   if(view==='automation')return {rules:db.prepare('SELECT * FROM communication_automation_rules ORDER BY kind').all(),runs:db.prepare('SELECT r.*,o.status FROM communication_automation_runs r JOIN notification_outbox o ON o.id=r.outbox_id ORDER BY r.created_at DESC LIMIT 100').all(),sending_enabled:false};
   if(view==='communications')return db.prepare('SELECT o.*,c.name customer_name FROM notification_outbox o LEFT JOIN customers c ON c.id=o.customer_id ORDER BY o.created_at DESC LIMIT 1000').all();
@@ -441,9 +445,9 @@ if(route==='operations'){
   if(!rule.enabled)fail('Enable the rule before generating drafts.',409);
   const horizon=now+rule.lead_hours*3600000;
   let candidates=[];
-  if(kind==='appointment_reminder')candidates=db.prepare("SELECT DISTINCT b.id source_id,o.customer_id,b.title,b.start_at due_at FROM bookings b JOIN work_orders o ON o.booking_id=b.id JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND b.start_at>? AND b.start_at<=? AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY b.start_at LIMIT 100").all(now,horizon);
+  if(kind==='appointment_reminder')candidates=db.prepare("SELECT DISTINCT b.id source_id,o.customer_id,b.title,b.start_at due_at FROM bookings b JOIN work_orders o ON o.booking_id=b.id JOIN customers c ON c.id=o.customer_id WHERE b.status='confirmed' AND o.deleted_at IS NULL AND b.start_at>? AND b.start_at<=? AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY b.start_at LIMIT 100").all(now,horizon);
   if(kind==='estimate_followup')candidates=db.prepare("SELECT e.id source_id,e.customer_id,o.title,e.created_at due_at FROM estimates e LEFT JOIN work_orders o ON o.id=e.work_order_id JOIN customers c ON c.id=e.customer_id WHERE e.status='draft' AND e.created_at<=? AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY e.created_at LIMIT 100").all(now-rule.lead_hours*3600000);
-  if(kind==='payment_reminder')candidates=db.prepare("SELECT i.id source_id,i.customer_id,o.title,i.created_at due_at FROM invoices i LEFT JOIN work_orders o ON o.id=i.work_order_id JOIN customers c ON c.id=i.customer_id WHERE i.status NOT IN ('void','paid','deleted') AND i.created_at<=? AND i.total_cents>COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY i.created_at LIMIT 100").all(now-rule.lead_hours*3600000);
+  if(kind==='payment_reminder')candidates=db.prepare("SELECT i.id source_id,i.customer_id,o.title,i.created_at due_at FROM invoices i LEFT JOIN work_orders o ON o.id=i.work_order_id JOIN customers c ON c.id=i.customer_id WHERE i.status IN ('sent','issued') AND i.created_at<=? AND i.total_cents>COALESCE((SELECT SUM(p.amount_cents) FROM payment_records p WHERE p.invoice_id=i.id AND p.status='received'),0) AND c.deleted_at IS NULL AND c.archived_at IS NULL ORDER BY i.created_at LIMIT 100").all(now-rule.lead_hours*3600000);
   let created=0,skipped=0;db.exec('BEGIN');try{
    for(const item of candidates){
     if(db.prepare('SELECT 1 FROM communication_automation_runs WHERE rule_id=? AND source_id=?').get(kind,item.source_id)){skipped++;continue;}

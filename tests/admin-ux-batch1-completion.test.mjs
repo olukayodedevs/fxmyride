@@ -10,7 +10,7 @@ test('Batch 1 front-end scripts parse and the application serves them',()=>{
  for(const script of [admin,addon,manager,widgets])assert.doesNotThrow(()=>new Function(script));
  assert.match(app,/\/admin-batch1\.js/);
  assert.match(page,/admin-batch1\.js\?v=20261106-batch1-complete/);
- assert.match(page,/admin\.js\?v=20261107-customer-dialog/);
+ assert.match(page,/admin\.js\?v=20261112-owner-controls/);
  assert.match(page,/business-manager\.js\?v=20261106-mobile-workspace/);
  assert.match(page,/business-controls-widgets\.js\?v=20261106-batch2/);
 });
@@ -23,9 +23,9 @@ test('all nine daily-operation pages have their required UI paths',()=>{
  assert.match(admin,/adminCustomDirty=\(\)=>eventEditsPending/);
  assert.match(admin,/ops-quick-links/);
  assert.match(admin,/data-calendar-edit/);
- assert.match(admin,/calendar-view-controls/);
- assert.match(admin,/view==='day'/);
- assert.match(admin,/view==='week'/);
+ assert.match(admin,/id="calendar-month-details"/);
+ assert.match(admin,/id="calendar-day-list"/);
+ assert.match(admin,/data-calendar-day/);
  assert.match(admin,/metricGrid\(\[additionalMetrics\[1\],priorityMetrics\[3\]/);
 });
 

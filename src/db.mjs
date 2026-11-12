@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS metrics(day TEXT NOT NULL,event TEXT NOT NULL,count I
 // Several services can share one confirmed booking, even before they are scheduled.
 // Legacy work orders without a group ID remain valid single-job bookings.
 add('work_orders','booking_group_id',"TEXT NOT NULL DEFAULT ''");
+add('work_orders','deleted_at','INTEGER');
+db.exec('CREATE INDEX IF NOT EXISTS idx_work_orders_active_customer ON work_orders(customer_id,deleted_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_work_orders_booking_group ON work_orders(booking_group_id)');
 // Business Manager lifecycle and customer contact migrations are additive.
 for(const [table,fields] of [

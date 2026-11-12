@@ -26,15 +26,16 @@ test('main-menu, search and logout warn about unsaved edits',()=>{
  assert.match(styles,/\.admin-unsaved-dialog::backdrop/);
 });
 
-test('calendar month and mobile agenda offer accessible edit actions',()=>{
+test('calendar keeps an upcoming agenda and a collapsed, accessible date-based calendar',()=>{
  const calendar=between("else if(name==='bookings')","else if(name==='posts')");
- assert.match(calendar,/function|const openCalendarRecord=id=>/);
+ assert.match(calendar,/const openRecord=id=>/);
  assert.match(calendar,/data-calendar-edit/);
- assert.match(calendar,/bindCalendarRecords\(\);return/);
- assert.match(calendar,/bindCalendarRecords\(\);\};for\(const id/);
+ assert.match(calendar,/id="calendar-month-details"/);
+ assert.match(calendar,/data-calendar-day/);
+ assert.match(calendar,/id="calendar-day-list"/);
  assert.match(calendar,/type="button" class="calendar-agenda-item"/);
- assert.match(calendar,/type="button" class="calendar-event/);
- assert.match(styles,/button\.calendar-event:focus-visible/);
+ assert.match(calendar,/r.status==='cancelled'\|\|r.end_at<now/);
+ assert.match(styles,/\.calendar-day-button:focus-visible/);
 });
 
 test('apartment edits survive add and removal before saving',()=>{
@@ -53,6 +54,6 @@ test('apartment edits survive add and removal before saving',()=>{
 test('redundant table explorer controls do not overwhelm existing workflows',()=>{
  assert.match(admin,/Dedicated screens already provide filters/);
  assert.match(admin,/table\.tBodies\[0\]\.rows\.length<12/);
- assert.match(page,/\/admin\.js\?v=20261107-customer-dialog/);
- assert.match(page,/\/operations\.css\?v=20261106-batch1-complete/);
+ assert.match(page,/\/admin\.js\?v=20261112-owner-controls/);
+ assert.match(page,/\/operations\.css\?v=20261112-owner-calendar/);
 });

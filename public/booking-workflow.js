@@ -236,14 +236,17 @@
    state={view:'job',jobId,data,opts};
    const j=data.job,c=data.customer||{},b=data.booking||{},staff=data.staff||[],invoices=data.invoices||[];
    const related=(data.related_jobs||[]).filter(x=>x.id!==j.id);
-   const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+money(invoices.reduce((v,i)=>v+i.balance_cents,0))+' outstanding</div>':'';
+   const billing=data.financial_access?'<div>'+invoices.length+' invoice(s) · '+
+    money(invoices.filter(i=>!['draft','void'].includes(i.status)).reduce((v,i)=>v+i.balance_cents,0))+
+    ' issued balance · '+invoices.filter(i=>i.status==='draft').length+' unissued draft(s)</div>':'';
    const actions=[
-    ...(opts.can_book?[['Modify booking','edit']]:[]),
+    ...(opts.can_book?[['Modify booking','edit'],['Edit job details','job-edit']]:[]),
+    ...(opts.can_delete?[['Remove mistaken job','job-delete']]:[]),
     ...(opts.can_assign?[['Assign technician','assign']]:[]),
     ...(data.financial_access?[['View invoices and payments','billing']]:[]),
     ...(opts.can_change_status?[['Change job status','status']]:[]),
     ['Job checklist','checklist'],['Customer history','customer'],
-    ...(opts.can_change_status?[['Cancel booking','cancel']]:[]),
+    ...(opts.can_change_status?[['Cancel this job','cancel']]:[]),
     ['Job details','overview']
    ];
    const header='<div class="fxw-job-summary"><div class="fxw-facts">'+
@@ -258,6 +261,25 @@
     header+'<section id="fxw-job-panel"></section>');
    const pick=async action=>{
     if(action==='edit')return book({jobId});
+    if(action==='job-edit'){
+     panel('<h3>Edit job details</h3><p>Change this job without creating another booking or invoice.</p>'+
+      '<form id="fxw-job-edit" class="fxw-form">'+
+      text('title','Job title',j.title,'required maxlength="150"')+
+      '<label class="fxw-field"><span>Work notes</span><textarea name="description" rows="4" maxlength="5000">'+esc(j.description||'')+'</textarea></label>'+
+      '<button type="submit" class="fxw-btn">Save job changes</button></form>');
+     d.querySelector('#fxw-job-edit').onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+      await api('booking-workflow',{action:'job_update',job_id:j.id,title:formValue(fd,'title'),description:formValue(fd,'description')});
+      await openJob(j.id,'Job details updated.');
+     });};
+     return;
+    }
+    if(action==='job-delete'){
+     if(!opts.can_delete)return note('Only the owner can remove jobs.',true);
+     if(!confirm('Remove this mistaken job from active customer and calendar views? Any issued financial records must be kept. The removal is recorded.'))return;
+     try{await api('booking-workflow',{action:'job_delete',job_id:j.id});await openCustomer(j.customer_id);note('Job removed from active records.');}
+     catch(error){showError(error);}
+     return;
+    }
     if(action.startsWith('job:'))return openJob(action.slice(4));
     if(action==='customer')return openCustomer(j.customer_id);
     if(action==='overview'){
@@ -312,7 +334,7 @@
      });};
     }else if(action==='cancel'){
      if(!opts.can_change_status)return note('You cannot cancel this job.',true);
-     if(!confirm('Cancel this booking? The customer and financial history will be preserved.'))return;
+     if(!confirm('Cancel this job? Other active jobs sharing the appointment will stay on the calendar. Financial history will be preserved.'))return;
      try{await api('crm',{action:'job_progress',id:j.id,status:'cancelled',notes:'Cancelled by staff from job options.'});await openJob(j.id,'Booking cancelled.');}
      catch(error){showError(error);}
     }else if(action==='billing'){
@@ -329,6 +351,7 @@
       '<div class="fxw-controls"><a class="fxw-btn secondary" target="_blank" rel="noopener" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1">View PDF</a>'+
       '<a class="fxw-btn secondary" href="/api/admin/invoice-pdf?id='+id(i.id)+'&brand_copy=1&download=1">Download</a>'+
       btn('Prepare email','email:'+i.id,'secondary')+
+      (opts.can_manage_finance&&i.status==='draft'?btn('Edit price / lines','edit-invoice:'+i.id,'secondary'):'')+
       (opts.can_delete&&opts.can_manage_finance&&i.status==='draft'?btn('Delete draft','delete:'+i.id,'secondary'):'')+
       (opts.can_manage_finance&&i.status!=='void'&&i.balance_cents>0?btn('Record payment','payment:'+i.id,'secondary')+
        '<span data-fxw-square="'+esc(i.id)+'"></span>':'')+'</div></article>').join('');
@@ -382,14 +405,52 @@
        const tax_rate=Number(formValue(fd,'invoice_tax'))/100;
        if(lines.some(l=>!l.description||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unit_cents)||l.unit_cents<0)||!Number.isFinite(tax_rate))
         throw Error('Check each invoice line, quantity and price.');
+       if(invoices.some(inv=>inv.status==='draft')&&!confirm('This job already has a draft invoice. A new invoice is a separate charge. Edit its prices above instead unless you need another invoice. Continue?'))return;
        await api('finance',{action:'invoice_direct',work_order_id:j.id,work_order_ids,lines,tax_rate});
        await openJob(j.id,'Invoice created for '+work_order_ids.length+' linked job(s). It has not been emailed or charged.','billing');
       });};
      }
-     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"],[data-fxw-action^="delete:"]').forEach(button=>{
+     d.querySelectorAll('[data-fxw-action^="email:"],[data-fxw-action^="payment:"],[data-fxw-action^="delete:"],[data-fxw-action^="edit-invoice:"]').forEach(button=>{
       button.onclick=async()=>{const [kind,iid]=button.dataset.fxwAction.split(':');const i=invoices.find(x=>x.id===iid);
        if(!i)return;
-       if(kind==='delete'){
+       if(kind==='edit-invoice'){
+        if(!opts.can_manage_finance||i.status!=='draft')return;
+        let documentLines,raw;try{
+         raw=JSON.parse(i.lines_json||'[]');documentLines=Array.isArray(raw)?raw:raw.items||[];
+        }catch{documentLines=[];raw={};}
+        const editorRow=line=>'<div class="fxw-invoice-line" data-fxw-edit-line><div class="fxw-grid">'+
+         text('description','Service / item',line.description||'','required maxlength="250"')+
+         number('quantity','Quantity',String(line.quantity||1),'required min="1" max="10000" step="1"')+
+         number('price','Unit price (CAD)',(Number(line.unit_cents||0)/100).toFixed(2),'required min="0" max="1000000" step="0.01"')+
+         '</div><button type="button" class="fxw-btn secondary" data-fxw-remove-price-line>Remove line</button></div>';
+        const taxRate=Number(Array.isArray(raw)?(i.subtotal_cents?i.tax_cents/i.subtotal_cents:0):raw.tax_rate??0.13)*100;
+        panel('<h3>Edit draft invoice</h3><p>Saving replaces the existing invoice. It does not create another one. Issued invoices require an accounting correction.</p>'+
+         '<form id="fxw-edit-invoice" class="fxw-form"><div id="fxw-price-lines">'+documentLines.map(editorRow).join('')+'</div>'+
+         '<button type="button" id="fxw-add-price-line" class="fxw-btn secondary">+ Add charge</button>'+
+         number('tax','Tax rate (%)',taxRate.toFixed(2),'required min="0" max="30" step="0.01"')+
+         '<button type="submit" class="fxw-btn">Save invoice prices</button></form>');
+        const form=d.querySelector('#fxw-edit-invoice'),lines=form.querySelector('#fxw-price-lines');
+        form.querySelector('#fxw-add-price-line').onclick=()=>{
+         if(lines.children.length>=40)return note('Maximum 40 invoice lines.',true);
+         lines.insertAdjacentHTML('beforeend',editorRow({description:'',quantity:1,unit_cents:0}));dirty=true;
+        };
+        lines.addEventListener('click',ev=>{
+         if(!ev.target.closest('[data-fxw-remove-price-line]'))return;
+         if(lines.children.length<=1)return note('Keep at least one invoice line.',true);
+         ev.target.closest('[data-fxw-edit-line]').remove();dirty=true;
+        });
+        form.onsubmit=ev=>{ev.preventDefault();void submit(ev.currentTarget,async fd=>{
+         const changed=[...lines.querySelectorAll('[data-fxw-edit-line]')].map(row=>({
+          description:row.querySelector('[name="description"]').value.trim(),
+          quantity:Number(row.querySelector('[name="quantity"]').value),
+          unit_cents:Math.round(Number(row.querySelector('[name="price"]').value)*100)
+         }));
+         if(changed.some(x=>!x.description||!Number.isSafeInteger(x.quantity)||x.quantity<1||!Number.isSafeInteger(x.unit_cents)||x.unit_cents<0))
+          throw Error('Review every invoice line and price.');
+         await api('finance',{action:'invoice_edit',id:i.id,lines:changed,tax_rate:Number(formValue(fd,'tax'))/100});
+         await openJob(j.id,'Draft invoice updated. No additional invoice was created.','billing');
+        });};
+       }else if(kind==='delete'){
         if(!opts.can_delete||i.status!=='draft')return;
         if(!confirm('Delete this unissued draft invoice? It will disappear from active invoice lists, but an audit record will be kept. This cannot be undone.'))return;
         try{await api('finance',{action:'invoice_delete',id:i.id});await openJob(j.id,'Draft invoice deleted.','billing');}
@@ -425,20 +486,26 @@
    // remain clickable. Payment and email buttons have their own handlers.
    d.addEventListener('click',event=>{
     const button=event.target.closest('[data-fxw-action]');
-    if(!button||!d.contains(button)||/^(email|payment|delete):/.test(button.dataset.fxwAction))return;
+    if(!button||!d.contains(button)||/^(email|payment|delete|edit-invoice):/.test(button.dataset.fxwAction))return;
     event.preventDefault();
     if(dirty&&!confirm('Discard unsaved changes in this job section?'))return;
     dirty=false;
     void pick(button.dataset.fxwAction).catch(showError);
    });
-   await pick(initialPanel);
+   if(initialPanel.startsWith('invoice-edit:')){
+    await pick('billing');
+    const invoiceId=initialPanel.slice('invoice-edit:'.length);
+    const editButton=[...d.querySelectorAll('[data-fxw-action^="edit-invoice:"]')].find(x=>x.dataset.fxwAction==='edit-invoice:'+invoiceId);
+    if(editButton)editButton.click();
+    else note('This invoice is no longer an editable draft.',true);
+   }else await pick(initialPanel);
    if(success)note(success);
   }catch(error){if(dialog)showError(error);else alert(error.message);}
  }
  async function openCustomer(customerId){
   try{
    const [data,opts]=await Promise.all([api('booking-workflow?customer_id='+id(customerId)),api('booking-workflow?mode=options')]);
-   const c=data.customer,js=data.jobs||[],invoices=data.invoices||[];
+   const c=data.customer,js=data.jobs||[],invoices=[...new Map((data.invoices||[]).map(inv=>[inv.id,inv])).values()];
    state={view:'customer',customerId,opts};
    const jobs=js.map(j=>'<article class="fxw-record"><div><strong>'+esc(j.title)+'</strong><p>'+badge(j.status)+
     ' · '+esc(j.start_at?fmt(j.start_at):'Not scheduled')+'</p></div>'+btn('Manage job','job:'+j.id,'secondary')+'</article>').join('');

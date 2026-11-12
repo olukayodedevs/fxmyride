@@ -85,7 +85,7 @@ const staffFor=(db,id)=>{
 };
 const auditWrite=(db,user,action,target)=>db.prepare('INSERT INTO audit(user_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,action,target,Date.now());
 const invoiceSummary=(db,jobId)=>{
- const invoices=db.prepare(`SELECT DISTINCT i.id,i.status,i.total_cents,i.currency,i.created_at,i.work_order_id
+ const invoices=db.prepare(`SELECT DISTINCT i.id,i.status,i.total_cents,i.currency,i.lines_json,i.tax_cents,i.subtotal_cents,i.created_at,i.work_order_id
   FROM invoices i LEFT JOIN invoice_work_orders link ON link.invoice_id=i.id
   WHERE (i.work_order_id=? OR link.work_order_id=?) AND i.status!='deleted' ORDER BY i.created_at DESC`).all(jobId,jobId);
  return invoices.map(inv=>{
@@ -97,17 +97,17 @@ const invoiceSummary=(db,jobId)=>{
 };
 const getJob=(db,id,user)=>{
  if(!validId(id))fail('Choose a valid job.');
- const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(id);
+ const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(id);
  if(!job)fail('Job not found.',404);
  const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(job.customer_id);
  const booking=job.booking_id?db.prepare('SELECT * FROM bookings WHERE id=?').get(job.booking_id):null;
  const vehicle=job.vehicle_id?db.prepare('SELECT * FROM vehicles WHERE id=?').get(job.vehicle_id):null;
  const staff=db.prepare('SELECT a.user_id,u.name FROM job_assignments a JOIN users u ON u.id=a.user_id WHERE a.work_order_id=?').all(id);
  const groupId=job.booking_group_id||job.id;
- let related=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE booking_group_id=? OR id=? ORDER BY created_at,id").all(groupId,groupId);
+ let related=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE (booking_group_id=? OR id=?) AND deleted_at IS NULL ORDER BY created_at,id").all(groupId,groupId);
  if(scoped(user))related=related.filter(row=>row.id===job.id||db.prepare('SELECT 1 FROM job_assignments WHERE work_order_id=? AND user_id=?').get(row.id,user.id));
  const result={job,customer,booking,vehicle,staff,related_jobs:related,financial_access:can(user,'finance.view')};
- if(can(user,'finance.manage')&&!scoped(user))result.customer_jobs=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE customer_id=? AND status!='cancelled' ORDER BY created_at DESC,id").all(job.customer_id);
+ if(can(user,'finance.manage')&&!scoped(user))result.customer_jobs=db.prepare("SELECT id,title,status,booking_id FROM work_orders WHERE customer_id=? AND status!='cancelled' AND deleted_at IS NULL ORDER BY created_at DESC,id").all(job.customer_id);
  if(result.financial_access)result.invoices=invoiceSummary(db,id);
  return result;
 };
@@ -116,7 +116,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
  fullAccess(user);
  if(method==='GET'){
   if(query.get('booking_id')){
-   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=? ORDER BY created_at,id LIMIT 1').get(query.get('booking_id'));
+   const match=db.prepare('SELECT id FROM work_orders WHERE booking_id=? AND deleted_at IS NULL ORDER BY created_at,id LIMIT 1').get(query.get('booking_id'));
    if(!match)return {job:null,unlinked_booking:true};
    authorizeJob(db,user,match.id);
    return getJob(db,match.id,user);
@@ -127,7 +127,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    if(!validId(id))fail('Choose a valid customer.');
    const customer=db.prepare('SELECT * FROM customers WHERE id=?').get(id);
    if(!customer)fail('Customer not found.',404);
-   let jobs=db.prepare('SELECT w.*,b.start_at,b.end_at,b.status AS booking_status FROM work_orders w LEFT JOIN bookings b ON b.id=w.booking_id WHERE w.customer_id=? ORDER BY w.created_at DESC').all(id);
+   let jobs=db.prepare('SELECT w.*,b.start_at,b.end_at,b.status AS booking_status FROM work_orders w LEFT JOIN bookings b ON b.id=w.booking_id WHERE w.customer_id=? AND w.deleted_at IS NULL ORDER BY w.created_at DESC').all(id);
    if(scoped(user)){
     const assigned=new Set(db.prepare('SELECT work_order_id FROM job_assignments WHERE user_id=?').all(user.id).map(row=>row.work_order_id));
     jobs=jobs.filter(job=>assigned.has(job.id));
@@ -142,7 +142,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   if(scoped(user)&&leadId)fail('Service request is outside your assigned workspace.',403);
   const lead=leadId?db.prepare('SELECT * FROM leads WHERE id=? AND deleted_at IS NULL').get(leadId):null;
   if(leadId&&!lead)fail('Service request not found.',404);
-  const existingLeadJob=lead?db.prepare('SELECT id FROM work_orders WHERE lead_id=? ORDER BY created_at DESC LIMIT 1').get(lead.id):null;
+  const existingLeadJob=lead?db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1').get(lead.id):null;
   return {
    lead:lead||null,linked_job_id:existingLeadJob?.id||null,
    staff:!scoped(user)&&can(user,'dispatch.manage')?db.prepare('SELECT id,name FROM users WHERE active=1 AND is_owner=0 ORDER BY name').all():[],
@@ -161,7 +161,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   requirePermission(user,'leads.edit');
   requirePermission(user,'bookings.manage');
   const v=cleanInputs(data),now=Date.now(),modifying=action==='modify';
-  const prior=modifying?db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id):null;
+  const prior=modifying?db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id):null;
   if(modifying&&!prior)fail('Job not found.',404);
   if(modifying&&['completed','cancelled'].includes(prior.status))fail('Reopen the job before modifying its booking.',409);
   if(!modifying&&v.start_at!==null&&v.start_at<now-3600000)fail('Choose a current or future appointment.');
@@ -182,7 +182,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     fail('Those contact details match a different customer. Open the correct profile before booking.',409);
   }
   if(!modifying&&leadId){
-   const linked=db.prepare('SELECT id FROM work_orders WHERE lead_id=?').get(leadId);
+   const linked=db.prepare('SELECT id FROM work_orders WHERE lead_id=? AND deleted_at IS NULL').get(leadId);
    if(linked)fail('This request already has a job. Open that job to change its booking.',409);
    const calendar=db.prepare("SELECT id FROM bookings WHERE lead_id=? AND kind='job' AND status!='cancelled'").get(leadId);
    if(calendar)fail('This request already has a calendar booking. Review it before making another.',409);
@@ -232,7 +232,7 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
    // whichever service card happened to open the booking form.
    if(modifying&&scheduled)db.prepare(`UPDATE work_orders SET booking_id=?,updated_at=?,
     status=CASE WHEN status='confirmed' OR status='draft' THEN 'scheduled' ELSE status END
-    WHERE booking_group_id=? AND id!=?`).run(bookingId,now,groupId,jobId);
+    WHERE booking_group_id=? AND id!=? AND deleted_at IS NULL`).run(bookingId,now,groupId,jobId);
    for(let index=0;index<v.extra_jobs.length;index++){
     const extra=v.extra_jobs[index],extraId=addedJobIds[index];
     db.prepare('INSERT INTO work_orders(id,customer_id,vehicle_id,lead_id,booking_id,booking_group_id,title,status,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
@@ -252,11 +252,50 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
   return {ok:true,customer_id:customerId,job_id:jobId,job_ids:[jobId,...addedJobIds],booking_id:bookingId,
    scheduled,existing_customer:!!existing,modified:modifying};
  }
+ if(action==='job_update'){
+  if(scoped(user))fail('Only unrestricted booking staff can edit job details.',403);
+  requirePermission(user,'leads.edit');
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
+  if(!job)fail('Job not found.',404);
+  const title=string(data.title,150),description=string(data.description,5000);
+  if(title.length<2||title.length>150||description.length>5000)fail('Check job title and notes.');
+  db.prepare('UPDATE work_orders SET title=?,description=?,updated_at=? WHERE id=?')
+   .run(title,description,Date.now(),job.id);
+  if(job.booking_id)db.prepare('UPDATE bookings SET title=? WHERE id=? AND title=?').run(title,job.booking_id,job.title);
+  auditWrite(db,user,'workflow.job.updated',job.id);
+  return {ok:true,job_id:job.id};
+ }
+ if(action==='job_delete'){
+  // Hide mistaken work orders without erasing accounting or historical audits.
+  if(!user.is_owner)fail('Only the owner can remove a job.',403);
+  requirePermission(user,'leads.edit');
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
+  if(!job)fail('Job not found.',404);
+  if(db.prepare("SELECT 1 FROM invoices i LEFT JOIN invoice_work_orders x ON x.invoice_id=i.id WHERE (i.work_order_id=? OR x.work_order_id=?) AND i.status!='deleted' LIMIT 1").get(job.id,job.id)||
+     db.prepare('SELECT 1 FROM estimates WHERE work_order_id=? LIMIT 1').get(job.id)||
+     db.prepare('SELECT 1 FROM inventory_usage WHERE work_order_id=? LIMIT 1').get(job.id))
+   fail('Remove its unused draft invoices first. Jobs with issued invoices, estimates or inventory usage must stay in the audit history.',409);
+  const now=Date.now();
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   db.prepare("UPDATE work_orders SET deleted_at=?,status='cancelled',updated_at=? WHERE id=?").run(now,now,job.id);
+   if(job.booking_id){
+    const remaining=db.prepare("SELECT status FROM work_orders WHERE booking_id=? AND deleted_at IS NULL").all(job.booking_id);
+    const active=remaining.some(row=>!['cancelled','completed'].includes(row.status));
+    const done=remaining.some(row=>row.status==='completed');
+    const next=db.prepare("SELECT title FROM work_orders WHERE booking_id=? AND deleted_at IS NULL AND status NOT IN ('cancelled','completed') ORDER BY created_at,id LIMIT 1").get(job.booking_id);
+    db.prepare('UPDATE bookings SET status=?,title=COALESCE(?,title) WHERE id=?').run(active?'confirmed':done?'completed':'cancelled',next?.title||null,job.booking_id);
+   }
+   auditWrite(db,user,'workflow.job.removed',job.id);
+   db.exec('COMMIT');
+  }catch(error){db.exec('ROLLBACK');throw error;}
+  return {ok:true,job_id:job.id,removed:true};
+ }
  if(action==='assign'){
   if(scoped(user))fail('Only unrestricted dispatchers can reassign technicians.',403);
   requirePermission(user,'dispatch.manage');
   requirePermission(user,'leads.edit');
-  const job=db.prepare('SELECT * FROM work_orders WHERE id=?').get(data.job_id);
+  const job=db.prepare('SELECT * FROM work_orders WHERE id=? AND deleted_at IS NULL').get(data.job_id);
   if(!job)fail('Job not found.',404);
   const staffId=string(data.staff_id,100);
   if(staffId)staffFor(db,staffId);
