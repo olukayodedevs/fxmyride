@@ -113,7 +113,7 @@
  const parseQuoteAmount=value=>{
   const raw=String(value??'').trim();
   if(!raw)return null;
-  if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw))throw Error('Enter a price with at most two decimal places.');
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error('Enter a price with at most two decimal places.');
   const cents=Math.round(Number(raw)*100);
   if(!Number.isSafeInteger(cents)||cents<0||cents>100000000)throw Error('Check the quoted service price.');
   return cents;
@@ -219,7 +219,7 @@
    const extraSlot=d.querySelector('#fxw-extra-jobs');
    const updateTotal=()=>{
     const rows=[...d.querySelectorAll('[data-fxw-service-row]')],prices=rows.map(row=>row.querySelector('[data-fxw-service-price]').value.trim());
-    const filled=prices.filter(Boolean).length,valid=prices.filter(v=>/^\\d+(?:\\.\\d{1,2})?$/.test(v));
+    const filled=prices.filter(Boolean).length,valid=prices.filter(v=>/^\d+(?:\.\d{1,2})?$/.test(v));
     const cents=valid.reduce((sum,v)=>sum+Math.round(Number(v)*100),0);
     d.querySelector('#fxw-book-total').textContent=filled===rows.length?money(cents):
      (filled?money(cents)+' · '+(rows.length-filled)+' unpriced':'Set your prices');
