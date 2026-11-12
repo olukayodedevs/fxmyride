@@ -49,12 +49,12 @@ const resolveService=(db,selection)=>{
   fail('The catalogue price changed. Please reopen the booking to review the current price.',409);
  return {...selection,service:s.name,catalogue_price_id:p?.id||''};
 };
-const savePrice=(db,id,selection,now)=>{
- db.prepare(`INSERT INTO work_order_pricing(work_order_id,service_id,catalogue_price_id,unit_cents,updated_at)
-  VALUES(?,?,?,?,?) ON CONFLICT(work_order_id) DO UPDATE SET
+const savePrice=(db,id,selection,now,sortOrder=0)=>{
+ db.prepare(`INSERT INTO work_order_pricing(work_order_id,service_id,catalogue_price_id,unit_cents,sort_order,updated_at)
+  VALUES(?,?,?,?,?,?) ON CONFLICT(work_order_id) DO UPDATE SET
   service_id=excluded.service_id,catalogue_price_id=excluded.catalogue_price_id,
   unit_cents=excluded.unit_cents,updated_at=excluded.updated_at`)
-  .run(id,selection.service_id,selection.catalogue_price_id,selection.unit_cents,now);
+  .run(id,selection.service_id,selection.catalogue_price_id,selection.unit_cents,sortOrder,now);
 };
 const cleanInputs=data=>{
  const v={
@@ -144,7 +144,7 @@ const getJob=(db,id,user)=>{
  const groupId=job.booking_group_id||job.id;
  let related=db.prepare(`SELECT w.id,w.title,w.status,w.booking_id,w.completed_at,p.unit_cents,p.service_id
   FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
-  WHERE (w.booking_group_id=? OR w.id=?) AND w.deleted_at IS NULL ORDER BY w.created_at,w.id`).all(groupId,groupId);
+  WHERE (w.booking_group_id=? OR w.id=?) AND w.deleted_at IS NULL ORDER BY p.sort_order,w.created_at,w.id`).all(groupId,groupId);
  if(scoped(user))related=related.filter(row=>row.id===job.id||db.prepare('SELECT 1 FROM job_assignments WHERE work_order_id=? AND user_id=?').get(row.id,user.id));
  const quote=db.prepare('SELECT service_id,catalogue_price_id,unit_cents FROM work_order_pricing WHERE work_order_id=?').get(id)||null;
  const result={job,customer,booking,vehicle,staff,quote,related_jobs:related,financial_access:can(user,'finance.view')};
@@ -298,7 +298,11 @@ export function handleBookingWorkflow({db,user,route,method,data={},query=new UR
     if(techId)db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),extraId,techId,now);
    }
    if(!modifying||Object.hasOwn(data,'unit_cents'))savePrice(db,jobId,mainService,now);
-   for(let index=0;index<extraServices.length;index++)savePrice(db,addedJobIds[index],extraServices[index],now);
+   const maxOrder=db.prepare(`SELECT COALESCE(MAX(p.sort_order),0) AS n
+    FROM work_order_pricing p JOIN work_orders w ON w.id=p.work_order_id
+    WHERE (w.booking_group_id=? OR w.id=?) AND w.deleted_at IS NULL`).get(groupId,groupId).n;
+   for(let index=0;index<extraServices.length;index++)
+    savePrice(db,addedJobIds[index],extraServices[index],now,maxOrder+index+1);
    if(editingStaff){
     db.prepare('DELETE FROM job_assignments WHERE work_order_id=?').run(jobId);
     if(staff)db.prepare('INSERT INTO job_assignments(id,work_order_id,user_id,created_at) VALUES(?,?,?,?)').run(randomUUID(),jobId,staff.id,now);
