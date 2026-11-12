@@ -270,7 +270,7 @@ export function getInvoiceDocument(db, id, options = {}) {
  }
  // Rendering changes must invalidate stale pre-logo cached PDFs even when the
  // legally immutable invoice snapshot has not changed.
- const fingerprint = hash('fxmyride-invoice-render-v3-logo-black-svg|' + (record?.snapshot_sha256 || hash(JSON.stringify(snapshot))));
+ const fingerprint = hash('fxmyride-invoice-render-v4-logo-visible|' + (record?.snapshot_sha256 || hash(JSON.stringify(snapshot))));
  const candidate = db.prepare('SELECT pdf,pdf_sha256,snapshot_sha256 FROM invoice_pdf_cache WHERE invoice_id=?').get(id);
  const cached = candidate && candidate.snapshot_sha256 === fingerprint && candidate.pdf_sha256 === hash(candidate.pdf) ? candidate : null;
  let pdf = cached ? Buffer.from(cached.pdf) : null;
