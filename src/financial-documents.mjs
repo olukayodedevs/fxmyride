@@ -400,7 +400,7 @@ export function handleFinancialDocumentsAPI({db, user, route, method, data = {},
   const jobs=db.prepare(`SELECT w.id,w.title,w.customer_id,w.status,p.unit_cents
    FROM work_orders w LEFT JOIN work_order_pricing p ON p.work_order_id=w.id
    WHERE (w.booking_group_id=? OR w.id=?) AND w.deleted_at IS NULL AND w.status!='cancelled'
-   ORDER BY w.created_at,w.id`).all(group,group);
+   ORDER BY p.sort_order,w.created_at,w.id`).all(group,group);
   if(!jobs.length||jobs.length>20||jobs.some(j=>j.customer_id!==primary.customer_id))
    fail('This booking has no invoiceable jobs.',409);
   const missing=jobs.filter(j=>j.unit_cents===null||j.unit_cents===undefined);
